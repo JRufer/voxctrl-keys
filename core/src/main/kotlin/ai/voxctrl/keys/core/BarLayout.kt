@@ -5,11 +5,11 @@ package ai.voxctrl.keys.core
  * types so every layout a foldable can produce is covered by plain unit tests
  * (see BarLayoutTest, which walks the Galaxy Z Fold 8's screens and postures).
  *
- * The bar is always one row: [switch keyboard] [microphone pill] [backspace].
+ * The bar is always one row: [switch keyboard] [microphone pill] [enter] [backspace].
  *
- * - **Compact** (narrower than [WIDE_DP]): the pill stretches between the two
+ * - **Compact** (narrower than [WIDE_DP]): the pill stretches between the
  *   buttons. This is a phone, or a foldable's cover screen held upright.
- * - **Wide**: the two buttons stay at the edges, under the thumbs, and the
+ * - **Wide**: the buttons stay at the edges, under the thumbs, and the
  *   pill takes a fixed width so the target does not become a 700 dp strip.
  *   Where it sits is the user's choice (centre by default).
  * - **Wide with a vertical fold that is bent** (book posture): the pill moves
@@ -23,11 +23,17 @@ object BarLayout {
     const val PILL_MAX_DP = 420
     const val PILL_MIN_DP = 160
 
-    /** Below this the server name is dropped from the pill so the label fits. */
-    const val SERVER_NAME_MIN_DP = 360
+    /**
+     * Below this the server name is dropped from the pill so the label fits.
+     * It leaves the pill as wide as it was at 360 dp before the Enter button.
+     */
+    const val SERVER_NAME_MIN_DP = 416
 
-    /** Room the two side buttons and the gaps take, at each end of the bar. */
-    const val SIDE_DP = 48 + 8 + 10
+    /** Room the keyboard button and its gap take at the left end of the bar. */
+    const val LEFT_DP = 48 + 8 + 10
+
+    /** Room the Enter and backspace buttons and their gaps take at the right end. */
+    const val RIGHT_DP = 48 + 8 + 48 + 8 + 10
 
     enum class Position { LEFT, CENTER, RIGHT }
 
@@ -57,13 +63,13 @@ object BarLayout {
                 showServerName = widthDp >= SERVER_NAME_MIN_DP,
             )
         }
-        val free = widthDp - 2 * SIDE_DP
-        if (fold != null && fold.bent && fold.leftDp > SIDE_DP && fold.rightDp < widthDp - SIDE_DP) {
+        val free = widthDp - LEFT_DP - RIGHT_DP
+        if (fold != null && fold.bent && fold.leftDp > LEFT_DP && fold.rightDp < widthDp - RIGHT_DP) {
             // Keep the pill on one half. The side follows the preference;
             // "centre" means the right half, where most people's thumb is.
             val onLeft = preferred == Position.LEFT
             val clearance = 12
-            val room = if (onLeft) fold.leftDp - SIDE_DP - clearance else widthDp - SIDE_DP - fold.rightDp - clearance
+            val room = if (onLeft) fold.leftDp - LEFT_DP - clearance else widthDp - RIGHT_DP - fold.rightDp - clearance
             val width = room.coerceIn(PILL_MIN_DP, PILL_MAX_DP)
             return Result(
                 pillFills = false,

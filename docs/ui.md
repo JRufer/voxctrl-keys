@@ -26,17 +26,17 @@ monospace for status).
 ## Anatomy
 
 ```
- 10dp                                                          10dp
- ├─┤                                                            ├─┤
- ┌────────────────────────────────────────────────────────────────┐ ─ 1dp line
- │                                                                │ ┬ 6dp
- │ ┌────┐  ╭──────────────────────────────────────────╮  ┌────┐   │ │
- │ │ ⌨  │  │ (◉)  Tap to speak          ● homeserver  │  │ ⌫  │   │ │ 48dp
- │ └────┘  ╰──────────────────────────────────────────╯  └────┘   │ │
- │                                                                │ ┴ 8dp
- └────────────────────────────────────────────────────────────────┘
-   keyboard          microphone pill                     backspace
-   48×48dp           48dp tall                           48×48dp
+ 10dp                                                                  10dp
+ ├─┤                                                                    ├─┤
+ ┌────────────────────────────────────────────────────────────────────────┐ ─ 1dp line
+ │                                                                        │ ┬ 6dp
+ │ ┌────┐  ╭──────────────────────────────────────────╮  ┌────┐  ┌────┐   │ │
+ │ │ ⌨  │  │ (◉)  Tap to speak          ● homeserver  │  │ ↵  │  │ ⌫  │   │ │ 48dp
+ │ └────┘  ╰──────────────────────────────────────────╯  └────┘  └────┘   │ │
+ │                                                                        │ ┴ 8dp
+ └────────────────────────────────────────────────────────────────────────┘
+   keyboard          microphone pill                     enter   backspace
+   48×48dp           48dp tall                           48×48dp 48×48dp
 ```
 
 Total height: 63 dp, plus the height of the system's navigation strip
@@ -55,6 +55,7 @@ continues behind them. The strip's height is the system's, not the bar's.
 |---|---|---|
 | **Keyboard** (left) | Shows the typing keyboard under the bar, or hides it. Cyan while it shows. A dictation in progress carries on | The system's keyboard picker |
 | **Microphone pill** (middle) | The primary action of the current state (see below) | — |
+| **Enter** | Like the typing keyboard's Enter: commits a word being typed, then a new line, or the field's action (Send, Search, Go). Dimmed and does nothing while a dictation is recording, being sent, or held for Retry, since its live text is still in the field | — |
 | **Right button** | Backspace (a letter of the word being typed, or a whole swiped word, like the typing keyboard's ⌫). While listening, or with a recording waiting for Retry: discard it | Backspace repeats |
 
 The pill's icon is the VoxCtrl app icon. Its right-hand end shows the server's
@@ -110,10 +111,10 @@ width is the pill.
 
 | Window | Rule |
 |---|---|
-| Narrower than 600 dp (**compact**) | The pill stretches between the two buttons |
-| 600 dp or wider (**wide**) | The two buttons stay at the edges, under the thumbs. The pill is at most 420 dp wide and sits in the centre, or at the left or right if **Microphone position on wide screens** says so |
+| Narrower than 600 dp (**compact**) | The pill stretches between the keyboard button and the Enter button |
+| 600 dp or wider (**wide**) | The buttons stay at the edges (keyboard on the left, Enter and backspace on the right), under the thumbs. The pill is at most 420 dp wide and sits in the centre, or at the left or right if **Microphone position on wide screens** says so |
 | Wide, with a vertical fold that is **bent** | The pill sits wholly on one half, 12 dp clear of the fold: the right half, or the left if the position setting is Left |
-| Narrower than 360 dp | The server name is dropped from the pill so "Tap to speak" fits |
+| Narrower than 416 dp | The server name is dropped from the pill so "Tap to speak" fits. This gives the pill the same room it had at 360 dp before the Enter button was added |
 
 Other cases:
 
@@ -174,7 +175,7 @@ screen (1,848 × 2,448), both wider than earlier Folds. At a density of 3.0
 those are about 416 × 657 dp and 616 × 816 dp. The density is an assumption
 from the published resolutions and pixel densities, not a measurement, and
 Samsung's **Screen zoom** setting changes it; the layout depends only on the
-600 dp and 360 dp thresholds, so a different density moves a case between rows
+600 dp and 416 dp thresholds, so a different density moves a case between rows
 of this table without breaking any.
 
 | How it is held | Width | Layout |
@@ -237,4 +238,4 @@ The typing keyboard on the same screens:
 | `core/.../BarLayout.kt` | The bar's layout rules |
 | `core/.../KeyboardPlacement.kt` | Where the typing keyboard goes |
 | `core/src/test/.../BarLayoutTest.kt` | The Fold 8 cases |
-| `app/src/main/res/values/dimens.xml` | Sizes. `bar_button`, `bar_gap` and `bar_padding_side` must add up to `BarLayout.SIDE_DP` |
+| `app/src/main/res/values/dimens.xml` | Sizes. `bar_button`, `bar_gap` and `bar_padding_side` must add up to `BarLayout.LEFT_DP` (one button) and `BarLayout.RIGHT_DP` (Enter and backspace) |

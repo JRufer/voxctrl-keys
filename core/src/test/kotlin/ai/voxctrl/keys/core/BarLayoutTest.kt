@@ -59,8 +59,8 @@ class BarLayoutTest {
             for (preferred in Position.values()) {
                 val bar = BarLayout.compute(width, preferred, fold)
                 assertFalse(bar.pillFills)
-                val free = width - 2 * BarLayout.SIDE_DP - bar.pillWidthDp
-                val left = BarLayout.SIDE_DP + (free * bar.leftSpaceShare).toInt()
+                val free = width - BarLayout.LEFT_DP - BarLayout.RIGHT_DP - bar.pillWidthDp
+                val left = BarLayout.LEFT_DP + (free * bar.leftSpaceShare).toInt()
                 val right = left + bar.pillWidthDp
                 val clear = right <= fold.leftDp || left >= fold.rightDp
                 assertTrue("pill $left..$right crosses the fold at ${fold.leftDp} ($width dp, $preferred)", clear)
@@ -74,16 +74,23 @@ class BarLayoutTest {
         val fold = VerticalFold(400, 416, bent = true)
         val right = BarLayout.compute(innerLandscape, Position.RIGHT, fold)
         assertEquals(1f, right.leftSpaceShare)
-        assertTrue(innerLandscape - BarLayout.SIDE_DP - right.pillWidthDp >= fold.rightDp)
+        assertTrue(innerLandscape - BarLayout.RIGHT_DP - right.pillWidthDp >= fold.rightDp)
         val left = BarLayout.compute(innerLandscape, Position.LEFT, fold)
         assertEquals(0f, left.leftSpaceShare)
-        assertTrue(BarLayout.SIDE_DP + left.pillWidthDp <= fold.leftDp)
+        assertTrue(BarLayout.LEFT_DP + left.pillWidthDp <= fold.leftDp)
+    }
+
+    @Test
+    fun compactPillIsAsWideAsBeforeTheEnterButtonWhereTheServerNameAppears() {
+        // The pill at the threshold matches the old one at 360 dp with one button each side.
+        val old = 360 - 2 * (48 + 8 + 10)
+        assertEquals(old, BarLayout.SERVER_NAME_MIN_DP - BarLayout.LEFT_DP - BarLayout.RIGHT_DP)
     }
 
     @Test
     fun aNarrowWindowDropsTheServerName() {
-        assertFalse(BarLayout.compute(320).showServerName)
-        assertTrue(BarLayout.compute(360).showServerName)
+        assertFalse(BarLayout.compute(360).showServerName)
+        assertTrue(BarLayout.compute(BarLayout.SERVER_NAME_MIN_DP).showServerName)
     }
 
     @Test
@@ -92,7 +99,7 @@ class BarLayoutTest {
             val bar = BarLayout.compute(width)
             if (!bar.pillFills) {
                 assertTrue(bar.pillWidthDp in BarLayout.PILL_MIN_DP..BarLayout.PILL_MAX_DP)
-                assertTrue(bar.pillWidthDp <= width - 2 * BarLayout.SIDE_DP)
+                assertTrue(bar.pillWidthDp <= width - BarLayout.LEFT_DP - BarLayout.RIGHT_DP)
             }
         }
     }
