@@ -167,6 +167,31 @@ class ServerClientTest {
     }
 
     @Test
+    fun aServerThatTakesTooLongIsSlowNotUnreachable() {
+        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        http.createContext("/v1/audio/transcriptions") {
+            it.requestBody.readBytes()
+            Thread.sleep(1_500)
+            it.reply(200, """{"text":"late"}""")
+        }
+        http.start()
+        server = http
+        val endpoint = "http://127.0.0.1:${http.address.port}/v1"
+        val impatient = ServerClient(ServerConfig(endpoint, key, null), readTimeoutMs = 300)
+        val error = failureOf { impatient.transcribe(wav()) }
+        assertEquals(Failure.TIMEOUT, error.failure)
+        // Given long enough, the same server answers.
+        assertEquals("late", ServerClient(ServerConfig(endpoint, key, null), readTimeoutMs = 5_000).transcribe(wav()))
+    }
+
+    @Test
+    fun nothingListeningIsUnreachable() {
+        val port = ServerSocket(0).use { it.localPort }
+        val error = failureOf { ServerClient(ServerConfig("http://127.0.0.1:$port/v1", key, null)).transcribe(wav()) }
+        assertEquals(Failure.UNREACHABLE, error.failure)
+    }
+
+    @Test
     fun theClientIdIsSentOnlyWhenVoiceIsolationIsOn() {
         val endpoint = plainServer()
         ServerClient(ServerConfig(endpoint, key, null)).transcribe(wav())

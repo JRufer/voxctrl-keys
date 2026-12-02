@@ -3,6 +3,7 @@ package ai.voxctrl.keys.core
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.security.MessageDigest
 import java.security.cert.CertificateException
@@ -36,6 +37,13 @@ enum class Failure {
 
     /** The server did not answer: off, asleep, wrong address, or the tailnet is down. */
     UNREACHABLE,
+
+    /**
+     * The server took the request and did not answer in time: it is up but
+     * slow (a long dictation on a CPU-only server with voice isolation, say).
+     * The recording was not lost on the way, so it can be sent again.
+     */
+    TIMEOUT,
 
     /** The server answered and refused the API key. */
     UNAUTHORIZED,
@@ -261,6 +269,9 @@ class ServerClient(
         } catch (e: Exception) {
             throw ServerException(Failure.NOT_CONFIGURED, "The server address is not a valid address.", e)
         }
+        // Set once the connection is open, so a timeout after it is told
+        // apart from a server that never answered at all.
+        var connected = false
         try {
             connection.requestMethod = method
             connection.connectTimeout = connectTimeoutMs
@@ -286,8 +297,10 @@ class ServerClient(
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", contentType)
                 connection.setFixedLengthStreamingMode(payload.size)
-                connection.outputStream.use { it.write(payload) }
             }
+            connection.connect()
+            connected = true
+            if (payload != null) connection.outputStream.use { it.write(payload) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.use { String(it.readBytes(), Charsets.UTF_8) } ?: ""
@@ -297,6 +310,11 @@ class ServerClient(
                 throw ServerException(Failure.CERTIFICATE_MISMATCH, CERTIFICATE_MISMATCH_HELP, e)
             }
             throw ServerException(Failure.UNREACHABLE, "Could not make a secure connection to the server.", e)
+        } catch (e: SocketTimeoutException) {
+            if (connected) {
+                throw ServerException(Failure.TIMEOUT, "The server took too long to answer.", e)
+            }
+            throw ServerException(Failure.UNREACHABLE, "The server could not be reached.", e)
         } catch (e: IOException) {
             throw ServerException(Failure.UNREACHABLE, "The server could not be reached.", e)
         } finally {
@@ -330,6 +348,13 @@ class ServerClient(
          */
         const val CONNECT_TIMEOUT_MS = 4_000
         const val READ_TIMEOUT_MS = 30_000
+
+        /**
+         * How long a finished dictation may take to come back. Longer than
+         * [READ_TIMEOUT_MS]: the user is waiting for exactly this answer, and
+         * a server isolating a long dictation on its CPU can take a while.
+         */
+        const val DICTATION_READ_TIMEOUT_MS = 90_000
         const val USER_AGENT = "voxctrl-keys"
 
         /** What a transcription request is for; see [transcribe]. */

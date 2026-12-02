@@ -151,7 +151,12 @@ the server's default `max_upload_mb` of 256.
 The keyboard uses `text` only, trimmed of surrounding whitespace. An empty
 `text` is a valid answer meaning nothing was recognised.
 
-**Timeouts.** 4 s to connect, 30 s for the answer.
+**Timeouts.** 4 s to connect. 90 s for the answer to a finished dictation
+(`ServerClient.DICTATION_READ_TIMEOUT_MS`): a server isolating a long
+dictation on its CPU can take a while, and this is the answer the user is
+waiting for. 30 s for everything else. A server that took the request and did
+not answer in time is `TIMEOUT`, not `UNREACHABLE`: the bar says **Server too
+slow** and keeps the recording for Retry.
 
 ## Errors
 
@@ -165,6 +170,7 @@ its errors:
 | Status | The keyboard treats it as | Shown |
 |---|---|---|
 | 401, 403 | `UNAUTHORIZED` | `error.message`, or a default asking to pair again |
+| — (no answer in time) | `TIMEOUT` | On the final upload, **Server too slow** with Retry: the recording is kept. On a live clip, ignored |
 | 503 | `BUSY` | On the final upload, **Server busy** with Retry: the recording is kept and nothing was run. On a live clip, ignored |
 | 426 | `SERVER_ERROR` | `error.message`: an encrypted server asked over plain HTTP says to paste its pairing code |
 | Any other non-200 | `SERVER_ERROR` | `error.message`, or "The server answered with an error (HTTP *n*)" |

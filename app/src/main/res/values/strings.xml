@@ -69,6 +69,7 @@
     <string name="keyboard_too_old">This server (VoxCtrl %1$s) talks to apps in a newer way than this keyboard understands. Update VoxCtrl Keys.</string>
     <string name="update_keyboard">Update VoxCtrl Keys</string>
     <string name="server_busy">Server busy</string>
+    <string name="server_slow">Server too slow</string>
     <string name="not_set_up">No server set up yet.</string>
     <string name="saved_not_tested">Saved.</string>
     <string name="paired">Paired. The address and key are filled in.</string>
