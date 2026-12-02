@@ -405,7 +405,7 @@ class VoxKeyboardService : InputMethodService() {
     /** Sends a finished recording and types the answer. */
     private fun upload(wav: ByteArray) {
         val session = generation
-        val client = ServerClient(prefs.serverConfig())
+        val client = ServerClient(prefs.serverConfig(), readTimeoutMs = ServerClient.DICTATION_READ_TIMEOUT_MS)
         val prompt = prefs.vocabulary
         val language = prefs.language
         network.execute {
@@ -425,6 +425,12 @@ class VoxKeyboardService : InputMethodService() {
                         heldAudio = wav
                         online = false
                         show(BarState.Unreachable(serverName(), holdsAudio = true))
+                    }
+                    outcome is ServerException && outcome.failure == Failure.TIMEOUT -> {
+                        // The server is up but did not answer in time: keep the
+                        // recording for Retry, and say so rather than "Can't reach".
+                        heldAudio = wav
+                        show(BarState.Unreachable(serverName(), holdsAudio = true, label = getString(R.string.server_slow)))
                     }
                     outcome is ServerException && outcome.failure == Failure.BUSY -> {
                         // Nothing was run: the same recording can go again in a
@@ -538,6 +544,7 @@ class VoxKeyboardService : InputMethodService() {
     private fun problemFor(failure: ServerException): BarState = when (failure.failure) {
         Failure.NOT_CONFIGURED -> BarState.Setup
         Failure.UNREACHABLE -> BarState.Unreachable(serverName(), holdsAudio = false)
+        Failure.TIMEOUT -> BarState.Unreachable(serverName(), holdsAudio = false, label = getString(R.string.server_slow))
         Failure.INCOMPATIBLE -> BarState.Problem(getString(R.string.update_keyboard))
         else -> BarState.Problem(getString(R.string.check_settings))
     }
