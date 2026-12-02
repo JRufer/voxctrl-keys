@@ -99,10 +99,39 @@
     </string-array>
     <string name="keyboard_hand_note">On a wide screen, such as an unfolded phone, the typing keyboard is narrower than the screen and sits under one thumb. Tap the keyboard button on the left of the bar to show or hide it.</string>
 
+    <string name="section_voice">Voice isolation</string>
+    <string name="voice_intro">Your server can keep only your voice and remove anyone else\'s, so a TV or someone talking nearby is not typed. It learns your voice from a short recording. Needs VoxCtrl 0.9.25 or newer with voice isolation turned on.</string>
+    <string name="voice_switch">Only transcribe my voice</string>
+    <string name="voice_how_to">To record your voice sample: sit where you usually dictate and hold the phone as you usually do. Tap Record and read the passage below aloud at your normal volume and pace. Keep talking for the full 20 seconds; if you finish early, keep going in your own words. Short pauses are fine. Make sure nobody else is talking.</string>
+    <string name="voice_passage">Good morning. I\'m recording a sample of my voice so VoxCtrl can tell it apart from anyone else in the room. On quiet days I like a cup of hot coffee, a short walk past the river, and a crossword puzzle with tricky clues. Please remind me to email the team about Thursday\'s budget, buy fresh bread and oranges, and call Jamie back before six o\'clock tonight.</string>
+    <string name="voice_record">Record voice sample</string>
+    <string name="voice_record_again">Record again</string>
+    <string name="voice_stop">Stop</string>
+    <string name="voice_recording">Recording… keep talking. %1$d s left</string>
+    <string name="voice_needs_server">Set up your server above first.</string>
+    <string name="voice_needs_mic">Allow the microphone above first.</string>
+    <string name="voice_checking">Checking your server…</string>
+    <string name="voice_cant_check">Could not ask your server about voice isolation: %1$s</string>
+    <string name="voice_server_off">Your server does not have voice isolation turned on. On the server, run voxctrl-server --voice-isolation on (or set VOXCTRL_SERVER_VOICE_ISOLATION=true in Docker) and restart it.</string>
+    <string name="voice_record_first">Record a voice sample to turn this on.</string>
+    <string name="voice_ready_to_turn_on">Your sample is ready. Turn on the switch to send it to your server.</string>
+    <string name="voice_enrolled">Your server has your voice sample. Only your voice is transcribed while the switch is on.</string>
+    <string name="voice_good_sample">Good sample: %1$d seconds of speech.</string>
+    <string name="voice_problem_no_voice">No voice was heard. Check that the microphone is not covered, then record again.</string>
+    <string name="voice_problem_too_little">Only %1$d seconds of talking were heard; at least 8 are needed. Keep talking for the whole recording, then record again.</string>
+    <string name="voice_problem_quiet">Your voice is very quiet. Hold the phone closer and record again.</string>
+    <string name="voice_problem_clipping">Your voice is too loud and distorts. Hold the phone a little further away and record again.</string>
+    <string name="voice_sending">Sending your voice sample to your server…</string>
+    <string name="voice_turned_on">Voice isolation is on. Your server now transcribes only your voice.</string>
+    <string name="voice_replaced">Your new voice sample is on your server.</string>
+    <string name="voice_turned_off">Voice isolation is off, and your voice sample was removed from your server. Record a new sample to turn it on again.</string>
+    <string name="voice_cant_send">Could not send your voice sample: %1$s</string>
+    <string name="voice_cant_turn_off">Could not remove your voice sample from your server, so voice isolation is still on: %1$s</string>
+
     <string name="section_try">Try it</string>
     <string name="try_hint">Tap here, switch to the VoxCtrl keyboard and speak</string>
 
     <string name="section_privacy">Privacy</string>
-    <string name="privacy_summary">This keyboard talks only to the server you enter above. It has no analytics, no crash reporting and no account. Audio is held in memory while you dictate and is never written to storage; text is typed into the app you are using and not kept. The API key is encrypted on this device and left out of backups.</string>
+    <string name="privacy_summary">This keyboard talks only to the server you enter above. It has no analytics, no crash reporting and no account. Audio is held in memory while you dictate and is never written to storage; text is typed into the app you are using and not kept. With voice isolation on, your voice sample is kept on your server, and only there, until you turn it off. The API key is encrypted on this device and left out of backups.</string>
     <string name="version_line">VoxCtrl Keys %1$s · client contract revision %2$d</string>
 </resources>

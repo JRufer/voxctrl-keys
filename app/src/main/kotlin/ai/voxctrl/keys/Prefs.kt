@@ -3,6 +3,7 @@ package ai.voxctrl.keys
 import ai.voxctrl.keys.core.BarLayout
 import ai.voxctrl.keys.core.KeyboardPlacement
 import ai.voxctrl.keys.core.ServerConfig
+import ai.voxctrl.keys.core.VoiceSample
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -66,7 +67,26 @@ class Prefs(context: Context) {
         get() = if (prefs.getString(HAND, null) == "left") KeyboardPlacement.Hand.LEFT else KeyboardPlacement.Hand.RIGHT
         set(value) = prefs.edit().putString(HAND, value.name.lowercase()).apply()
 
-    fun serverConfig() = ServerConfig(endpoint, apiKey, fingerprint)
+    /**
+     * Keep only the user's own voice in dictation. The server does the
+     * isolating, with the voice sample this keyboard gave it; this only
+     * decides whether the keyboard names itself on its requests.
+     */
+    var voiceIsolation: Boolean
+        get() = prefs.getBoolean(VOICE_ISOLATION, false)
+        set(value) = prefs.edit().putBoolean(VOICE_ISOLATION, value).apply()
+
+    /** This keyboard's id on the server for voice isolation: random, made on first use, never shown. */
+    val clientId: String
+        get() = prefs.getString(CLIENT_ID, null) ?: VoiceSample.newClientId().also {
+            prefs.edit().putString(CLIENT_ID, it).apply()
+        }
+
+    /** The server settings for dictation: the client id goes with them only while voice isolation is on. */
+    fun serverConfig() = ServerConfig(endpoint, apiKey, fingerprint, clientId = if (voiceIsolation) clientId else null)
+
+    /** The server settings for managing the voice sample, which always need the client id. */
+    fun voiceSampleConfig() = ServerConfig(endpoint, apiKey, fingerprint, clientId = clientId)
 
     private fun secretKey(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
@@ -113,6 +133,8 @@ class Prefs(context: Context) {
         const val VOCABULARY = "vocabulary"
         const val PILL_POSITION = "pill_position"
         const val HAND = "keyboard_hand"
+        const val VOICE_ISOLATION = "voice_isolation"
+        const val CLIENT_ID = "client_id"
 
         const val KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "voxctrl_keys_api_key"

@@ -83,6 +83,8 @@ Be precise about this when changing or releasing anything.
 | The live-clip header, `Server busy` and the contract check (0.1.2) | `core` unit tests against the stand-in server. **Not yet seen** on a phone or against a real 0.9.20 server |
 | The typing keyboard (0.2.0) | Its rules (keys, placement, swipe decoding, editing) are `core` unit tests. The app's own layouts and views were rendered off-device (Robolectric) at 412 dp and 816 dp, collapsed, expanded, swiping, left- and right-handed and in book posture, while it was built; that render is not part of the repository. **Not yet run on a phone**: real touches and swipes, the swipe accuracy of a real finger, typing into other apps, TalkBack, and the cursor-tracking in `onUpdateSelection` are all unconfirmed |
 
+| Voice isolation (0.3.0) | The client id, the three `/v1/voice-sample` calls and the sample check are `core` unit tests against the stand-in server. `core`'s `ServerClient` was also run on a JVM against a real `voxctrl-server` 0.9.25 build (Whisper base.en): enroll, status, a two-voice recording transcribed with only the enrolled voice, a recording of only the other voice coming back empty, and delete. **Not yet run on a phone**: recording the sample with `AudioRecord`, the settings section, and the keyboard's own dictations with the switch on |
+
 When one of these is verified, update this table.
 
 ## Continuous integration

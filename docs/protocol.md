@@ -39,7 +39,10 @@ this page (and probably the code) has a bug. See
 |---|---|---|---|
 | `GET /health` | No | Status dot; version check | JSON object. `version` (string), `model` (string), `cleanup`, `tts` (booleans), `contract` (number, from server 0.9.19). All optional to the keyboard |
 | `GET /v1/models` | Yes | Proving the key is accepted | Status 200 means accepted; 401 means refused. `data[0].id` is used as the model name if `/health` gave none |
-| `POST /v1/audio/transcriptions` | Yes | Live text and the final transcript | Status 200 with a JSON object whose `text` is a string. Live clips carry `X-VoxCtrl-Purpose: live` |
+| `POST /v1/audio/transcriptions` | Yes | Live text and the final transcript | Status 200 with a JSON object whose `text` is a string. Live clips carry `X-VoxCtrl-Purpose: live`; with voice isolation on, every request carries `X-VoxCtrl-Client` |
+| `GET /v1/voice-sample` | Yes, plus client id | Voice isolation status in the settings | `available`, `enrolled` (booleans), `seconds` (number). 404 from a server before 0.9.25 means "not available" |
+| `PUT /v1/voice-sample` | Yes, plus client id | Turning voice isolation on | Multipart part `audio`: the 20 s voice sample as a WAV. 200 means enrolled; otherwise the server's message is shown |
+| `DELETE /v1/voice-sample` | Yes, plus client id | Turning voice isolation off | 200; 404 or 501 (no voice isolation on the server) are not errors |
 
 Minimum server version: **0.9.0** (`Compatibility.MIN_SERVER_VERSION`), the
 first release with `voxctrl-server`. A server whose `/health` reports an older
@@ -129,8 +132,10 @@ does not use chunked transfer).
 
 `model` is not sent; the server ignores it.
 
-**Header.** A live-text clip carries `X-VoxCtrl-Purpose: live`; the final
-upload carries no such header. See [Live text](#live-text).
+**Headers.** A live-text clip carries `X-VoxCtrl-Purpose: live`; the final
+upload carries no such header. See [Live text](#live-text). While voice
+isolation is on, every request also carries `X-VoxCtrl-Client`; see
+[Voice isolation](#voice-isolation).
 
 **Audio.** A complete WAV file: RIFF header, PCM format tag 1, **16 kHz, mono,
 16-bit**, little-endian. This is what the desktop app sends and what the
@@ -234,6 +239,36 @@ For a server paired with a fingerprint:
 For an `https://` address without a fingerprint (a reverse proxy), the
 platform's ordinary certificate checks apply.
 
+## Voice isolation
+
+From VoxCtrl 0.9.25 a server can keep only an enrolled user's voice in a
+recording (VoxCtrl's
+[docs/voice-isolation.md](https://github.com/JRufer/VoxCtrl/blob/master/docs/voice-isolation.md)).
+The server does all the work; the keyboard records the voice sample and names
+itself.
+
+- **Client id.** 32 random hex digits, made the first time it is needed and
+  kept in the app's preferences (`client_id`). It is random, not derived from
+  the device, so it identifies nothing; it keeps this keyboard's sample apart
+  from other clients' on the server. It is sent as `X-VoxCtrl-Client` only
+  while voice isolation is on (and on the three `/v1/voice-sample` calls).
+- **Enrolling.** The settings record 20 seconds, check the sample on the
+  phone (`VoiceSample.assess`: at least 8 s of speech above −42 dBFS, at most
+  0.2 % clipped samples; the same thresholds as the desktop app), and send it
+  with `PUT /v1/voice-sample` when the switch is turned on.
+- **Turning off** sends `DELETE /v1/voice-sample`; the sample is gone from
+  the server and a new one has to be recorded to turn it on again.
+- **Every transcription** from then on carries `X-VoxCtrl-Client`. The server
+  answers as usual, with an `X-VoxCtrl-Isolation` header the keyboard does not
+  read; a recording where only someone else spoke comes back with empty
+  `text`, which the bar treats as "Didn't catch that".
+- **The server is the record.** Each time the settings open, `GET
+  /v1/voice-sample` decides the switch: no sample on the server (reinstalled,
+  removed) turns it off here too.
+
+These are additions: a server before 0.9.25 ignores the header and answers
+404 to the new route, so the contract revision stays 1.
+
 ## What the keyboard does not use
 
 `/v1/cleanup`, `/v1/chat/completions`, `/v1/audio/speech` and `/v1/voices`.
@@ -251,3 +286,5 @@ Deliberate, and the reason for each:
 | Fallback engine | A local model can take over when the server is down | None; the recording is held for Retry | No model on the phone |
 | Vocabulary | Sent as `prompt`, and corrections applied to the result | Sent as `prompt` only | Post-processing lives in the desktop app |
 | Cleanup, AI processing, TTS, voices | Used when enabled | Not used | Out of scope for a dictation bar |
+| Client id | A hash of the machine id and user name, sent on every request | Random, sent only while voice isolation is on | A phone has no stable machine id to hash, and the keyboard sends as little as it can |
+| Voice sample | Kept on the computer as well as on the server | Kept on the server only; recorded again to turn isolation back on | The keyboard never writes audio to storage |

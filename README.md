@@ -21,6 +21,10 @@ hides it again; the keyboard always opens with it hidden. On a wide screen,
 such as an unfolded phone, it sits under your right or left thumb, as set in
 the settings.
 
+With **voice isolation** (VoxCtrl 0.9.25 and newer), your server keeps only
+your voice: someone talking nearby, or a TV, is not typed. Record a 20-second
+voice sample in the settings and turn on **Only transcribe my voice**.
+
 > **Status: 0.2.0.** Dictation has been seen working on a Galaxy Z Fold 8
 > (0.1.0). The typing keyboard (0.2.0) builds and its logic is tested in CI,
 > but it has not yet been run on a phone. See

@@ -52,6 +52,16 @@ object Endpoint {
     }
 
     /** `/health` sits at the root of the server, beside `/v1`. */
+    /** `/v1/voice-sample`: this client's voice sample for voice isolation (VoxCtrl 0.9.25 and newer). */
+    fun voiceSampleUrl(endpoint: String): String {
+        val trimmed = endpoint.trim().trimEnd('/')
+        return when {
+            trimmed.endsWith("/audio/transcriptions") -> trimmed.removeSuffix("/audio/transcriptions") + "/voice-sample"
+            trimmed.endsWith("/v1") -> "$trimmed/voice-sample"
+            else -> "$trimmed/v1/voice-sample"
+        }
+    }
+
     fun healthUrl(endpoint: String): String? {
         val root = SCHEME_AND_AUTHORITY.find(endpoint.trim())?.value ?: return null
         return "$root/health"

@@ -97,6 +97,9 @@ class Recorder(
         record = null
     }
 
+    /** Everything recorded so far, as raw samples. */
+    fun snapshotPcm(): ShortArray = synchronized(lock) { buffer.copyOf(size) }
+
     /** Everything recorded so far, as a WAV file. */
     fun snapshotWav(): ByteArray = synchronized(lock) { Wav.encode(buffer, size) }
 

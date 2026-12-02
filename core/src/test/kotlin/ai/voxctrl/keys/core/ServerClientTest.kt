@@ -32,6 +32,10 @@ class ServerClientTest {
     private var seenContentType: String? = null
     private var seenBody: ByteArray = ByteArray(0)
     private var seenPurpose: String? = null
+    private var seenClient: String? = null
+
+    /** The stand-in server's copy of each client's voice sample, as `voxctrl-server` 0.9.25 keeps them. */
+    private val samples = mutableMapOf<String, ByteArray>()
 
     @After
     fun stop() {
@@ -54,7 +58,7 @@ class ServerClientTest {
         return false
     }
 
-    private fun install(http: HttpServer, transcript: String = "Hello from the server.") {
+    private fun install(http: HttpServer, transcript: String = "Hello from the server.", isolation: Boolean = true) {
         http.createContext("/health") {
             it.reply(200, """{"status":"ok","version":"0.9.18","model":"parakeet/tdt-0.6b-v3","cleanup":false,"tts":true,"llm":false}""")
         }
@@ -67,6 +71,7 @@ class ServerClientTest {
             seenAuthorization = it.requestHeaders.getFirst("Authorization")
             seenContentType = it.requestHeaders.getFirst("Content-Type")
             seenPurpose = it.requestHeaders.getFirst("X-VoxCtrl-Purpose")
+            seenClient = it.requestHeaders.getFirst("X-VoxCtrl-Client")
             seenBody = it.requestBody.readBytes()
             if (it.authorized()) {
                 if (String(seenBody, Charsets.ISO_8859_1).contains("RIFF")) {
@@ -76,13 +81,43 @@ class ServerClientTest {
                 }
             }
         }
+        if (isolation) {
+            http.createContext("/v1/voice-sample") {
+                if (!it.authorized()) return@createContext
+                val client = it.requestHeaders.getFirst("X-VoxCtrl-Client")
+                if (client == null) {
+                    it.reply(400, """{"error":{"message":"Send an x-voxctrl-client header.","type":"invalid_request_error"}}""")
+                    return@createContext
+                }
+                when (it.requestMethod) {
+                    "GET" -> {
+                        val seconds = samples[client]?.let { s -> (s.size - 44) / 32000.0 } ?: 0.0
+                        it.reply(200, """{"available":true,"enrolled":${samples.containsKey(client)},"seconds":$seconds}""")
+                    }
+                    "PUT" -> {
+                        val body = it.requestBody.readBytes()
+                        val text = String(body, Charsets.ISO_8859_1)
+                        val start = text.indexOf("RIFF")
+                        if (!text.contains("name=\"audio\"") || start < 0) {
+                            it.reply(400, """{"error":{"message":"The upload has no 'audio' part.","type":"invalid_request_error"}}""")
+                        } else {
+                            val end = text.lastIndexOf("\r\n--")
+                            samples[client] = body.copyOfRange(start, end)
+                            it.reply(200, """{"enrolled":true,"seconds":${(end - start - 44) / 32000.0}}""")
+                        }
+                    }
+                    "DELETE" -> it.reply(200, """{"deleted":${samples.remove(client) != null}}""")
+                    else -> it.reply(405, "{}")
+                }
+            }
+        }
         http.start()
         server = http
     }
 
-    private fun plainServer(): String {
+    private fun plainServer(isolation: Boolean = true): String {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        install(http)
+        install(http, isolation = isolation)
         return "http://127.0.0.1:${http.address.port}/v1"
     }
 
@@ -129,6 +164,54 @@ class ServerClientTest {
         assertTrue(body.contains("name=\"language\"\r\n\r\nen"))
         val boundary = seenContentType!!.substringAfter("boundary=")
         assertTrue(body.endsWith("\r\n--$boundary--\r\n"))
+    }
+
+    @Test
+    fun theClientIdIsSentOnlyWhenVoiceIsolationIsOn() {
+        val endpoint = plainServer()
+        ServerClient(ServerConfig(endpoint, key, null)).transcribe(wav())
+        assertNull(seenClient)
+        ServerClient(ServerConfig(endpoint, key, null, clientId = "0123456789abcdef0123456789abcdef")).transcribe(wav())
+        assertEquals("0123456789abcdef0123456789abcdef", seenClient)
+    }
+
+    @Test
+    fun aVoiceSampleIsEnrolledCheckedAndRemoved() {
+        val id = VoiceSample.newClientId()
+        val client = ServerClient(ServerConfig(plainServer(), key, null, clientId = id))
+        assertEquals(VoiceSampleStatus(available = true, enrolled = false, seconds = 0.0), client.voiceSampleStatus())
+
+        val sample = Wav.encode(ShortArray(16_000 * 10) { (it % 300 - 150).toShort() })
+        client.putVoiceSample(sample)
+        assertTrue(samples.getValue(id).contentEquals(sample))
+        val status = client.voiceSampleStatus()
+        assertTrue(status.enrolled)
+        assertEquals(10.0, status.seconds, 0.01)
+
+        // Another keyboard's sample is its own.
+        val other = ServerClient(ServerConfig(server!!.let { "http://127.0.0.1:${it.address.port}/v1" }, key, null, clientId = VoiceSample.newClientId()))
+        assertFalse(other.voiceSampleStatus().enrolled)
+
+        client.deleteVoiceSample()
+        assertFalse(client.voiceSampleStatus().enrolled)
+    }
+
+    @Test
+    fun aServerWithoutVoiceIsolationSaysSoAndHasNothingToRemove() {
+        val client = ServerClient(ServerConfig(plainServer(isolation = false), key, null, clientId = VoiceSample.newClientId()))
+        assertFalse(client.voiceSampleStatus().available)
+        client.deleteVoiceSample()
+    }
+
+    @Test
+    fun voiceSampleCallsNeedAClientId() {
+        val client = ServerClient(ServerConfig(plainServer(), key, null))
+        assertEquals(Failure.NOT_CONFIGURED, failureOf { client.voiceSampleStatus() }.failure)
+    }
+
+    @Test
+    fun probeReadsWhetherTheServerIsolatesVoices() {
+        assertFalse("0.9.18 has no voice_isolation field", ServerClient(ServerConfig(plainServer(), key, null)).probe().voiceIsolation)
     }
 
     @Test

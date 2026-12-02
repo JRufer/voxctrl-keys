@@ -19,6 +19,12 @@ data class ServerConfig(
     val apiKey: String?,
     /** The certificate fingerprint from a pairing code, when the server encrypts. */
     val fingerprint: String?,
+    /**
+     * The id this keyboard goes by on the server, sent as `X-VoxCtrl-Client`
+     * so the server isolates the voice this keyboard enrolled. Null while
+     * voice isolation is off: then the header is not sent at all.
+     */
+    val clientId: String? = null,
 ) {
     val configured: Boolean get() = endpoint.isNotBlank()
 }
@@ -68,6 +74,17 @@ data class ServerInfo(
      * speaks revision 1. See [Compatibility.speaks].
      */
     val contract: Int? = null,
+    /** The server has voice isolation turned on (`voice_isolation` in `/health`, VoxCtrl 0.9.25). */
+    val voiceIsolation: Boolean = false,
+)
+
+/** What a server says about voice isolation for this keyboard. */
+data class VoiceSampleStatus(
+    /** The server has voice isolation turned on. */
+    val available: Boolean,
+    /** It holds this keyboard's voice sample. */
+    val enrolled: Boolean,
+    val seconds: Double,
 )
 
 /**
@@ -101,7 +118,73 @@ class ServerClient(
             cleanup = fields?.get("cleanup") == true,
             tts = fields?.get("tts") == true,
             contract = (fields?.get("contract") as? Double)?.toInt(),
+            voiceIsolation = fields?.get("voice_isolation") == true,
         )
+    }
+
+    /**
+     * Whether the server isolates voices and holds this keyboard's sample:
+     * `GET /v1/voice-sample`. A server from before voice isolation (404)
+     * answers "not available".
+     */
+    fun voiceSampleStatus(): VoiceSampleStatus {
+        requireUsable()
+        requireClientId()
+        val response = get(Endpoint.voiceSampleUrl(config.endpoint), withKey = true)
+        if (response.status == 404) return VoiceSampleStatus(available = false, enrolled = false, seconds = 0.0)
+        if (response.status != 200) throw errorFor(response)
+        val fields = Json.parseObject(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The server's answer about voice isolation could not be read.")
+        return VoiceSampleStatus(
+            available = fields["available"] == true,
+            enrolled = fields["enrolled"] == true,
+            seconds = (fields["seconds"] as? Double) ?: 0.0,
+        )
+    }
+
+    /**
+     * Gives the server this keyboard's voice sample (a WAV, 3 to 30 seconds):
+     * `PUT /v1/voice-sample`. From then on the server keeps only that voice
+     * in this keyboard's dictation. The server's own message explains a
+     * refusal (too short, silent, isolation not turned on).
+     */
+    fun putVoiceSample(wav: ByteArray) {
+        requireUsable()
+        requireClientId()
+        val boundary = "voxctrlkeys" + java.lang.Long.toHexString(System.nanoTime())
+        val body = ByteArrayOutputStream(wav.size + 256)
+        body.write(
+            ("--$boundary\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"voice-sample.wav\"\r\n" +
+                "Content-Type: audio/wav\r\n\r\n").toByteArray(),
+        )
+        body.write(wav)
+        body.write("\r\n--$boundary--\r\n".toByteArray())
+        val response = send(
+            Endpoint.voiceSampleUrl(config.endpoint),
+            method = "PUT",
+            withKey = true,
+            contentType = "multipart/form-data; boundary=$boundary",
+            payload = body.toByteArray(),
+        )
+        if (response.status != 200) throw errorFor(response)
+    }
+
+    /**
+     * Removes this keyboard's voice sample from the server, which then stops
+     * isolating: `DELETE /v1/voice-sample`. A server without voice isolation
+     * has nothing to remove, which is not an error.
+     */
+    fun deleteVoiceSample() {
+        requireUsable()
+        requireClientId()
+        val response = send(Endpoint.voiceSampleUrl(config.endpoint), "DELETE", true, null, null)
+        if (response.status != 200 && response.status != 404 && response.status != 501) throw errorFor(response)
+    }
+
+    private fun requireClientId() {
+        if (config.clientId.isNullOrBlank()) {
+            throw ServerException(Failure.NOT_CONFIGURED, "This keyboard has no client id to send a voice sample under.")
+        }
     }
 
     /**
@@ -189,6 +272,7 @@ class ServerClient(
             if (withKey && !config.apiKey.isNullOrBlank()) {
                 connection.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
             }
+            config.clientId?.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty(CLIENT_HEADER, it) }
             for ((name, value) in headers) connection.setRequestProperty(name, value)
             val pin = config.fingerprint?.takeIf { it.isNotBlank() }
             if (pin != null && connection is HttpsURLConnection) {
@@ -251,6 +335,9 @@ class ServerClient(
         /** What a transcription request is for; see [transcribe]. */
         const val PURPOSE_HEADER = "X-VoxCtrl-Purpose"
         const val PURPOSE_LIVE = "live"
+
+        /** Names this keyboard to the server for voice isolation; see [ServerConfig.clientId]. */
+        const val CLIENT_HEADER = "X-VoxCtrl-Client"
 
         const val CERTIFICATE_MISMATCH = "the server's certificate is not the one this app was paired with"
         const val CERTIFICATE_MISMATCH_HELP =

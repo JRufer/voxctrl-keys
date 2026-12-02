@@ -45,6 +45,7 @@ class SettingsActivity : Activity() {
     private lateinit var unpairButton: Button
     private lateinit var serverStatus: TextView
     private lateinit var networkNote: TextView
+    private lateinit var voiceIsolation: VoiceIsolationSection
 
     /** True once the user has refused the microphone in a way the system will not ask again about. */
     private var micRefused = false
@@ -118,6 +119,8 @@ class SettingsActivity : Activity() {
             Compatibility.PROTOCOL_REVISION,
         )
 
+        voiceIsolation = VoiceIsolationSection(this, prefs, network)
+
         showNetworkNote()
         if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true && !hasMicrophone()) askForMicrophone()
     }
@@ -126,6 +129,7 @@ class SettingsActivity : Activity() {
         super.onResume()
         showKeyboardStatus()
         showMicStatus()
+        voiceIsolation.refresh()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -138,6 +142,7 @@ class SettingsActivity : Activity() {
         // Fields that save on losing focus may still have it when the app is left.
         prefs.language = findViewById<EditText>(R.id.edit_language).text.toString()
         prefs.vocabulary = findViewById<EditText>(R.id.edit_vocabulary).text.toString()
+        voiceIsolation.pause()
         super.onPause()
     }
 
@@ -276,7 +281,12 @@ class SettingsActivity : Activity() {
             } catch (e: Exception) {
                 getString(R.string.cant_reach_server)
             }
-            runOnUiThread { if (!isDestroyed) serverStatus.text = message }
+            runOnUiThread {
+                if (!isDestroyed) {
+                    serverStatus.text = message
+                    voiceIsolation.refresh()
+                }
+            }
         }
     }
 

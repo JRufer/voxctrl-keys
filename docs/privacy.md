@@ -31,9 +31,19 @@ Every request goes to the configured server and nowhere else.
 | While you speak, with live text on | The recording so far, as a WAV file, a few times a second, plus the language and "names and jargon" settings if set | To show words as you speak |
 | When you stop | The whole recording, as a WAV file, with the same two settings | To get the transcript |
 | **Save and test** in the settings | The same two requests | To verify the address and key |
+| The settings open, with a server set up | `GET /v1/voice-sample` with the client id | To show whether voice isolation is available and on |
+| You turn **Only transcribe my voice** on (or record again while it is on) | Your 20-second voice sample, as a WAV file, with the client id | The server keeps it to recognise your voice |
+| You turn it off | `DELETE /v1/voice-sample` with the client id | The server removes your voice sample |
 
 The requests carry a `User-Agent` of `voxctrl-keys` and nothing that
-identifies you or the device. What the server does with a recording is the
+identifies you or the device. With voice isolation on they also carry
+`X-VoxCtrl-Client`: 32 random hex digits made by the app, not derived from
+the device or from you, so your own server can find your voice sample.
+
+**Your voice sample** is the one recording that is kept anywhere: on your own
+server, in VoxCtrl's data folder, for as long as voice isolation is on. On the
+phone it is held in memory only, like every recording, and dropped when you
+leave the settings. Turning the switch off deletes it from the server. What the server does with a recording is the
 server's side: `voxctrl-server` keeps audio in memory for the length of the
 request and logs durations, never content. See VoxCtrl's
 [server security notes](https://github.com/JRufer/VoxCtrl/blob/master/docs/server.md#security).
