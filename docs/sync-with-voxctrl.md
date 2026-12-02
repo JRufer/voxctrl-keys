@@ -24,6 +24,8 @@ a change to the other.
 | 9 | The look: palette, icon | `VoxCtrl-Website` `base.css`; `src-tauri/icons/` | `app/src/main/res/values/colors.xml`, `drawable-nodpi/ic_voxctrl.png`, `mipmap-*` | — |
 | 10 | Minimum server version | Release history | `Compatibility.MIN_SERVER_VERSION` | `CompatibilityTest` |
 | 11 | The contract revision the server reports (`contract` in `/health`, from 0.9.19) | `http.rs` (`CONTRACT_REVISION`); `docs/clients.md` | `Compatibility.speaks`, `ServerInfo.contract` | `CompatibilityTest`, `ServerClientTest` |
+| 12 | Voice isolation: `/v1/voice-sample` (GET/PUT/DELETE), `X-VoxCtrl-Client` on transcriptions, `voice_isolation` in `/health` (from 0.9.25) | `http.rs` (`voice_sample_*`, `CLIENT_HEADER`); `crates/voxctrl-server/src/isolation.rs`; `docs/voice-isolation.md` | `ServerClient.voiceSampleStatus/putVoiceSample/deleteVoiceSample`, `ServerConfig.clientId` | `ServerClientTest` |
+| 13 | What makes a voice sample good enough: 20 s recorded, at least 8 s of speech above −42 dBFS, at most 0.2 % clipped | `crates/voxctrl-audio/src/voice_sample.rs` (`assess`) | `core/.../VoiceSample.kt` | `VoiceSampleTest` (the same cases) |
 
 ## The client contract revision
 

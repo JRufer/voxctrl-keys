@@ -16,6 +16,14 @@ a phone keyboard has no convenient place for one, and the settings are few.
 | **Save and test** | | Saves the address and key and checks them against the server |
 | **Remove pairing** | | Shown when a certificate is saved. Forgets it, for going back to a server without encryption |
 
+### Voice isolation
+
+**Only transcribe my voice** (off by default). Needs a VoxCtrl 0.9.25 or newer
+server with voice isolation turned on (`voxctrl-server --voice-isolation on`).
+The switch can only be turned on after **Record voice sample** has recorded a
+good 20-second sample, or when the server already has this keyboard's sample.
+See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
+
 ### Dictation
 
 | Setting | Default | Meaning |
@@ -65,6 +73,8 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `language`, `vocabulary` | strings |
 | `pill_position` | `left`, `center` or `right` |
 | `keyboard_hand` | `right` or `left` |
+| `voice_isolation` | boolean: send `X-VoxCtrl-Client` so the server keeps only your voice |
+| `client_id` | 32 random hex digits; this keyboard's id on the server for voice isolation, made on first use |
 
 None of it is backed up or transferred to a new device. See
 [Privacy & Security](./privacy.md#what-is-stored-on-the-phone).

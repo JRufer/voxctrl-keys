@@ -22,7 +22,8 @@ voxctrl-keys/
 │       ├── KeyboardLayout.kt   # The typing keyboard's pages, key positions, hit-testing
 │       ├── SwipeDecoder.kt     # A swipe's path to words
 │       ├── WordList.kt         # The word list: lookup, completions
-│       └── Typist.kt           # What taps, swipes and suggestions do to the field
+│       ├── Typist.kt           # What taps, swipes and suggestions do to the field
+│       └── VoiceSample.kt      # Whether a voice sample is good enough; the random client id
 │
 └── app/                                    # Android application
     └── src/main/
@@ -35,7 +36,8 @@ voxctrl-keys/
         │   ├── WaveformView.kt         # The moving bars while listening
         │   ├── FoldWatcher.kt          # Fold and posture, via androidx.window
         │   ├── Prefs.kt                # Settings; the API key encrypted with the Keystore
-        │   └── SettingsActivity.kt     # The one settings screen
+        │   ├── SettingsActivity.kt     # The one settings screen
+        │   └── VoiceIsolationSection.kt # Settings → Voice isolation: record the sample, the switch
         ├── assets/words_en.txt         # The typing keyboard's word list (CC BY-SA 4.0; see docs/typing.md)
         └── res/                        # Layouts, vector icons, strings, the VoxCtrl palette
 ```

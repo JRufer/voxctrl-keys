@@ -91,6 +91,8 @@ class EndpointTest {
         assertEquals("http://homeserver:8787/health", Endpoint.healthUrl(endpoint))
         assertEquals("http://h:1/v1/audio/transcriptions", Endpoint.transcriptionUrl("http://h:1"))
         assertEquals("http://h:1/v1/models", Endpoint.modelsUrl("http://h:1/v1/audio/transcriptions"))
+        assertEquals("http://homeserver:8787/v1/voice-sample", Endpoint.voiceSampleUrl(endpoint))
+        assertEquals("http://h:1/v1/voice-sample", Endpoint.voiceSampleUrl("http://h:1/v1/audio/transcriptions"))
     }
 
     @Test
