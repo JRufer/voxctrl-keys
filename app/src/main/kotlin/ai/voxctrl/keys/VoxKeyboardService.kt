@@ -102,6 +102,7 @@ class VoxKeyboardService : InputMethodService() {
             onKeyboardButtonLong = ::showKeyboardPicker,
             onRight = ::discard,
             onBackspace = ::backspace,
+            onEnter = ::enter,
         )
         bar = created
         created.attach(typist)
@@ -319,6 +320,13 @@ class VoxKeyboardService : InputMethodService() {
         haptic()
         // Through the typist, so a word being typed loses a letter rather than its underline.
         typist.tapDelete()
+    }
+
+    private fun enter() {
+        haptic()
+        // Through the typist, like the typing keyboard's Enter: a word being typed is
+        // committed first, then a new line or the field's action (Send, Search, Go).
+        typist.tapEnter()
     }
 
     // ── A dictation ───────────────────────────────────────────────────────────

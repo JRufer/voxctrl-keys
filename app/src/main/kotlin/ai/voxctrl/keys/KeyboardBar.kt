@@ -67,6 +67,7 @@ class KeyboardBar(
     onKeyboardButtonLong: () -> Unit,
     private val onRight: () -> Unit,
     private val onBackspace: () -> Unit,
+    onEnter: () -> Unit,
 ) {
     private val row: LinearLayout = root.findViewById(R.id.bar_row)
     private val pill: LinearLayout = root.findViewById(R.id.pill)
@@ -79,6 +80,7 @@ class KeyboardBar(
     private val wave: WaveformView = root.findViewById(R.id.pill_wave)
     private val trailing: TextView = root.findViewById(R.id.pill_trailing)
     private val switchButton: ImageButton = root.findViewById(R.id.btn_switch)
+    private val enterButton: ImageButton = root.findViewById(R.id.btn_enter)
     private val rightButton: ImageButton = root.findViewById(R.id.btn_right)
     private val panel: FrameLayout = root.findViewById(R.id.keyboard_panel)
     private val block: LinearLayout = root.findViewById(R.id.keyboard_block)
@@ -154,6 +156,7 @@ class KeyboardBar(
         }
         // For a screen reader's double-tap, which sends a click rather than touches.
         rightButton.setOnClickListener { if (rightIsBackspace) onBackspace() else onRight() }
+        enterButton.setOnClickListener { onEnter() }
 
         // The keyboard's window reaches the bottom edge of the screen, under the
         // system's navigation bar, where Android also draws its own
@@ -332,6 +335,8 @@ class KeyboardBar(
             (next is BarState.Unreachable && next.holdsAudio)
         keysView.isEnabled = !dictating
         keysView.alpha = if (dictating) 0.45f else 1f
+        enterButton.isEnabled = !dictating
+        enterButton.alpha = if (dictating) 0.45f else 1f
         refreshTyping()
     }
 

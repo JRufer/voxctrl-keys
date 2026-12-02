@@ -2,7 +2,7 @@
 <!--
   The voice bar: one short row,
 
-      [keyboard] [microphone pill] [backspace / discard]
+      [keyboard] [microphone pill] [enter] [backspace / discard]
 
   and under it the typing keyboard, hidden until the keyboard button is
   tapped. KeyboardBar sizes and places the typing keyboard following
@@ -141,6 +141,16 @@
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="0" />
+
+        <ImageButton
+            android:id="@+id/btn_enter"
+            android:layout_width="@dimen/bar_button"
+            android:layout_height="@dimen/bar_button"
+            android:layout_marginEnd="@dimen/bar_gap"
+            android:background="@drawable/bg_button"
+            android:contentDescription="@string/key_enter"
+            android:src="@drawable/ic_enter"
+            android:tint="@color/txt_1" />
 
         <ImageButton
             android:id="@+id/btn_right"
