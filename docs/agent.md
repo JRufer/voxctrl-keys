@@ -36,6 +36,17 @@ Common mishearings of "Vox" and of "Hermes" ("hey box", "her mess",
 "Hermies") are recognised. Without the wake word nothing is sent to the agent,
 so a sentence that merely mentions Hermes is typed like any other.
 
+### Agent mode
+
+**Double-tap the microphone button** to send everything you say to the agent,
+with no wake word. The button turns green, shows a speech bubble in place of
+the VoxCtrl icon and reads "Talk to Hermes"; while you record it stays green
+and nothing appears in the text field. Double-tap again to go back to typing.
+
+The mode outlasts the reply window and the keyboard closing; it ends when you
+double-tap, or when Android restarts the keyboard. "Hey Vox, stop", "done with
+Hermes" and yes or no to an approval work as usual in it.
+
 ### When the wake phrase comes back as other words
 
 "Vox" is not a word most speech engines know, so two things help it through:
@@ -105,9 +116,10 @@ the window open until that recording is dealt with. **Type normally** closes
 the window at once; so does letting it run out. After that, dictation is typed
 again, and "Hey Vox, reply to Hermes …" still reaches the conversation.
 
-A dictation that starts with the wake word and is not for the agent is typed
-(with the wake word, since the keyboard has no other voice commands), even
-inside the window.
+Outside the reply window and agent mode, a dictation that starts with the wake
+word and is not for the agent is typed (with the wake word, since the keyboard
+has no other voice commands). While the button is green, everything said goes
+to the agent, including a wake word that led nowhere.
 
 ## Approvals
 

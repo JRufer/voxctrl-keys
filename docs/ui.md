@@ -74,6 +74,7 @@ server" or "The server is not answering" with the button's name.
 | **Listening** | Stop square, moving waveform, timer; cyan outline. Green instead of cyan when the recording is a reply to the agent | Stops and sends the recording | **Discard** |
 | **Agent busy** | Stop square on a green disc, "Hermes is replying", `Stop`; green outline | Stops the speech; again, stops the agent's run | Backspace |
 | **Agent reply** | Microphone on a green disc, "Reply to Hermes" in green, `●`; green outline. "Tap, then say yes or no" while an approval waits | Starts recording a reply, which is sent to the agent and not typed | Backspace |
+| **Agent mode** | Speech bubble on a green disc, "Talk to Hermes" in green, `●`; green outline | Starts recording; what is said goes to the agent and is not typed | Backspace |
 | **Finishing** | Spinner, "Finishing up" | Nothing (disabled) | Backspace |
 | **Unreachable** | Offline glyph, "Can't reach *server*", `Retry`; dashed outline. "Server busy" instead when the server was up but had too many dictations waiting (HTTP 503); "Server too slow" when it took the dictation and did not answer within 90 s | Sends the held recording again, or re-checks the server if none is held | **Discard** if a recording is held, otherwise backspace |
 | **Problem** | Greyed icon, "Check server settings", `Open`. "Update VoxCtrl Keys" when the server speaks a newer client contract | Opens the settings | Backspace |
@@ -90,6 +91,15 @@ Transitions worth knowing:
   text already on screen stays.
 - The server is checked when the keyboard appears, at most every 15 seconds
   while it is known to be up.
+
+### Double tap
+
+Two taps on the pill within 350 ms switch **agent mode** on or off. The first
+tap acts at once, as any tap does, and begins a recording; the second throws
+that recording away unsent and switches the mode. A single tap is therefore
+never delayed. With no agent on the server, a double tap shows "No agent on
+this server" and changes nothing. The timing rule is `DoubleTap` in the core
+module.
 
 ## The agent panel
 

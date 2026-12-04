@@ -48,6 +48,12 @@ sealed class BarState {
      */
     data class AgentReply(val agent: String, val approval: Boolean) : BarState()
 
+    /**
+     * Agent mode: every dictation goes to the AI agent until the pill is
+     * double-tapped again. Nothing said is typed.
+     */
+    data class AgentTalk(val agent: String) : BarState()
+
     object Finishing : BarState()
 
     /**
@@ -346,6 +352,22 @@ class KeyboardBar(
                 statusDot(R.color.good)
                 pill.setBackgroundResource(R.drawable.bg_pill_agent)
                 pill.contentDescription = context.getString(R.string.agent_reply_goes_to, next.agent)
+            }
+            is BarState.AgentTalk -> {
+                // A different icon and colour from "Tap to speak": what is
+                // said next goes to the agent and is not typed.
+                icon.visibility = View.INVISIBLE
+                glyph.visibility = View.VISIBLE
+                glyph.setImageResource(R.drawable.ic_agent)
+                glyph.setBackgroundResource(R.drawable.bg_circle_agent)
+                glyph.imageTintList = ColorStateList.valueOf(context.getColor(R.color.bg_0))
+                label.text = context.getString(R.string.agent_talk_to, next.agent)
+                label.setTextColor(context.getColor(R.color.good))
+                trailing.visibility = View.VISIBLE
+                trailing.text = ""
+                statusDot(R.color.good)
+                pill.setBackgroundResource(R.drawable.bg_pill_agent)
+                pill.contentDescription = context.getString(R.string.agent_talk_to_described, next.agent)
             }
             is BarState.Finishing -> {
                 icon.visibility = View.INVISIBLE
