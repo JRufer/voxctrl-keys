@@ -19,13 +19,14 @@ sealed class AgentUi {
 
     data class Working(val agent: String, val detail: String, val text: String) : AgentUi()
 
-    data class Replying(val agent: String, val text: String) : AgentUi()
+    /** [speech] says why the reply is not being heard, when it is not. */
+    data class Replying(val agent: String, val text: String, val speech: String = "") : AgentUi()
 
     /** The agent waits for a spoken yes or no. */
     data class Approval(val agent: String, val command: String, val description: String) : AgentUi()
 
     /** The reply window is open: the next dictation goes to the agent. */
-    data class ReplyWindow(val agent: String, val text: String, val seconds: Int) : AgentUi()
+    data class ReplyWindow(val agent: String, val text: String, val seconds: Int, val speech: String = "") : AgentUi()
 
     data class Problem(val agent: String, val message: String) : AgentUi()
 }
@@ -56,7 +57,11 @@ class AgentConversation(
         context.getSystemService(AudioManager::class.java),
         { prefs.agentConfig() },
         ::onSpeechIdle,
+        ::onSpeechFailed,
     )
+
+    /** Why this turn's reply is not being heard; blank while it is. */
+    private var speechProblem = ""
 
     /** Goes up with every turn, so a finished turn's answers and timers stand down. */
     private var turn = 0
@@ -141,6 +146,7 @@ class AgentConversation(
         cancelClosing()
         cancelDenial()
         val mine = ++turn
+        speechProblem = ""
         runId = null
         approval = null
         replyText = null
@@ -173,7 +179,7 @@ class AgentConversation(
                             is AgentEvent.Delta -> {
                                 streamed = true
                                 shown.append(event.text)
-                                show(AgentUi.Replying(name, shown.toString()))
+                                show(AgentUi.Replying(name, shown.toString(), speechProblem))
                                 sentences.push(event.text).forEach(::say)
                             }
                             is AgentEvent.Approval -> {
@@ -202,7 +208,7 @@ class AgentConversation(
                     outcome is AgentEvent.Done && outcome.status == "completed" -> {
                         if (streamed) sentences.finish()?.let(::say) else say(Speakable.of(outcome.text))
                         replyText = outcome.text
-                        show(AgentUi.Replying(name, outcome.text))
+                        show(AgentUi.Replying(name, outcome.text, speechProblem))
                         // The reply window opens when the speech ends; with
                         // nothing to speak, that is now.
                         if (!player.speaking) onSpeechIdle()
@@ -231,6 +237,23 @@ class AgentConversation(
         main.postDelayed({ if (mine == turn && ui is AgentUi.Problem) show(AgentUi.Hidden) }, PROBLEM_MS)
     }
 
+    /**
+     * A sentence of the reply could not be spoken. Shown under the reply,
+     * never spoken (that would fail the same way). Speech errors used to be
+     * dropped, which left a reply that was silent with no reason given.
+     */
+    private fun onSpeechFailed(failure: SpeechFailure) {
+        speechProblem = when (failure.kind) {
+            SpeechFailure.Kind.SERVER -> failure.serverMessage?.let { app.getString(R.string.agent_not_spoken_because, it) }
+                ?: app.getString(R.string.agent_not_spoken_server)
+            SpeechFailure.Kind.FORMAT -> app.getString(R.string.agent_not_spoken_format)
+            SpeechFailure.Kind.PLAYBACK -> app.getString(R.string.agent_not_spoken_playback)
+        }
+        // Speech fails while the reply is being spoken; the reply window,
+        // which opens after, picks the reason up from speechProblem.
+        (ui as? AgentUi.Replying)?.let { show(it.copy(speech = speechProblem)) }
+    }
+
     /** The reply has been spoken (or speech was stopped): open the reply window. */
     private fun onSpeechIdle() {
         val reply = replyText ?: return
@@ -242,7 +265,7 @@ class AgentConversation(
             return
         }
         replyOpen = true
-        show(AgentUi.ReplyWindow(name, reply, seconds))
+        show(AgentUi.ReplyWindow(name, reply, seconds, speechProblem))
         scheduleClosing(seconds * 1000L)
     }
 

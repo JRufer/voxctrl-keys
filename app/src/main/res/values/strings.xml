@@ -53,6 +53,10 @@
     <string name="agent_talk_to_described">Everything you say goes to %1$s. Tap to speak. Double tap to go back to typing.</string>
     <string name="agent_mode_unavailable">No agent on this server</string>
     <string name="agent_stop">Stop</string>
+    <string name="agent_not_spoken_because">Not spoken: %1$s</string>
+    <string name="agent_not_spoken_server">Not spoken: the server could not make speech</string>
+    <string name="agent_not_spoken_format">Not spoken: the server\'s audio could not be played here</string>
+    <string name="agent_not_spoken_playback">Not spoken: Android would not play the audio</string>
     <string name="agent_close">Close</string>
     <string name="agent_approved">Approved</string>
     <string name="agent_denied">Denied</string>

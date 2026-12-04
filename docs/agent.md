@@ -99,6 +99,12 @@ permission is missing or taken away, the keyboard's own panel is used instead.
 A long reply shows its last few lines; the whole reply is spoken, and is in
 the desktop app's History.
 
+Replies are spoken **on the phone**: each sentence is sent to your VoxCtrl
+server's text-to-speech (`POST /v1/audio/speech`, in the server's voice) and
+the audio is played here. Nothing is played on the server or on another
+device. If a sentence cannot be spoken, "Not spoken: …" appears under the
+reply with the reason, and the reply window still opens.
+
 ## Replying
 
 When the reply has been spoken, the **reply window** opens for 15 seconds (a
