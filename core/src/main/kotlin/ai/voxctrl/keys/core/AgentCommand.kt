@@ -36,6 +36,8 @@ sealed class AgentCommand {
             "to", "over", "on", "for", "the", "a", "my", "please", "can", "could", "would", "you", "just", "hey", "ok",
             "okay", "and", "let", "know", "have", "get",
         )
+        /** The [SEND_WORDS] that on their own say "this is for the agent". */
+        private val VERB_WORDS = setOf("send", "tell", "ask", "message", "ping", "forward")
         private val REPLY_WORDS = setOf("reply", "respond", "answer", "back")
         private val NEW_WORDS = setOf("new", "fresh", "start", "begin", "another")
         private val END_WORDS = setOf("done", "finished", "finish", "end", "close", "goodbye", "bye", "through")
@@ -77,6 +79,54 @@ sealed class AgentCommand {
         /** "box", "fox", "walks", "locks": how "vox" is misheard. */
         private fun soundsLikeVox(word: String) =
             word.length <= 6 && (word.endsWith("x") || word.endsWith("ks") || word.endsWith("cs"))
+
+        /** How "hey" comes back when the engine does not know the phrase. */
+        private val HEY_WORDS = setOf("hey", "hay", "hei", "heya")
+
+        /** Shorter stand-ins for "hey": only trusted in front of a word that sounds like "vox". */
+        private val WEAK_HEY_WORDS = setOf("a", "eh", "he", "hi", "they", "pay", "okay")
+        private val CONTROL_WORDS = setOf("control", "controls", "controlled", "controller", "ctrl", "ctl", "kontrol")
+        private val VOX_MISHEARD = setOf("vaux", "vogue", "volks", "vaults", "vocs", "vax", "vos", "voss", "boss")
+
+        /** [soundsLikeVox], and words a letter away from "vox" or known to be written for it. */
+        private fun looselyVox(word: String) =
+            word.isNotEmpty() && (soundsLikeVox(word) || levenshtein(word, "vox") <= 1 || word in VOX_MISHEARD)
+
+        /**
+         * What follows a wake word too garbled for [afterWakeWord], near the
+         * start of [text]: "Hey Vaughn", "Hayvox", "A box", "Vogue control",
+         * "Boxcontrol". Null when there is none.
+         *
+         * This is far looser than [afterWakeWord], which is safe only because
+         * [parse] goes on to demand a sending word and the agent's name right
+         * after it. It must not be used to decide anything on its own.
+         */
+        private fun afterGarbledWakeWord(text: String): String? {
+            val words = wordsOf(text)
+            for (i in 0 until minOf(words.size, MAX_LEAD_IN_WORDS + 1)) {
+                val first = words[i].bare
+                val second = words.getOrNull(i + 1)?.bare
+                val one = when {
+                    // "Heyvox", "Haybox".
+                    HEY_WORDS.any { first.length > it.length && first.startsWith(it) && looselyVox(first.substring(it.length)) } -> true
+                    // "Voxcontrol", "Boxcontrol", "Vox-control".
+                    CONTROL_WORDS.any {
+                        first.length > it.length && first.endsWith(it) &&
+                            looselyVox(first.substring(0, first.length - it.length).trimEnd('-', '_'))
+                    } -> true
+                    // "Voxctl", "Voxcontrl".
+                    first.length >= 6 && levenshtein(first, "voxctrl") <= 2 -> true
+                    else -> false
+                }
+                if (one) return text.substring(words[i].end)
+                if (second.isNullOrEmpty()) continue
+                val two = (first in HEY_WORDS) ||
+                    (first in WEAK_HEY_WORDS && looselyVox(second)) ||
+                    (looselyVox(first) && second in CONTROL_WORDS)
+                if (two) return text.substring(words[i + 1].end)
+            }
+            return null
+        }
 
         /**
          * What follows the wake word ("VoxCtrl", "Vox Control", "Hey Vox", or
@@ -185,10 +235,19 @@ sealed class AgentCommand {
          * as usual.
          */
         fun parse(text: String, agentName: String): AgentCommand? {
-            val after = afterWakeWord(text) ?: return null
+            val after = afterWakeWord(text)
+            if (after != null) return parseAfter(after, agentName, garbled = false)
+            // A speech engine that has never heard of "Vox" writes something
+            // else for it. Accept a much looser opening, but only when what
+            // follows is unmistakably a message for the agent.
+            return parseAfter(afterGarbledWakeWord(text) ?: return null, agentName, garbled = true)
+        }
+
+        private fun parseAfter(after: String, agentName: String, garbled: Boolean): AgentCommand? {
             val words = wordsOf(after)
             val spoken = words.map { it.bare }.filter { it.isNotEmpty() }
-            if (spoken.joinToString(" ") in STOP_PHRASES) return Stop
+            // "Stop" after a garbled wake word could be anything: it is typed.
+            if (spoken.joinToString(" ") in STOP_PHRASES) return if (garbled) null else Stop
 
             val (nameStart, nameEndFound) = findName(words, agentName) ?: return null
             var nameEnd = nameEndFound
@@ -200,6 +259,9 @@ sealed class AgentCommand {
             }
             // An unexpected word before the name: this sentence is about something else.
             if (!known) return null
+            // After a garbled wake word the name alone is not enough ("Hey Sam,
+            // Hermes is down"): a word that says what to do must come first.
+            if (garbled && !(has(VERB_WORDS) || has(REPLY_WORDS) || has(NEW_WORDS) || has(END_WORDS))) return null
             if (words.getOrNull(nameEnd)?.bare in CONVERSATION_WORDS && (has(NEW_WORDS) || has(END_WORDS))) nameEnd++
             val restStart = words.getOrNull(nameEnd)?.start ?: after.length
             val payload = cleanPayload(after.substring(restStart))

@@ -2,6 +2,7 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.BarLayout
 import ai.voxctrl.keys.core.KeyboardPlacement
+import ai.voxctrl.keys.core.RecognitionPrompt
 import ai.voxctrl.keys.core.ServerConfig
 import ai.voxctrl.keys.core.VoiceSample
 import android.content.Context
@@ -53,6 +54,14 @@ class Prefs(context: Context) {
     var vocabulary: String
         get() = prefs.getString(VOCABULARY, "") ?: ""
         set(value) = prefs.edit().putString(VOCABULARY, value.trim()).apply()
+
+    /**
+     * The recognition prompt for a dictation typed with the keyboard: names
+     * and jargon, led by the wake phrases and the agent's name while commands
+     * for the agent are on. Null when there is nothing to send.
+     */
+    val dictationPrompt: String?
+        get() = RecognitionPrompt.build(vocabulary, if (agentUsable) agentName else null)
 
     var pillPosition: BarLayout.Position
         get() = when (prefs.getString(PILL_POSITION, null)) {

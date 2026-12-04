@@ -30,7 +30,7 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 |---|---|---|
 | **Show words as I speak** | on | Live text. Off: the words appear only when you stop, with one request per dictation instead of several a second |
 | **Language** | empty | A language code (`en`, `de`, …) sent with each request. Empty uses the server's own setting. Only whisper.cpp models honour it |
-| **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas |
+| **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Hey Vox", "VoxCtrl" and the agent's name are sent ahead of them without being listed here. Only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it |
 | **Microphone position on wide screens** | Centre | Where the microphone pill sits when the keyboard is 600 dp or wider: Left, Centre or Right. See [The Keyboard Bar](./ui.md#layout-rules) |
 | **Typing keyboard on wide screens** | Right-handed | Which edge the typing keyboard sits against when the keyboard is 600 dp or wider: Right-handed or Left-handed. Narrower screens always get a full-width keyboard. See [The Keyboard Bar](./ui.md#the-typing-keyboard) |
 

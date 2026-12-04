@@ -134,7 +134,7 @@ does not use chunked transfer).
 | Field | Sent | Value |
 |---|---|---|
 | `response_format` | Always | `json` |
-| `prompt` | When **Names and jargon** is not empty | That setting, as typed |
+| `prompt` | When **Names and jargon** is not empty, and always while commands for the agent are on | Without an agent: that setting, as typed. With one: a sentence naming the wake phrases ("VoxCtrl", "Vox Control", "Hey Vox") and the agent, then `Vocabulary:` and the setting's words, capped at 600 characters (`RecognitionPrompt`). The assistant sheet sends the setting as typed |
 | `language` | When **Language** is not empty | That setting |
 | `file` | Always, last | The recording. `filename="dictation.wav"`, `Content-Type: audio/wav` |
 
@@ -348,7 +348,7 @@ Deliberate, and the reason for each:
 | Upload | Can stream a recording with chunked transfer while the user speaks | Always a complete file with `Content-Length` | Simpler, and a phone dictation is short |
 | Address when pairing | The code's `h` wins over a typed address | A typed address wins over the code's `h` | The code's `h` is usually the server's LAN address; a phone reaches it over a tailnet |
 | Fallback engine | A local model can take over when the server is down | None; the recording is held for Retry | No model on the phone |
-| Vocabulary | Sent as `prompt`, and corrections applied to the result | Sent as `prompt` only | Post-processing lives in the desktop app |
+| Vocabulary | Sent as `prompt` after the wake phrases, always; corrections applied to the result | Sent as `prompt` only, with the wake phrases in front only while the agent is in use | Post-processing lives in the desktop app; without an agent the keyboard has no voice commands for the wake phrases to start |
 | Cleanup, AI processing, voices | Used when enabled | Not used | Out of scope for a dictation bar |
 | Speech | Its own TTS engine, or the server's with a chosen engine and voice | The server's default engine and voice, for agent replies only | No speech model on the phone, and no voice picker yet |
 | Agent | Through the server, or straight to the agent | Through the server only | The agent's key never goes on the phone |
