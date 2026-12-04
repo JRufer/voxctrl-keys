@@ -95,6 +95,49 @@ class AgentCommandTest {
     }
 
     @Test
+    fun aGarbledWakeWordStillSendsWhenTheRestIsClearlyForTheAgent() {
+        for (said in listOf(
+            "Hey Vaughn, tell Hermes the build is green",
+            "Hey books, send this to Hermes: the build is green",
+            "Hayvox, tell Hermes the build is green",
+            "Heybox tell Hermes the build is green",
+            "A box, tell Hermes the build is green",
+            "He fox, ask Hermes the build is green",
+            "Vogue control, tell Hermes the build is green",
+            "Boss control, send this to Hermes, the build is green",
+            "Boxcontrol, tell Hermes the build is green",
+            "Vox-control tell Hermes the build is green",
+            "Voxctl, tell Hermes the build is green",
+            "Okay, hay vos, tell her mess the build is green",
+        )) {
+            assertEquals(said, send("the build is green"), AgentCommand.parse(said, "Hermes"))
+        }
+        assertEquals(AgentCommand.Reply("sounds good"), AgentCommand.parse("Hey Vaughn, reply to Hermes: sounds good", "Hermes"))
+        assertEquals(AgentCommand.End, AgentCommand.parse("Hey books, done with Hermes", "Hermes"))
+    }
+
+    @Test
+    fun aGarbledWakeWordIsNotEnoughOnItsOwn() {
+        for (said in listOf(
+            "Hey Sam, Hermes is down again",
+            "Hey Sam, the Hermes server is down",
+            "Hey Sam, I told Hermes about the build",
+            "Hey Sam, stop",
+            "Please tell Hermes the build is green",
+            "Hi Sam, tell Hermes the build is green",
+            "A quick note: tell Hermes the build is green",
+            "I lost control, tell Hermes the build is green",
+            "Take control and tell Hermes the build is green",
+        )) {
+            assertNull(said, AgentCommand.parse(said, "Hermes"))
+        }
+        // The reply window asks whether a dictation opens with a wake word;
+        // the loose rules must not answer that.
+        assertNull(AgentCommand.afterWakeWord("Hey Sam, that works for me"))
+        assertNull(AgentCommand.afterWakeWord("A fix would be to restart it"))
+    }
+
+    @Test
     fun theWakeWordIsFoundWhereverItIsSaid() {
         assertEquals(" tell Hermes hi", AgentCommand.afterWakeWord("Hey Vox tell Hermes hi"))
         assertEquals(", notes buy milk", AgentCommand.afterWakeWord("So, VoxCtrl, notes buy milk"))

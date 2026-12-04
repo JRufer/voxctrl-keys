@@ -401,7 +401,7 @@ class VoxKeyboardService : InputMethodService() {
         liveInFlight = true
         lastLiveSamples = totalSamples
         val client = ServerClient(prefs.serverConfig())
-        val prompt = prefs.vocabulary
+        val prompt = prefs.dictationPrompt
         val language = prefs.language
         network.execute {
             val text = try {
@@ -441,7 +441,7 @@ class VoxKeyboardService : InputMethodService() {
     private fun upload(wav: ByteArray) {
         val session = generation
         val client = ServerClient(prefs.serverConfig(), readTimeoutMs = ServerClient.DICTATION_READ_TIMEOUT_MS)
-        val prompt = prefs.vocabulary
+        val prompt = prefs.dictationPrompt
         val language = prefs.language
         network.execute {
             val outcome: Any = try {

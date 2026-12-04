@@ -36,6 +36,24 @@ Common mishearings of "Vox" and of "Hermes" ("hey box", "her mess",
 "Hermies") are recognised. Without the wake word nothing is sent to the agent,
 so a sentence that merely mentions Hermes is typed like any other.
 
+### When the wake phrase comes back as other words
+
+"Vox" is not a word most speech engines know, so two things help it through:
+
+- **A hint to the server.** While commands for the agent are on, every
+  dictation carries a recognition prompt naming "VoxCtrl", "Vox Control",
+  "Hey Vox" and the agent, ahead of your **Names and jargon**. whisper.cpp
+  models use it. Parakeet and Moonshine ignore prompts altogether.
+- **A looser match on the phone.** At the start of a dictation the keyboard
+  also accepts a garbled wake phrase: "hey" (or "hay") and any one word, a
+  short word that sounds like "vox" before "control", and run-together forms
+  such as "Hayvox" or "Boxcontrol". Because that is loose, it only counts
+  when a sending word and the agent's name follow at once: "Hey Vaughn, tell
+  Hermes …" is sent, "Hey Sam, Hermes is down" and "Hey Sam, stop" are typed.
+
+If your engine writes something these rules miss, the fix is to add those
+words to `AgentCommand.kt` (`afterGarbledWakeWord`) with a test.
+
 The name is the server's: if the server calls its agent something else, that
 is the name to say.
 
