@@ -85,6 +85,60 @@ class Prefs(context: Context) {
     /** The server settings for dictation: the client id goes with them only while voice isolation is on. */
     fun serverConfig() = ServerConfig(endpoint, apiKey, fingerprint, clientId = if (voiceIsolation) clientId else null)
 
+    /**
+     * The server settings for talking to the AI agent. The client id always
+     * goes with them: the server uses it to tell this phone's turns from the
+     * desktop's when it fills in the desktop's History.
+     */
+    fun agentConfig() = ServerConfig(endpoint, apiKey, fingerprint, clientId = clientId)
+
+    /** Send "Hey Vox, send this to Hermes" to the server's agent. Only matters when the server has one. */
+    var agentEnabled: Boolean
+        get() = prefs.getBoolean(AGENT_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(AGENT_ENABLED, value).apply()
+
+    /** What the server last said about its agent: its name, or empty when it has none. */
+    var agentName: String
+        get() = prefs.getString(AGENT_NAME, "") ?: ""
+        set(value) = prefs.edit().putString(AGENT_NAME, value.trim()).apply()
+
+    /** True when agent commands are on and the server has an agent to send them to. */
+    val agentUsable: Boolean get() = agentEnabled && agentName.isNotEmpty()
+
+    /** Seconds after a reply in which the next dictation goes back to the agent; 0 = off. */
+    var replyWindowSecs: Int
+        get() = prefs.getInt(REPLY_WINDOW, 15).coerceIn(0, 120)
+        set(value) = prefs.edit().putInt(REPLY_WINDOW, value.coerceIn(0, 120)).apply()
+
+    var speakReplies: Boolean
+        get() = prefs.getBoolean(SPEAK_REPLIES, true)
+        set(value) = prefs.edit().putBoolean(SPEAK_REPLIES, value).apply()
+
+    /** Show replies in a floating bubble over other apps instead of a panel in the keyboard. */
+    var replyBubble: Boolean
+        get() = prefs.getBoolean(REPLY_BUBBLE, false)
+        set(value) = prefs.edit().putBoolean(REPLY_BUBBLE, value).apply()
+
+    /** Offer this app to Android as the phone's digital assistant. */
+    var assistantEnabled: Boolean
+        get() = prefs.getBoolean(ASSISTANT, false)
+        set(value) = prefs.edit().putBoolean(ASSISTANT, value).apply()
+
+    /** Ask GitHub once a day whether a newer VoxCtrl Keys is out. Off until the user turns it on. */
+    var autoUpdateCheck: Boolean
+        get() = prefs.getBoolean(AUTO_UPDATE, false)
+        set(value) = prefs.edit().putBoolean(AUTO_UPDATE, value).apply()
+
+    /** When GitHub was last asked, in milliseconds since 1970. */
+    var lastUpdateCheck: Long
+        get() = prefs.getLong(LAST_UPDATE_CHECK, 0L)
+        set(value) = prefs.edit().putLong(LAST_UPDATE_CHECK, value).apply()
+
+    /** A newer version an automatic check found, or empty. */
+    var updateAvailable: String
+        get() = prefs.getString(UPDATE_AVAILABLE, "") ?: ""
+        set(value) = prefs.edit().putString(UPDATE_AVAILABLE, value).apply()
+
     /** The server settings for managing the voice sample, which always need the client id. */
     fun voiceSampleConfig() = ServerConfig(endpoint, apiKey, fingerprint, clientId = clientId)
 
@@ -135,6 +189,15 @@ class Prefs(context: Context) {
         const val HAND = "keyboard_hand"
         const val VOICE_ISOLATION = "voice_isolation"
         const val CLIENT_ID = "client_id"
+        const val AGENT_ENABLED = "agent_enabled"
+        const val AGENT_NAME = "agent_name"
+        const val REPLY_WINDOW = "agent_reply_window_secs"
+        const val SPEAK_REPLIES = "agent_speak_replies"
+        const val REPLY_BUBBLE = "agent_reply_bubble"
+        const val ASSISTANT = "assistant_enabled"
+        const val AUTO_UPDATE = "update_check_automatically"
+        const val LAST_UPDATE_CHECK = "update_last_check"
+        const val UPDATE_AVAILABLE = "update_available"
 
         const val KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "voxctrl_keys_api_key"

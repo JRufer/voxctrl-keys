@@ -2,10 +2,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- To reach the one server the user enters. Nothing else is contacted. -->
+    <!-- To reach the one server the user enters, and GitHub when the user checks for updates. Nothing else is contacted. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- To record a dictation, only between a tap on the microphone and the tap that ends it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!--
+      Only for the floating reply bubble, and only once the user chooses it in
+      the settings and grants it on Android's own screen. Without it, replies
+      show in the keyboard's panel.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- To hand a downloaded, verified update to Android, which asks the user before installing it. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
 
@@ -42,6 +51,48 @@
                 android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
+
+        <!--
+          The phone assistant: three services Android needs before it lists
+          this app under "Digital assistant app". All three are disabled here
+          and turned on by "Use as phone assistant" in the settings, so the
+          app is not offered as an assistant until the user asks.
+        -->
+        <service
+            android:name=".AssistantService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/assistant_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/assistant" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".AssistantSessionService"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
+        <service
+            android:name=".AssistantRecognitionService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/assistant_name"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+        </service>
+
+        <!-- Hears back from Android about an update handed to it. Not reachable by other apps. -->
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false" />
 
         <activity
             android:name=".SettingsActivity"

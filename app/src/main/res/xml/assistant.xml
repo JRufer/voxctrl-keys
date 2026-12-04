@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What Android needs to list VoxCtrl Keys under Settings → Default apps →
+  Digital assistant app. The services it names are disabled until "Use as
+  phone assistant" is turned on in the app's settings.
+-->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:recognitionService="ai.voxctrl.keys.AssistantRecognitionService"
+    android:sessionService="ai.voxctrl.keys.AssistantSessionService"
+    android:settingsActivity="ai.voxctrl.keys.SettingsActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false"
+    android:supportsLocalInteraction="false" />

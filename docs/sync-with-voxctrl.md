@@ -27,6 +27,15 @@ a change to the other.
 | 12 | Voice isolation: `/v1/voice-sample` (GET/PUT/DELETE), `X-VoxCtrl-Client` on transcriptions, `voice_isolation` in `/health` (from 0.9.25) | `http.rs` (`voice_sample_*`, `CLIENT_HEADER`); `crates/voxctrl-server/src/isolation.rs`; `docs/voice-isolation.md` | `ServerClient.voiceSampleStatus/putVoiceSample/deleteVoiceSample`, `ServerConfig.clientId` | `ServerClientTest` |
 | 13 | What makes a voice sample good enough: 20 s recorded, at least 8 s of speech above −42 dBFS, at most 0.2 % clipped | `crates/voxctrl-audio/src/voice_sample.rs` (`assess`) | `core/.../VoiceSample.kt` | `VoiceSampleTest` (the same cases) |
 
+| 14 | Agent conversations: `/v1/agent`, `/v1/agent/turns` and its event stream, `…/stop`, `…/approval`, `/v1/agent/conversation`; `X-VoxCtrl-Client` and `source` on turns | `crates/voxctrl-server/src/http.rs` (`agent_*`); `crates/voxctrl-agent/src/lib.rs` (`TurnEvent`); `docs/agents.md` "Server API" | `ServerClient.agentStatus/agentTurn/agentStop/agentApproval/agentEnd`, `AgentEvent` | `ServerClientTest` |
+| 15 | Which dictations are for the agent: the wake words, the agent's name and its mishearings, send / reply / new / done / stop, yes and no | `crates/voxctrl-routing/src/agent_command.rs`; `targets.rs` (`after_wake_word`) | `core/.../AgentCommand.kt` | `AgentCommandTest` (the same cases as the Rust tests) |
+| 16 | What is spoken of a reply: no markdown, code or links; whole sentences as they complete | `crates/voxctrl-agent/src/speech.rs` | `core/.../Speakable.kt` | `SpeakableTest` (the same cases) |
+| 17 | Speech for a reply: `POST /v1/audio/speech` answers a 16-bit PCM WAV | `http.rs` (`speech`); `docs/server.md` "API reference" | `ServerClient.speech`, `Wav.decode` | `ServerClientTest`, `CoreTest` |
+
+Rows 15 and 16 are rules kept twice, in Rust and in Kotlin, because the phone
+decides for itself what a dictation means. A phrase added to one side is added
+to the other in the same week, with the same test case.
+
 ## The client contract revision
 
 `Compatibility.PROTOCOL_REVISION` (currently **1**) names the version of

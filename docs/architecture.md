@@ -23,7 +23,10 @@ voxctrl-keys/
 │       ├── SwipeDecoder.kt     # A swipe's path to words
 │       ├── WordList.kt         # The word list: lookup, completions
 │       ├── Typist.kt           # What taps, swipes and suggestions do to the field
-│       └── VoiceSample.kt      # Whether a voice sample is good enough; the random client id
+│       ├── VoiceSample.kt      # Whether a voice sample is good enough; the random client id
+│       ├── AgentCommand.kt     # Which dictations are for the AI agent: wake word, name, send / reply / stop
+│       ├── Speakable.kt        # A reply as speech: sentences as they complete, no markdown or code
+│       └── UpdateCheck.kt      # GitHub releases: the check, versions, checksums (the only non-server requests)
 │
 └── app/                                    # Android application
     └── src/main/
@@ -37,7 +40,16 @@ voxctrl-keys/
         │   ├── FoldWatcher.kt          # Fold and posture, via androidx.window
         │   ├── Prefs.kt                # Settings; the API key encrypted with the Keystore
         │   ├── SettingsActivity.kt     # The one settings screen
-        │   └── VoiceIsolationSection.kt # Settings → Voice isolation: record the sample, the switch
+        │   ├── VoiceIsolationSection.kt # Settings → Voice isolation: record the sample, the switch
+        │   ├── AgentConversation.kt    # A conversation with the agent: the turn, approvals, the reply window
+        │   ├── AgentPanel.kt           # The agent's panel, shared by the bar, the bubble and the assistant sheet
+        │   ├── ReplyBubble.kt          # The same panel floating over other apps
+        │   ├── ReplyPlayer.kt          # Speech for a reply: fetched per sentence, played in order
+        │   ├── AgentSection.kt         # Settings → AI agent and Phone assistant
+        │   ├── AssistantService.kt     # The three services that make the app selectable as the assistant
+        │   ├── AssistantSession.kt     # The assistant sheet: listen, send to the agent, speak, listen again
+        │   ├── Updater.kt              # Download, verify and hand an update to Android
+        │   └── UpdateSection.kt        # Settings → Updates
         ├── assets/words_en.txt         # The typing keyboard's word list (CC BY-SA 4.0; see docs/typing.md)
         └── res/                        # Layouts, vector icons, strings, the VoxCtrl palette
 ```
@@ -52,6 +64,10 @@ voxctrl-keys/
   quietly grow a dependency on a view or a context.
 - **One place for the server contract.** Everything the keyboard sends to or
   expects from `voxctrl-server` is in `core`, next to the tests that pin it.
+
+The agent ([Talking to the agent](./agent.md)), the phone assistant
+([The phone assistant](./assistant.md)) and the updater ([Updates](./updates.md))
+each have their own page.
 
 `core` uses only the JDK (`HttpURLConnection`, `javax.net.ssl`,
 `java.util.Base64`), which behaves the same on Android 10+ and on a desktop

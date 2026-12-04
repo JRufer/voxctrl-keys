@@ -62,6 +62,17 @@ object Endpoint {
         }
     }
 
+    /** Any other `/v1` route: `apiUrl(endpoint, "agent/turns")`. */
+    fun apiUrl(endpoint: String, path: String): String {
+        val trimmed = endpoint.trim().trimEnd('/')
+        val base = when {
+            trimmed.endsWith("/audio/transcriptions") -> trimmed.removeSuffix("/audio/transcriptions")
+            trimmed.endsWith("/v1") -> trimmed
+            else -> "$trimmed/v1"
+        }
+        return "$base/${path.trimStart('/')}"
+    }
+
     fun healthUrl(endpoint: String): String? {
         val root = SCHEME_AND_AUTHORITY.find(endpoint.trim())?.value ?: return null
         return "$root/health"

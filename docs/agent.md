@@ -1,0 +1,146 @@
+# Talking to the agent
+
+If your VoxCtrl server has an AI agent set up (Hermes is the first kind it
+supports), the keyboard can send it what you say instead of typing it, read
+its reply aloud and show it, and let you answer by voice.
+
+The agent belongs to the server. Its address and key are entered there, never
+on the phone, and the conversation lives there too: the phone, the desktop app
+and the phone-assistant sheet all continue the same one. Server setup is in
+the VoxCtrl repository:
+[Talking to an AI agent](https://github.com/JRufer/VoxCtrl/blob/master/docs/agents.md).
+
+- [What to say](#what-to-say)
+- [What you see](#what-you-see)
+- [Replying](#replying)
+- [Approvals](#approvals)
+- [Settings](#settings)
+- [How it works](#how-it-works)
+
+## What to say
+
+Dictate as usual: tap the microphone, speak, tap again. A dictation that
+starts with the wake word and names the agent is sent to it and **not typed**.
+
+| Say | What happens |
+|---|---|
+| "Hey Vox, send this to Hermes …" (also "tell Hermes", "ask Hermes") | Sends the rest, continuing the conversation or starting one |
+| Anything, while the button is green | A reply in the same conversation |
+| "Hey Vox, reply to Hermes …" | A reply to the last conversation, at any time |
+| "Hey Vox, new Hermes conversation …" | Starts fresh with the rest of the phrase |
+| "Yes" / "no" | Answers when the agent asks to approve a command |
+| "Hey Vox, stop" | Stops the speech; said again, stops the agent's run |
+| "Hey Vox, done with Hermes" | Closes the reply window and ends the conversation |
+
+Common mishearings of "Vox" and of "Hermes" ("hey box", "her mess",
+"Hermies") are recognised. Without the wake word nothing is sent to the agent,
+so a sentence that merely mentions Hermes is typed like any other.
+
+The name is the server's: if the server calls its agent something else, that
+is the name to say.
+
+These rules are `AgentCommand` in `core`, and they are the desktop app's rules
+(`agent_command.rs` in VoxCtrl's `voxctrl-routing` crate) with the same test
+cases. See [Keeping in Sync with VoxCtrl](./sync-with-voxctrl.md).
+
+## What you see
+
+A panel appears above the bar:
+
+| Panel | Means |
+|---|---|
+| **SENT TO HERMES** | The server has the message |
+| **HERMES IS WORKING**, with a line such as `terminal: ls /backups` | The agent is using a tool |
+| **HERMES** and text | The reply, as it arrives. It is spoken a sentence at a time |
+| **HERMES ASKS TO RUN** (amber), a command | An approval: see below |
+| **HERMES** (green), "Your reply goes to Hermes", a draining line | The reply window is open |
+| **HERMES · PROBLEM** (amber) | What went wrong, for a few seconds |
+
+The panel's button is **Stop** while the agent works or speaks, **Type
+normally** while the reply window is open, and **Close** otherwise.
+
+While a turn is running the microphone button reads "Hermes is replying" with
+`Stop`; tapping it stops the speech, and a second tap stops the run.
+
+With **Show replies in a floating bubble** on, the same panel floats near the
+top of the screen over whatever app is open, and stays after the keyboard
+closes. It never takes the focus. If Android's "Display over other apps"
+permission is missing or taken away, the keyboard's own panel is used instead.
+
+A long reply shows its last few lines; the whole reply is spoken, and is in
+the desktop app's History.
+
+## Replying
+
+When the reply has been spoken, the **reply window** opens for 15 seconds (a
+setting). So that it cannot be mistaken for ordinary dictation:
+
+- the microphone button turns green, with a microphone on a green disc, and
+  reads **Reply to Hermes**;
+- the panel reads **Your reply goes to Hermes**, with a line that drains as
+  the window runs out;
+- while you record a reply the button stays green, and nothing is shown in the
+  text field, not even live text.
+
+Tap the microphone and speak: it goes to the agent. Starting to record holds
+the window open until that recording is dealt with. **Type normally** closes
+the window at once; so does letting it run out. After that, dictation is typed
+again, and "Hey Vox, reply to Hermes …" still reaches the conversation.
+
+A dictation that starts with the wake word and is not for the agent is typed
+(with the wake word, since the keyboard has no other voice commands), even
+inside the window.
+
+## Approvals
+
+If the agent is set to ask before risky commands, the panel shows what the
+command is for and the exact command, and the question is read aloud. Tap the
+microphone and say **yes** or **no**. The keyboard only ever answers "once" or
+"deny", and an approval that gets no answer within about half a minute is
+denied: silence never approves anything.
+
+## Settings
+
+Settings → **AI agent**:
+
+| Setting | Default | |
+|---|---|---|
+| Agent commands | On | Only matters when the server has an agent. Off, "Hey Vox, send this to Hermes" is typed like anything else |
+| Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
+| Reply window (seconds) | 15 | 0 turns the reply window off |
+| Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
+
+The status line above them says whether the server has an agent and what it
+is called.
+
+## How it works
+
+```
+ tap … tap
+    │
+    ▼
+ POST /v1/audio/transcriptions ──▶ "Hey Vox, send this to Hermes: …"
+    │
+    ▼  AgentCommand.parse (core)
+ POST /v1/agent/turns ──▶ events: started, tool, delta, approval, done
+    │                                    │
+    │ each whole sentence                ▼
+    ▼                              AgentPanel / ReplyBubble
+ POST /v1/audio/speech ──▶ WAV ──▶ AudioTrack
+```
+
+- `AgentConversation` (app) owns a conversation's state: the turn in
+  progress, the approval waiting, the reply window. The keyboard has one and
+  the assistant sheet has one; the conversation itself is the server's.
+- `ServerClient` (core) makes every call. The turn's answer is a stream of
+  server-sent events, read line by line as they arrive.
+- `Speakable` (core) cuts the reply into sentences and leaves markdown, code
+  blocks and links out of what is spoken.
+- `ReplyPlayer` (app) fetches speech for each sentence and plays them in
+  order, asking other audio to lower itself meanwhile.
+- Every request carries the keyboard's client id (`X-VoxCtrl-Client`) and
+  `"source": "keys"`, so the desktop app's History can show the turn as said
+  from VoxCtrl Keys.
+
+Nothing said to the agent or by it is written to storage on the phone, and
+nothing is logged. See [Privacy & Security](./privacy.md).

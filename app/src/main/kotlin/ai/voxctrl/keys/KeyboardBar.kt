@@ -36,7 +36,17 @@ sealed class BarState {
     /** Ready. [online] is null until the first check of the server comes back. */
     data class Idle(val server: String, val online: Boolean?) : BarState()
 
-    object Listening : BarState()
+    /** Recording. [toAgent] names the AI agent when this dictation is a reply to it and will not be typed. */
+    data class Listening(val toAgent: String? = null) : BarState()
+
+    /** The AI agent is working on a turn or speaking its reply: the pill stops it. */
+    data class AgentBusy(val agent: String) : BarState()
+
+    /**
+     * The next dictation goes to the AI agent, not into the text field: the
+     * reply window is open, or ([approval]) the agent waits for a yes or no.
+     */
+    data class AgentReply(val agent: String, val approval: Boolean) : BarState()
 
     object Finishing : BarState()
 
@@ -68,7 +78,12 @@ class KeyboardBar(
     private val onRight: () -> Unit,
     private val onBackspace: () -> Unit,
     onEnter: () -> Unit,
+    onAgentStop: () -> Unit,
+    onAgentClose: () -> Unit,
 ) {
+    /** The AI agent's panel above the bar. */
+    val agentPanel = AgentPanel(root.findViewById(R.id.agent_panel), onAgentStop, onAgentClose)
+
     private val row: LinearLayout = root.findViewById(R.id.bar_row)
     private val pill: LinearLayout = root.findViewById(R.id.pill)
     private val spaceLeft: Space = root.findViewById(R.id.space_left)
@@ -242,6 +257,7 @@ class KeyboardBar(
         glyph.visibility = View.GONE
         spinner.visibility = View.GONE
         label.visibility = View.VISIBLE
+        label.setTextColor(context.getColor(R.color.txt_0))
         wave.visibility = View.GONE
         trailing.visibility = View.GONE
         trailing.setCompoundDrawablesRelative(null, null, null, null)
@@ -263,35 +279,73 @@ class KeyboardBar(
             }
             is BarState.Idle -> {
                 label.setText(R.string.tap_to_speak)
-                if (showServerName) {
-                    trailing.visibility = View.VISIBLE
-                    trailing.text = next.server
-                    val colour = when (next.online) {
-                        true -> R.color.good
-                        false -> R.color.warn
-                        null -> R.color.txt_2
-                    }
-                    val dot = context.getDrawable(R.drawable.dot)?.mutate()
-                    dot?.setTintList(ColorStateList.valueOf(context.getColor(colour)))
-                    dot?.setBounds(0, 0, dot.intrinsicWidth, dot.intrinsicHeight)
-                    trailing.setCompoundDrawablesRelative(dot, null, null, null)
+                // A dot says whether the server is there: green when it is,
+                // amber when it is not, grey until the first answer. The
+                // server's name is not shown; the room is the label's.
+                trailing.visibility = View.VISIBLE
+                trailing.text = ""
+                val colour = when (next.online) {
+                    true -> R.color.good
+                    false -> R.color.warn
+                    null -> R.color.txt_2
                 }
-                pill.contentDescription = context.getString(R.string.start_dictation)
+                statusDot(colour)
+                pill.contentDescription = context.getString(
+                    when (next.online) {
+                        true -> R.string.start_dictation_connected
+                        false -> R.string.start_dictation_offline
+                        null -> R.string.start_dictation
+                    },
+                )
             }
             is BarState.Listening -> {
+                val toAgent = next.toAgent
                 icon.visibility = View.INVISIBLE
                 glyph.visibility = View.VISIBLE
                 glyph.setImageResource(R.drawable.ic_stop)
-                glyph.setBackgroundResource(R.drawable.bg_circle_cyan)
+                glyph.setBackgroundResource(if (toAgent != null) R.drawable.bg_circle_agent else R.drawable.bg_circle_cyan)
                 glyph.imageTintList = ColorStateList.valueOf(context.getColor(R.color.bg_0))
                 label.visibility = View.GONE
                 wave.visibility = View.VISIBLE
                 trailing.visibility = View.VISIBLE
-                trailing.setTextColor(context.getColor(R.color.cyan_1))
+                trailing.setTextColor(context.getColor(if (toAgent != null) R.color.good else R.color.cyan_1))
                 trailing.text = formatTime(0)
-                pill.setBackgroundResource(R.drawable.bg_pill_listening)
-                pill.contentDescription = context.getString(R.string.stop_and_insert)
+                pill.setBackgroundResource(if (toAgent != null) R.drawable.bg_pill_agent else R.drawable.bg_pill_listening)
+                pill.contentDescription = if (toAgent != null) {
+                    context.getString(R.string.stop_and_send_to, toAgent)
+                } else {
+                    context.getString(R.string.stop_and_insert)
+                }
                 setRight(backspace = false)
+            }
+            is BarState.AgentBusy -> {
+                icon.visibility = View.INVISIBLE
+                glyph.visibility = View.VISIBLE
+                glyph.setImageResource(R.drawable.ic_stop)
+                glyph.setBackgroundResource(R.drawable.bg_circle_agent)
+                glyph.imageTintList = ColorStateList.valueOf(context.getColor(R.color.bg_0))
+                label.text = context.getString(R.string.agent_is_replying, next.agent)
+                action(R.string.agent_stop)
+                pill.setBackgroundResource(R.drawable.bg_pill_agent)
+            }
+            is BarState.AgentReply -> {
+                // The indicator the reply window needs: this is not ordinary
+                // dictation, and what is said next is not typed.
+                icon.visibility = View.INVISIBLE
+                glyph.visibility = View.VISIBLE
+                glyph.setImageResource(R.drawable.ic_mic)
+                glyph.setBackgroundResource(R.drawable.bg_circle_agent)
+                glyph.imageTintList = ColorStateList.valueOf(context.getColor(R.color.bg_0))
+                label.text = context.getString(
+                    if (next.approval) R.string.agent_tap_yes_or_no else R.string.agent_reply_to,
+                    next.agent,
+                )
+                label.setTextColor(context.getColor(R.color.good))
+                trailing.visibility = View.VISIBLE
+                trailing.text = ""
+                statusDot(R.color.good)
+                pill.setBackgroundResource(R.drawable.bg_pill_agent)
+                pill.contentDescription = context.getString(R.string.agent_reply_goes_to, next.agent)
             }
             is BarState.Finishing -> {
                 icon.visibility = View.INVISIBLE
@@ -355,6 +409,14 @@ class KeyboardBar(
     fun refreshLayout() {
         applied = null
         applyLayout()
+    }
+
+    /** A small dot at the end of the pill, in [colour]. */
+    private fun statusDot(colour: Int) {
+        val dot = context.getDrawable(R.drawable.dot)?.mutate()
+        dot?.setTintList(ColorStateList.valueOf(context.getColor(colour)))
+        dot?.setBounds(0, 0, dot.intrinsicWidth, dot.intrinsicHeight)
+        trailing.setCompoundDrawablesRelative(dot, null, null, null)
     }
 
     private fun dimIcon() {

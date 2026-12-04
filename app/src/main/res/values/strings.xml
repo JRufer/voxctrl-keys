@@ -33,6 +33,39 @@
     <string name="backspace">Backspace</string>
     <string name="discard_recording">Discard this recording</string>
     <string name="start_dictation">Start dictation</string>
+    <string name="start_dictation_connected">Start dictation. Connected to the server.</string>
+    <string name="start_dictation_offline">Start dictation. The server is not answering.</string>
+    <string name="stop_and_send_to">Stop and send to %1$s</string>
+    <string name="update_available_notice">Update %1$s is available</string>
+
+    <!-- The AI agent: the panel, the pill and the assistant sheet -->
+    <string name="agent_sent_to">Sent to %1$s</string>
+    <string name="agent_is_working">%1$s is working</string>
+    <string name="agent_is_replying">%1$s is replying</string>
+    <string name="agent_asks_to_run">%1$s asks to run</string>
+    <string name="agent_problem">%1$s · problem</string>
+    <string name="agent_yes_or_no">Say yes to approve or no to deny. Silence is a no.</string>
+    <string name="agent_tap_yes_or_no">Tap, then say yes or no</string>
+    <string name="agent_reply_to">Reply to %1$s</string>
+    <string name="agent_reply_goes_to">Your reply goes to %1$s</string>
+    <string name="agent_type_normally">Type normally</string>
+    <string name="agent_stop">Stop</string>
+    <string name="agent_close">Close</string>
+    <string name="agent_approved">Approved</string>
+    <string name="agent_denied">Denied</string>
+    <string name="agent_working_on_it">Working on it.</string>
+    <string name="agent_say_yes_or_no">Say yes to approve, or no to deny.</string>
+    <string name="agent_wants_to_run">%1$s wants to run: %2$s. Say yes to approve, or no.</string>
+    <string name="agent_could_not_finish">%1$s could not finish the turn.</string>
+    <string name="assistant_speak">Speak</string>
+    <string name="assistant_stop_listening">Stop listening</string>
+    <string name="assistant_tap_to_speak">Tap the microphone to speak</string>
+    <string name="assistant_checking">Checking your server…</string>
+    <string name="assistant_needs_server">Open VoxCtrl Keys and set up your server first</string>
+    <string name="assistant_needs_mic">Open VoxCtrl Keys and allow the microphone first</string>
+    <string name="assistant_agent_off">Agent commands are turned off in VoxCtrl Keys</string>
+    <string name="assistant_no_agent">No agent is set up on your VoxCtrl server</string>
+    <string name="assistant_name">VoxCtrl assistant</string>
     <string name="stop_and_insert">Stop and insert text</string>
     <string name="recording_limit">Recording limit reached</string>
 
@@ -132,7 +165,51 @@
     <string name="section_try">Try it</string>
     <string name="try_hint">Tap here, switch to the VoxCtrl keyboard and speak</string>
 
+    <!-- Settings: AI agent -->
+    <string name="section_agent">AI agent</string>
+    <string name="agent_intro">Say “Hey Vox, send this to Hermes” and your message goes to the agent behind your VoxCtrl server instead of being typed. Its reply is read aloud and shown; reply by voice while the bar is green. The agent\'s address and key stay on the server.</string>
+    <string name="agent_commands">Agent commands</string>
+    <string name="agent_speak_replies">Read replies aloud</string>
+    <string name="agent_speak_note">Replies are spoken by your server\'s text-to-speech, in the voice chosen there. Text-to-speech has to be turned on on the server.</string>
+    <string name="agent_reply_window">Reply window (seconds)</string>
+    <string name="agent_reply_window_note">After a reply, your next dictation goes straight back to the agent for this long. The microphone button turns green and says so, and “Type normally” closes it. 0 turns the reply window off.</string>
+    <string name="agent_bubble">Show replies in a floating bubble</string>
+    <string name="agent_bubble_off">Replies show in a panel above the keyboard, while the keyboard is open.</string>
+    <string name="agent_bubble_on">Replies show in a bubble over whatever app is open, even after the keyboard closes.</string>
+    <string name="agent_bubble_needs_permission">Android has not allowed “Display over other apps” for VoxCtrl Keys, so replies show in the keyboard\'s panel. Turn this off and on again to open that setting.</string>
+    <string name="agent_needs_server">Set up your server first.</string>
+    <string name="agent_server_unreachable">The server did not answer, so it could not be asked about its agent.</string>
+    <string name="agent_not_on_server">Your server has no agent set up. Turn it on there: see “Talking to an AI agent” in the VoxCtrl documentation.</string>
+    <string name="agent_off">Your server has %1$s, but agent commands are turned off here.</string>
+    <string name="agent_ready">Ready: say “Hey Vox, send this to %1$s”.</string>
+
+    <!-- Settings: phone assistant -->
+    <string name="section_assistant">Phone assistant</string>
+    <string name="assistant_intro">Let the phone\'s assistant shortcut (a long press on the side or home button, or the corner swipe) open a line straight to the agent. Everything you say there goes to it: no “Hey Vox”, no name.</string>
+    <string name="assistant_use">Use as phone assistant</string>
+    <string name="assistant_off">Off. VoxCtrl Keys is not offered to Android as an assistant.</string>
+    <string name="assistant_not_chosen">On, but not chosen yet. In Android\'s settings, pick VoxCtrl Keys as the digital assistant app. On Samsung phones, also set the side button\'s long press to the digital assistant.</string>
+    <string name="assistant_chosen">VoxCtrl Keys is the phone\'s digital assistant.</string>
+    <string name="assistant_open_settings">Open assistant settings</string>
+
+    <!-- Settings: updates -->
+    <string name="section_updates">Updates</string>
+    <string name="update_current">Version %1$s. Press Check for updates to ask GitHub whether a newer one is out.</string>
+    <string name="update_found_earlier">Version %1$s is available. Press Check for updates to see it.</string>
+    <string name="update_checking">Asking GitHub…</string>
+    <string name="update_none">Version %1$s is the latest.</string>
+    <string name="update_found">Version %1$s is available.</string>
+    <string name="update_downloading">Downloading %1$s…</string>
+    <string name="update_handed_over">Checked and handed to Android. Confirm the install when Android asks; the first time, it also asks you to allow VoxCtrl Keys to install updates.</string>
+    <string name="update_failed">The update could not be installed.</string>
+    <string name="update_by_store">This copy was installed by an app store, which keeps it up to date.</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_install">Install</string>
+    <string name="update_page">Release page</string>
+    <string name="update_auto">Check automatically</string>
+    <string name="update_auto_note">Off, GitHub is contacted only when you press Check for updates. On, the keyboard asks once a day whether a newer release is out and tells you; nothing is installed until you choose to. The request carries the app\'s name and version and nothing else.</string>
+
     <string name="section_privacy">Privacy</string>
-    <string name="privacy_summary">This keyboard talks only to the server you enter above. It has no analytics, no crash reporting and no account. Audio is held in memory while you dictate and is never written to storage; text is typed into the app you are using and not kept. With voice isolation on, your voice sample is kept on your server, and only there, until you turn it off. The API key is encrypted on this device and left out of backups.</string>
+    <string name="privacy_summary">This keyboard talks only to the server you enter above, and to GitHub when you check for updates. It has no analytics, no crash reporting and no account. Audio is held in memory while you dictate and is never written to storage; text is typed into the app you are using and not kept. With voice isolation on, your voice sample is kept on your server, and only there, until you turn it off. The API key is encrypted on this device and left out of backups.</string>
     <string name="version_line">VoxCtrl Keys %1$s · client contract revision %2$d</string>
 </resources>

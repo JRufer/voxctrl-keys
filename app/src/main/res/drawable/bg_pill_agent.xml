@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pill while the next dictation goes to the agent: green, so it cannot be mistaken for ordinary dictation. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/pressed">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/agent_tint" />
+            <stroke android:width="1.5dp" android:color="@color/good" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+</ripple>

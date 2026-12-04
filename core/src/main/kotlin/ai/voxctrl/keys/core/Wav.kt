@@ -36,6 +36,62 @@ object Wav {
         return out
     }
 
+    /** The sound in a WAV file: 16-bit PCM samples, interleaved when there is more than one channel. */
+    class Pcm(val sampleRate: Int, val channels: Int, val data: ByteArray)
+
+    /**
+     * Reads a 16-bit PCM WAV file, as `voxctrl-server` sends speech. Null for
+     * anything else (another sample format, a truncated file), so a caller
+     * can say the reply could not be played instead of playing noise.
+     */
+    fun decode(wav: ByteArray): Pcm? {
+        if (wav.size < 12 || tag(wav, 0) != "RIFF" || tag(wav, 8) != "WAVE") return null
+        var at = 12
+        var sampleRate = 0
+        var channels = 0
+        var bits = 0
+        var format = 0
+        while (at + 8 <= wav.size) {
+            val id = tag(wav, at)
+            val size = readInt32(wav, at + 4)
+            val body = at + 8
+            if (size < 0) return null
+            when (id) {
+                "fmt " -> {
+                    if (body + 16 > wav.size) return null
+                    format = readInt16(wav, body)
+                    channels = readInt16(wav, body + 2)
+                    sampleRate = readInt32(wav, body + 4)
+                    bits = readInt16(wav, body + 14)
+                }
+                "data" -> {
+                    // 1 = PCM; 0xFFFE = extensible, which for 16 bits is PCM too.
+                    if ((format != 1 && format != 0xFFFE) || bits != 16 || channels !in 1..2 || sampleRate <= 0) return null
+                    // A streamed file may say its data runs to the end without knowing the length.
+                    val end = minOf(wav.size.toLong(), body.toLong() + size.toLong()).toInt()
+                    val length = (end - body) / (2 * channels) * (2 * channels)
+                    if (length <= 0) return null
+                    return Pcm(sampleRate, channels, wav.copyOfRange(body, body + length))
+                }
+            }
+            // Chunks are padded to an even length.
+            val next = body.toLong() + size.toLong() + (size and 1)
+            if (next > wav.size) return null
+            at = next.toInt()
+        }
+        return null
+    }
+
+    private fun tag(bytes: ByteArray, at: Int): String =
+        if (at + 4 <= bytes.size) String(bytes, at, 4, Charsets.ISO_8859_1) else ""
+
+    private fun readInt32(bytes: ByteArray, at: Int): Int =
+        (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8) or
+            ((bytes[at + 2].toInt() and 0xFF) shl 16) or ((bytes[at + 3].toInt() and 0xFF) shl 24)
+
+    private fun readInt16(bytes: ByteArray, at: Int): Int =
+        (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8)
+
     /** How long [samples] samples last, in seconds. */
     fun seconds(samples: Int, sampleRate: Int = SAMPLE_RATE): Double = samples.toDouble() / sampleRate
 

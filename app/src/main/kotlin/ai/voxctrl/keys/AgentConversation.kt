@@ -1,0 +1,366 @@
+package ai.voxctrl.keys
+
+import ai.voxctrl.keys.core.AgentCommand
+import ai.voxctrl.keys.core.AgentEvent
+import ai.voxctrl.keys.core.ServerClient
+import ai.voxctrl.keys.core.ServerException
+import ai.voxctrl.keys.core.Speakable
+import android.content.Context
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.Executors
+
+/** What the agent's panel shows. One at a time; [AgentConversation] decides which. */
+sealed class AgentUi {
+    object Hidden : AgentUi()
+
+    data class Sent(val agent: String) : AgentUi()
+
+    data class Working(val agent: String, val detail: String, val text: String) : AgentUi()
+
+    data class Replying(val agent: String, val text: String) : AgentUi()
+
+    /** The agent waits for a spoken yes or no. */
+    data class Approval(val agent: String, val command: String, val description: String) : AgentUi()
+
+    /** The reply window is open: the next dictation goes to the agent. */
+    data class ReplyWindow(val agent: String, val text: String, val seconds: Int) : AgentUi()
+
+    data class Problem(val agent: String, val message: String) : AgentUi()
+}
+
+/**
+ * A voice conversation with the AI agent behind the user's VoxCtrl server
+ * (Hermes): deciding which dictations are meant for it, running the turn,
+ * speaking the reply and holding the reply window open afterwards.
+ *
+ * The keyboard and the phone-assistant sheet each hold one. The conversation
+ * itself lives on the server, so both, and the desktop app, continue the same
+ * one. Nothing said to the agent or by it is kept here beyond the turn.
+ *
+ * Every method is called on the main thread, and [onState] is called on it.
+ */
+class AgentConversation(
+    context: Context,
+    private val prefs: Prefs,
+    /** `keys` or `assistant`: shown beside the turn in the desktop app's History. */
+    private val source: String,
+    private val onState: (AgentUi) -> Unit,
+) {
+    private val app = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+    private val turns = Executors.newSingleThreadExecutor()
+    private val controls = Executors.newSingleThreadExecutor()
+    private val player = ReplyPlayer(
+        context.getSystemService(AudioManager::class.java),
+        { prefs.agentConfig() },
+        ::onSpeechIdle,
+    )
+
+    /** Goes up with every turn, so a finished turn's answers and timers stand down. */
+    private var turn = 0
+    private var runId: String? = null
+    private var approval: AgentEvent.Approval? = null
+    private var replyText: String? = null
+    private var stops = 0
+    private var closing: Runnable? = null
+    private var denial: Runnable? = null
+
+    var ui: AgentUi = AgentUi.Hidden
+        private set
+
+    /** True while the next plain dictation belongs to the agent. */
+    var replyOpen = false
+        private set
+
+    val approvalPending: Boolean get() = approval != null
+
+    /** True while a sentence is being fetched or played. */
+    val speaking: Boolean get() = player.speaking
+
+    /** True from a turn being sent until its reply has been spoken. */
+    val busy: Boolean get() = ui is AgentUi.Sent || ui is AgentUi.Working || ui is AgentUi.Replying
+
+    private val name: String get() = prefs.agentName.ifBlank { "Hermes" }
+
+    private fun show(next: AgentUi) {
+        ui = next
+        onState(next)
+    }
+
+    /**
+     * Decides what a finished dictation means. True when it was for the agent
+     * and has been dealt with, so it must not be typed. [toAgent] is true for
+     * a dictation made inside the reply window, while an approval waits, or
+     * from the assistant sheet, where everything said is for the agent.
+     */
+    fun handleTranscript(text: String, toAgent: Boolean): Boolean {
+        if (text.isBlank()) return false
+        if (approval != null) {
+            AgentCommand.parseYesNo(text)?.let {
+                answerApproval(it)
+                return true
+            }
+        }
+        when (val command = AgentCommand.parse(text, name)) {
+            is AgentCommand.Stop -> {
+                if (!busy && !player.speaking && ui is AgentUi.Hidden) return toAgent
+                stop()
+                return true
+            }
+            is AgentCommand.End -> {
+                end()
+                return true
+            }
+            is AgentCommand.Send -> {
+                send(command.text, command.newConversation)
+                return true
+            }
+            is AgentCommand.Reply -> {
+                send(command.text, newConversation = false)
+                return true
+            }
+            null -> Unit
+        }
+        if (!toAgent) return false
+        if (approval != null) {
+            say(app.getString(R.string.agent_say_yes_or_no))
+            return true
+        }
+        // A command for something else ("Hey Vox, notes …") is not a reply;
+        // the assistant sheet has nowhere else to send it, so there it is.
+        if (source != SOURCE_ASSISTANT && AgentCommand.afterWakeWord(text) != null) return false
+        send(text.trim(), newConversation = false)
+        return true
+    }
+
+    /** Sends [text] to the agent and follows the turn to its end. */
+    fun send(text: String, newConversation: Boolean) {
+        player.stop()
+        cancelClosing()
+        cancelDenial()
+        val mine = ++turn
+        runId = null
+        approval = null
+        replyText = null
+        replyOpen = false
+        stops = 0
+        show(AgentUi.Sent(name))
+        val client = ServerClient(prefs.agentConfig(), readTimeoutMs = TURN_READ_TIMEOUT_MS)
+        val sentences = Speakable.Sentences()
+        val shown = StringBuilder()
+        turns.execute {
+            var streamed = false
+            var cueGiven = false
+            val outcome: Any = try {
+                client.agentTurn(text, newConversation, source) { event ->
+                    main.post {
+                        if (mine != turn) return@post
+                        when (event) {
+                            is AgentEvent.Started -> {
+                                runId = event.runId
+                                show(AgentUi.Working(name, "", ""))
+                            }
+                            is AgentEvent.Tool -> {
+                                val detail = if (event.preview.isEmpty()) event.tool else "${event.tool}: ${event.preview}"
+                                show(AgentUi.Working(name, detail, shown.toString()))
+                                if (!cueGiven && !streamed) {
+                                    cueGiven = true
+                                    say(app.getString(R.string.agent_working_on_it))
+                                }
+                            }
+                            is AgentEvent.Delta -> {
+                                streamed = true
+                                shown.append(event.text)
+                                show(AgentUi.Replying(name, shown.toString()))
+                                sentences.push(event.text).forEach(::say)
+                            }
+                            is AgentEvent.Approval -> {
+                                approval = event
+                                show(AgentUi.Approval(name, event.command, event.description))
+                                val what = Speakable.of(event.description.ifBlank { event.command })
+                                say(app.getString(R.string.agent_wants_to_run, name, what))
+                                // Silence never approves anything.
+                                scheduleDenial(APPROVAL_WAIT_MS)
+                            }
+                            is AgentEvent.Done -> Unit // handled below, once
+                        }
+                    }
+                    true
+                }
+            } catch (e: ServerException) {
+                e
+            } catch (e: Exception) {
+                ServerException(ai.voxctrl.keys.core.Failure.SERVER_ERROR, e.message ?: "", e)
+            }
+            main.post {
+                if (mine != turn) return@post
+                runId = null
+                approval = null
+                when {
+                    outcome is AgentEvent.Done && outcome.status == "completed" -> {
+                        if (streamed) sentences.finish()?.let(::say) else say(Speakable.of(outcome.text))
+                        replyText = outcome.text
+                        show(AgentUi.Replying(name, outcome.text))
+                        // The reply window opens when the speech ends; with
+                        // nothing to speak, that is now.
+                        if (!player.speaking) onSpeechIdle()
+                    }
+                    outcome is AgentEvent.Done && outcome.status == "cancelled" -> show(AgentUi.Hidden)
+                    outcome is AgentEvent.Done -> problem(
+                        outcome.error ?: app.getString(R.string.agent_could_not_finish, name),
+                    )
+                    outcome is ServerException -> problem(
+                        outcome.message?.takeIf { it.isNotBlank() }
+                            ?: app.getString(R.string.agent_could_not_finish, name),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun say(sentence: String) {
+        if (prefs.speakReplies) player.say(sentence)
+    }
+
+    private fun problem(message: String) {
+        val mine = turn
+        show(AgentUi.Problem(name, message))
+        say(Speakable.of(message))
+        main.postDelayed({ if (mine == turn && ui is AgentUi.Problem) show(AgentUi.Hidden) }, PROBLEM_MS)
+    }
+
+    /** The reply has been spoken (or speech was stopped): open the reply window. */
+    private fun onSpeechIdle() {
+        val reply = replyText ?: return
+        if (ui !is AgentUi.Replying) return
+        replyText = null
+        val seconds = prefs.replyWindowSecs
+        if (seconds <= 0) {
+            show(AgentUi.Hidden)
+            return
+        }
+        replyOpen = true
+        show(AgentUi.ReplyWindow(name, reply, seconds))
+        scheduleClosing(seconds * 1000L)
+    }
+
+    private fun scheduleClosing(delayMs: Long) {
+        cancelClosing()
+        val mine = turn
+        closing = Runnable { if (mine == turn) closeReplyWindow() }.also { main.postDelayed(it, delayMs) }
+    }
+
+    private fun cancelClosing() {
+        closing?.let(main::removeCallbacks)
+        closing = null
+    }
+
+    /** Denies the approval now waiting if it is still waiting after [delayMs]. */
+    private fun scheduleDenial(delayMs: Long) {
+        cancelDenial()
+        val waiting = approval ?: return
+        denial = Runnable { if (approval === waiting) answerApproval(false) }.also { main.postDelayed(it, delayMs) }
+    }
+
+    private fun cancelDenial() {
+        denial?.let(main::removeCallbacks)
+        denial = null
+    }
+
+    /** A dictation has begun inside the reply window, or to answer an approval: both wait for it. */
+    fun holdReplyWindow() {
+        cancelClosing()
+        cancelDenial()
+    }
+
+    /** That dictation came to nothing (discarded, nothing heard): give the window a little longer. */
+    fun resumeReplyWindow() {
+        if (replyOpen) scheduleClosing(RESUME_MS)
+        if (approval != null) scheduleDenial(RESUME_MS * 2)
+    }
+
+    /** "Type normally": the next dictation is typed. The conversation stays for "reply to Hermes". */
+    fun closeReplyWindow() {
+        cancelClosing()
+        if (!replyOpen && ui !is AgentUi.ReplyWindow) return
+        replyOpen = false
+        show(AgentUi.Hidden)
+    }
+
+    private fun answerApproval(approve: Boolean) {
+        val pending = approval ?: return
+        val run = runId ?: return
+        cancelDenial()
+        approval = null
+        show(AgentUi.Working(name, app.getString(if (approve) R.string.agent_approved else R.string.agent_denied), ""))
+        val client = ServerClient(prefs.agentConfig())
+        controls.execute {
+            try {
+                client.agentApproval(run, pending.requestId, pending.generation, approve)
+            } catch (_: Exception) {
+                // The turn's own stream reports what happens next.
+            }
+        }
+    }
+
+    /** Stops the speech; asked again, or with nothing being spoken, stops the agent's run. */
+    fun stop() {
+        val wasSpeaking = player.speaking
+        player.stop()
+        stops++
+        val run = runId
+        if (run != null && (!wasSpeaking || stops >= 2)) {
+            val client = ServerClient(prefs.agentConfig())
+            controls.execute {
+                try {
+                    client.agentStop(run)
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    /** "Done with Hermes": close everything and end the conversation on the server. */
+    fun end() {
+        turn++
+        player.stop()
+        cancelClosing()
+        cancelDenial()
+        runId = null
+        approval = null
+        replyText = null
+        replyOpen = false
+        show(AgentUi.Hidden)
+        val client = ServerClient(prefs.agentConfig())
+        controls.execute {
+            try {
+                client.agentEnd()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun release() {
+        turn++
+        cancelClosing()
+        cancelDenial()
+        player.release()
+        turns.shutdownNow()
+        controls.shutdownNow()
+    }
+
+    companion object {
+        const val SOURCE_KEYS = "keys"
+        const val SOURCE_ASSISTANT = "assistant"
+
+        /** The server sends a keep-alive every 10 seconds; three missed means it is gone. */
+        private const val TURN_READ_TIMEOUT_MS = 35_000
+        private const val PROBLEM_MS = 8_000L
+        private const val RESUME_MS = 5_000L
+
+        /** How long an approval waits for a yes or no, from when it is asked. */
+        private const val APPROVAL_WAIT_MS = 35_000L
+    }
+}

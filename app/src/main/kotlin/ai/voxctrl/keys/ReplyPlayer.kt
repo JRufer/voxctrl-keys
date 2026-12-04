@@ -1,0 +1,171 @@
+package ai.voxctrl.keys
+
+import ai.voxctrl.keys.core.ServerClient
+import ai.voxctrl.keys.core.ServerConfig
+import ai.voxctrl.keys.core.Wav
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Speaks an agent's reply: each sentence is sent to the user's VoxCtrl server
+ * for speech (`POST /v1/audio/speech`, in the voice chosen on the server) and
+ * played in order, so the first sentence is heard while the rest is still
+ * being written.
+ *
+ * The audio is held in memory for as long as it plays and nowhere else. Other
+ * sound is asked to lower itself while a reply plays.
+ */
+class ReplyPlayer(
+    private val audio: AudioManager?,
+    private val config: () -> ServerConfig,
+    /** Called on the main thread when everything queued has been spoken, or speech was stopped. */
+    private val onIdle: () -> Unit,
+) {
+    private val main = Handler(Looper.getMainLooper())
+    private val queue = LinkedBlockingQueue<Pair<Int, String>>()
+
+    /** Goes up on every [stop]: sentences queued before it are dropped. */
+    private val generation = AtomicInteger(0)
+
+    @Volatile
+    private var current: AudioTrack? = null
+
+    @Volatile
+    private var pending = 0
+
+    @Volatile
+    private var released = false
+    private var focus: android.media.AudioFocusRequest? = null
+
+    private val worker = Thread({ loop() }, "voxctrl-speech").apply {
+        isDaemon = true
+        start()
+    }
+
+    /** True while a sentence is being fetched or played, or one is waiting. */
+    val speaking: Boolean get() = pending > 0
+
+    fun say(sentence: String) {
+        if (sentence.isBlank() || released) return
+        synchronized(this) { pending++ }
+        queue.put(generation.get() to sentence)
+    }
+
+    /** Stops the sentence being spoken and drops the ones waiting. */
+    fun stop() {
+        generation.incrementAndGet()
+        queue.clear()
+        current?.let {
+            try {
+                it.pause()
+                it.flush()
+            } catch (_: IllegalStateException) {
+            }
+        }
+        synchronized(this) { pending = 0 }
+        abandonFocus()
+        main.post(onIdle)
+    }
+
+    fun release() {
+        released = true
+        stop()
+        worker.interrupt()
+    }
+
+    private fun loop() {
+        while (!released) {
+            val (made, sentence) = try {
+                queue.take()
+            } catch (_: InterruptedException) {
+                return
+            }
+            if (made == generation.get()) {
+                try {
+                    play(made, sentence)
+                } catch (_: Exception) {
+                    // A sentence that could not be spoken is still on screen.
+                }
+            }
+            val idle = synchronized(this) {
+                if (made == generation.get() && pending > 0) pending--
+                pending == 0
+            }
+            if (idle && made == generation.get()) {
+                abandonFocus()
+                main.post(onIdle)
+            }
+        }
+    }
+
+    private fun play(made: Int, sentence: String) {
+        val wav = ServerClient(config(), readTimeoutMs = SPEECH_READ_TIMEOUT_MS).speech(sentence)
+        val pcm = Wav.decode(wav) ?: return
+        if (made != generation.get()) return
+        requestFocus()
+        val frames = pcm.data.size / (2 * pcm.channels)
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(pcm.sampleRate)
+                    .setChannelMask(if (pcm.channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(pcm.data.size)
+            .build()
+        try {
+            track.write(pcm.data, 0, pcm.data.size)
+            current = track
+            if (made != generation.get()) return
+            track.play()
+            val deadline = System.currentTimeMillis() + frames * 1000L / pcm.sampleRate + 1500
+            while (made == generation.get() && track.playbackHeadPosition < frames && System.currentTimeMillis() < deadline) {
+                Thread.sleep(40)
+            }
+        } finally {
+            current = null
+            try {
+                track.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun requestFocus() {
+        if (focus != null) return
+        val request = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            .build()
+        audio?.requestAudioFocus(request)
+        focus = request
+    }
+
+    private fun abandonFocus() {
+        focus?.let { audio?.abandonAudioFocusRequest(it) }
+        focus = null
+    }
+
+    private companion object {
+        /** A long sentence in a large voice model on a CPU takes a while. */
+        const val SPEECH_READ_TIMEOUT_MS = 60_000
+    }
+}

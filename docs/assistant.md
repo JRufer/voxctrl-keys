@@ -1,0 +1,74 @@
+# The phone assistant
+
+VoxCtrl Keys can be the phone's digital assistant. The phone's assistant
+shortcut then opens a small sheet where **everything you say goes to the AI
+agent** behind your VoxCtrl server: no "Hey Vox", no "tell Hermes".
+
+It is off until you turn it on, and Android asks you to choose it as well.
+
+## Turning it on
+
+1. Settings → **Phone assistant** → **Use as phone assistant**. This only
+   makes the app selectable; until then Android does not list it.
+2. Android's assistant settings open. Under **Digital assistant app** (on
+   some phones: Default apps → Digital assistant app), choose **VoxCtrl
+   Keys**.
+3. Call it up the way your phone calls up its assistant: a long press on the
+   side or home button, or a swipe in from a bottom corner.
+
+**Samsung phones** (including the Galaxy Z Fold 8): the side button's long
+press is set under Settings → Advanced features → Side button. Choose the
+digital assistant there. Double press is a separate setting and is usually the
+camera; whether it can be given to the assistant depends on the One UI
+version.
+
+Turning the switch off stops the app answering as the assistant. If it was the
+chosen one, Android's assistant settings open so you can choose another.
+
+## Using it
+
+The sheet opens at the bottom of the screen, over whatever app is open, and
+listens straight away.
+
+- Speak. It stops listening after a pause of about a second and a half, or
+  tap the button to stop sooner.
+- The agent's panel shows the message going out, the agent working, and the
+  reply, which is read aloud.
+- When the reply has been spoken the sheet listens again for your answer, so
+  a conversation needs no more taps. If you say nothing for seven seconds it
+  stops listening; tap the microphone to speak again.
+- An approval is read out, and then the sheet listens for "yes" or "no".
+- Tap above the sheet, or go back, to put it away. That stops the speech. The
+  conversation stays on the server, and the keyboard or the desktop app can
+  carry it on.
+
+If the server is not set up, the microphone is not allowed, or the server has
+no agent, the sheet says which.
+
+## What it needs
+
+- A VoxCtrl server with an agent set up, as for
+  [Talking to the agent](./agent.md).
+- The microphone permission, which the keyboard already asks for. The sheet
+  cannot ask for it itself; it tells you to open the app.
+
+## How it is built
+
+Android's standard assistant hooks, in `AssistantService.kt` and
+`AssistantSession.kt`:
+
+| Class | What it is |
+|---|---|
+| `AssistantService` | A `VoiceInteractionService`: what makes the app selectable. It does nothing itself |
+| `AssistantSessionService` | Makes one `AssistantSession` each time the assistant is called up |
+| `AssistantSession` | The sheet: records, sends the recording to the server for the words, and gives them to an `AgentConversation` with `"source": "assistant"` |
+| `AssistantRecognitionService` | Android only lists an assistant that names a speech recognition service. This one tells any other app that asks that it has none: recognition here is the sheet's own |
+
+All three services are `android:enabled="false"` in the manifest. The
+settings switch enables and disables them with
+`PackageManager.setComponentEnabledSetting`.
+
+The sheet uses the same `Recorder`, `ServerClient`, `AgentPanel` and
+`ReplyPlayer` as the keyboard, and the same rules: the microphone is open only
+while the sheet shows it is listening, recordings are held in memory, and
+they go to your server and nowhere else.
