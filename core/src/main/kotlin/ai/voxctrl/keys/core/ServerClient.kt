@@ -95,6 +95,53 @@ data class VoiceSampleStatus(
     val seconds: Double,
 )
 
+/** Whether the server has an AI agent to talk to, and what it is called. */
+data class AgentStatus(val available: Boolean, val name: String)
+
+/** One step of a conversation turn with the agent, as the server streams it. */
+sealed class AgentEvent {
+    /** The agent accepted the turn. */
+    data class Started(val runId: String, val newConversation: Boolean) : AgentEvent()
+
+    /** The agent started using a tool. */
+    data class Tool(val tool: String, val preview: String) : AgentEvent()
+
+    /** More of the reply. */
+    data class Delta(val text: String) : AgentEvent()
+
+    /** The agent waits for a yes or no; [requestId] and [generation] go back with the answer. */
+    data class Approval(
+        val requestId: String?,
+        val generation: Long?,
+        val command: String,
+        val description: String,
+    ) : AgentEvent()
+
+    /** The turn is over. [status] is `completed`, `failed`, `cancelled` or `timeout`. */
+    data class Done(val status: String, val text: String, val error: String?) : AgentEvent()
+
+    companion object {
+        /** An event from its JSON, or null for one this keyboard does not know. */
+        fun parse(json: String): AgentEvent? {
+            val fields = Json.parseObject(json) ?: return null
+            fun text(key: String) = fields[key] as? String ?: ""
+            return when (fields["type"]) {
+                "started" -> Started(text("run_id"), fields["new_conversation"] == true)
+                "tool" -> Tool(text("tool"), text("preview"))
+                "delta" -> Delta(text("text"))
+                "approval" -> Approval(
+                    (fields["request_id"] as? String)?.takeIf { it.isNotEmpty() },
+                    (fields["generation"] as? Double)?.toLong(),
+                    text("command"),
+                    text("description"),
+                )
+                "done" -> Done(text("status"), text("text"), fields["error"] as? String)
+                else -> null
+            }
+        }
+    }
+}
+
 /**
  * The keyboard's side of the VoxCtrl client contract (docs/protocol.md).
  *
@@ -237,6 +284,118 @@ class ServerClient(
         return text.trim()
     }
 
+    // ── The AI agent (docs/protocol.md, "Agent conversations") ────────────────
+
+    /**
+     * Whether the server has an agent set up: `GET /v1/agent`. A server from
+     * before agent conversations (404) answers "not available".
+     */
+    fun agentStatus(): AgentStatus {
+        requireUsable()
+        val response = get(Endpoint.apiUrl(config.endpoint, "agent"), withKey = true)
+        if (response.status == 404) return AgentStatus(false, "")
+        if (response.status != 200) throw errorFor(response)
+        val fields = Json.parseObject(response.body) ?: return AgentStatus(false, "")
+        return AgentStatus(fields["available"] == true, fields["name"] as? String ?: "")
+    }
+
+    /**
+     * Runs one turn with the agent: `POST /v1/agent/turns`, whose answer is a
+     * stream of events. Each is handed to [onEvent] as it arrives; the last
+     * is always a [AgentEvent.Done], which is also returned. [onEvent]
+     * answering false stops listening (the turn itself goes on at the server).
+     *
+     * [source] says where this was said, `keys` or `assistant`, and is shown
+     * beside the turn in the desktop app's History.
+     */
+    fun agentTurn(
+        input: String,
+        newConversation: Boolean,
+        source: String,
+        onEvent: (AgentEvent) -> Boolean,
+    ): AgentEvent.Done {
+        requireUsable()
+        val body = "{\"input\":${Json.quote(input)},\"new_conversation\":$newConversation,\"source\":${Json.quote(source)}}"
+        var done: AgentEvent.Done? = null
+        val status = stream(
+            Endpoint.apiUrl(config.endpoint, "agent/turns"),
+            body.toByteArray(Charsets.UTF_8),
+        ) { data ->
+            val event = AgentEvent.parse(data) ?: return@stream true
+            if (event is AgentEvent.Done) {
+                done = event
+                onEvent(event)
+                false
+            } else {
+                onEvent(event)
+            }
+        }
+        if (status.status != 200) throw errorFor(status)
+        return done ?: AgentEvent.Done(
+            "failed",
+            "",
+            "The connection to the server dropped before the reply finished.",
+        ).also { onEvent(it) }
+    }
+
+    /** Asks the agent to stop a run: `POST /v1/agent/turns/{run}/stop`. */
+    fun agentStop(runId: String) {
+        requireUsable()
+        val response = postJson(Endpoint.apiUrl(config.endpoint, "agent/turns/${pathPart(runId)}/stop"), "{}")
+        if (response.status != 200) throw errorFor(response)
+    }
+
+    /**
+     * Answers an approval: `POST /v1/agent/turns/{run}/approval`. [approve]
+     * runs the action once; otherwise it is denied.
+     */
+    fun agentApproval(runId: String, requestId: String?, generation: Long?, approve: Boolean) {
+        requireUsable()
+        val body = StringBuilder("{\"approve\":$approve")
+        if (requestId != null) body.append(",\"request_id\":").append(Json.quote(requestId))
+        if (generation != null) body.append(",\"generation\":").append(generation)
+        body.append('}')
+        val response =
+            postJson(Endpoint.apiUrl(config.endpoint, "agent/turns/${pathPart(runId)}/approval"), body.toString())
+        if (response.status != 200) throw errorFor(response)
+    }
+
+    /** Ends the shared conversation: `DELETE /v1/agent/conversation`. */
+    fun agentEnd() {
+        requireUsable()
+        val response = send(Endpoint.apiUrl(config.endpoint, "agent/conversation"), "DELETE", true, null, null)
+        if (response.status != 200 && response.status != 404 && response.status != 501) throw errorFor(response)
+    }
+
+    /**
+     * The server's text-to-speech for [text]: `POST /v1/audio/speech`, a WAV
+     * file back. This is how a reply is read aloud in the voice chosen on the
+     * server.
+     */
+    fun speech(text: String): ByteArray {
+        requireUsable()
+        val body = "{\"input\":${Json.quote(text)},\"response_format\":\"wav\"}"
+        val response = sendForBytes(
+            Endpoint.apiUrl(config.endpoint, "audio/speech"),
+            "POST",
+            "application/json",
+            body.toByteArray(Charsets.UTF_8),
+        )
+        if (response.status != 200) throw errorFor(Response(response.status, String(response.bytes, Charsets.UTF_8)))
+        return response.bytes
+    }
+
+    /** Run ids come from the server and go into a path: only plain ones are sent back. */
+    private fun pathPart(id: String): String {
+        if (id.isEmpty() || id.length > 128 || !id.all { it.isLetterOrDigit() || it == '-' || it == '_' }) {
+            throw ServerException(Failure.SERVER_ERROR, "The server sent a run id that cannot be used.")
+        }
+        return id
+    }
+
+    private fun postJson(url: String, body: String): Response =
+        send(url, "POST", true, "application/json", body.toByteArray(Charsets.UTF_8))
+
     private fun requireUsable() {
         if (!config.configured) {
             throw ServerException(Failure.NOT_CONFIGURED, "No server address has been entered.")
@@ -254,6 +413,8 @@ class ServerClient(
 
     private class Response(val status: Int, val body: String)
 
+    private class BytesResponse(val status: Int, val bytes: ByteArray)
+
     private fun get(url: String, withKey: Boolean): Response = send(url, "GET", withKey, null, null)
 
     private fun send(
@@ -263,7 +424,55 @@ class ServerClient(
         contentType: String?,
         payload: ByteArray?,
         headers: Map<String, String> = emptyMap(),
-    ): Response {
+    ): Response = exchange(url, method, withKey, contentType, payload, headers, "application/json") { status, body ->
+        Response(status, String(body.readBytes(), Charsets.UTF_8))
+    }
+
+    private fun sendForBytes(url: String, method: String, contentType: String?, payload: ByteArray?): BytesResponse =
+        exchange(url, method, true, contentType, payload, emptyMap(), "audio/wav") { status, body ->
+            BytesResponse(status, body.readBytes())
+        }
+
+    /**
+     * Posts [payload] and reads the answer as server-sent events, handing the
+     * `data` of each to [onData] until it answers false or the stream ends.
+     * An error answer is returned with its body, as [send] would.
+     */
+    private fun stream(url: String, payload: ByteArray, onData: (String) -> Boolean): Response =
+        exchange(url, "POST", true, "application/json", payload, emptyMap(), "text/event-stream") { status, body ->
+            if (status != 200) return@exchange Response(status, String(body.readBytes(), Charsets.UTF_8))
+            val data = StringBuilder()
+            val reader = body.bufferedReader(Charsets.UTF_8)
+            while (true) {
+                val line = reader.readLine() ?: break
+                when {
+                    line.isEmpty() -> {
+                        if (data.isNotEmpty()) {
+                            val more = onData(data.toString())
+                            data.setLength(0)
+                            if (!more) break
+                        }
+                    }
+                    line.startsWith("data:") -> {
+                        if (data.isNotEmpty()) data.append('\n')
+                        data.append(line.substring(5).removePrefix(" "))
+                    }
+                    // `event:`, `id:` and `:` comments (keep-alives) are not needed.
+                }
+            }
+            Response(status, "")
+        }
+
+    private fun <T> exchange(
+        url: String,
+        method: String,
+        withKey: Boolean,
+        contentType: String?,
+        payload: ByteArray?,
+        headers: Map<String, String>,
+        accept: String,
+        read: (Int, java.io.InputStream) -> T,
+    ): T {
         val connection = try {
             URI(url).toURL().openConnection() as HttpURLConnection
         } catch (e: Exception) {
@@ -278,7 +487,7 @@ class ServerClient(
             connection.readTimeout = readTimeoutMs
             connection.instanceFollowRedirects = false
             connection.useCaches = false
-            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("Accept", accept)
             connection.setRequestProperty("User-Agent", USER_AGENT)
             if (withKey && !config.apiKey.isNullOrBlank()) {
                 connection.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
@@ -302,9 +511,9 @@ class ServerClient(
             connected = true
             if (payload != null) connection.outputStream.use { it.write(payload) }
             val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.use { String(it.readBytes(), Charsets.UTF_8) } ?: ""
-            return Response(status, text)
+            val stream = (if (status in 200..299) connection.inputStream else connection.errorStream)
+                ?: java.io.ByteArrayInputStream(ByteArray(0))
+            return stream.use { read(status, it) }
         } catch (e: SSLException) {
             if (causedByMismatch(e)) {
                 throw ServerException(Failure.CERTIFICATE_MISMATCH, CERTIFICATE_MISMATCH_HELP, e)

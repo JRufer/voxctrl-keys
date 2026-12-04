@@ -46,6 +46,7 @@ class SettingsActivity : Activity() {
     private lateinit var serverStatus: TextView
     private lateinit var networkNote: TextView
     private lateinit var voiceIsolation: VoiceIsolationSection
+    private lateinit var agent: AgentSection
 
     /** True once the user has refused the microphone in a way the system will not ask again about. */
     private var micRefused = false
@@ -120,6 +121,8 @@ class SettingsActivity : Activity() {
         )
 
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
+        agent = AgentSection(this, prefs, network)
+        UpdateSection(this, prefs, network)
 
         showNetworkNote()
         if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true && !hasMicrophone()) askForMicrophone()
@@ -130,6 +133,7 @@ class SettingsActivity : Activity() {
         showKeyboardStatus()
         showMicStatus()
         voiceIsolation.refresh()
+        agent.refresh()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -143,6 +147,7 @@ class SettingsActivity : Activity() {
         prefs.language = findViewById<EditText>(R.id.edit_language).text.toString()
         prefs.vocabulary = findViewById<EditText>(R.id.edit_vocabulary).text.toString()
         voiceIsolation.pause()
+        agent.pause()
         super.onPause()
     }
 
@@ -285,6 +290,7 @@ class SettingsActivity : Activity() {
                 if (!isDestroyed) {
                     serverStatus.text = message
                     voiceIsolation.refresh()
+                    agent.refresh()
                 }
             }
         }

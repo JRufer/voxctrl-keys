@@ -6,8 +6,15 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
 ## The short version
 
 - Your voice goes to **one place: the VoxCtrl server whose address you
-  entered**. The app has no other network destination. No analytics, no crash
-  reporting, no update checks, no account.
+  entered**. No analytics, no crash reporting, no account.
+- **The only other thing the app contacts is GitHub, to check for updates**,
+  when you press Check for updates, or once a day if you turn automatic checks
+  on (they are off by default). That request says the app's name and version
+  and nothing else. See [Updates](./updates.md).
+- **What you say to the AI agent goes to your server too**, and from there to
+  the agent your server is set up with. Nothing is sent to an agent unless you
+  say the wake word and its name, reply while the button is green, or use the
+  phone-assistant sheet.
 - **Audio is held in memory** while you dictate and sent once you stop (and,
   with live text on, while you speak). It is never written to the phone's
   storage.
@@ -23,7 +30,8 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
 
 ## What leaves the phone
 
-Every request goes to the configured server and nowhere else.
+Every request below goes to the configured server. The update check, at the
+end of this section, is the only thing that goes anywhere else.
 
 | When | What is sent | Why |
 |---|---|---|
@@ -34,6 +42,10 @@ Every request goes to the configured server and nowhere else.
 | The settings open, with a server set up | `GET /v1/voice-sample` with the client id | To show whether voice isolation is available and on |
 | You turn **Only transcribe my voice** on (or record again while it is on) | Your 20-second voice sample, as a WAV file, with the client id | The server keeps it to recognise your voice |
 | You turn it off | `DELETE /v1/voice-sample` with the client id | The server removes your voice sample |
+| After each successful check of the server | `GET /v1/agent` with the client id | To know whether the server has an AI agent and what it is called |
+| A dictation is for the agent | The transcript, as text, with the client id and where it was said (`keys` or `assistant`) | The server passes it to its agent and streams the reply back |
+| A reply is read aloud | Each sentence of the reply, as text | The server turns it into speech |
+| You say yes or no to an approval, stop, or "done with Hermes" | That answer | To approve or deny a command, stop the run, or end the conversation |
 
 The requests carry a `User-Agent` of `voxctrl-keys` and nothing that
 identifies you or the device. With voice isolation on they also carry
@@ -47,6 +59,17 @@ leave the settings. Turning the switch off deletes it from the server. What the 
 server's side: `voxctrl-server` keeps audio in memory for the length of the
 request and logs durations, never content. See VoxCtrl's
 [server security notes](https://github.com/JRufer/VoxCtrl/blob/master/docs/server.md#security).
+
+**What you say to the agent** is kept by your server only in memory (its last
+100 turns, so the desktop app's History can show them) and by the agent
+itself, which keeps its own record of every conversation, as it does for any
+chat. On the phone nothing of it is stored: the reply is on screen and in
+memory until the panel closes. Spoken replies are held in memory while they
+play.
+
+**GitHub** hears from the app only for updates: one request to
+`api.github.com` per check, and the download when you press Install. See
+[Updates](./updates.md#what-github-sees).
 
 ## The connection
 
@@ -100,11 +123,15 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | Permission | Why |
 |---|---|
 | `RECORD_AUDIO` | To record a dictation |
-| `INTERNET` | To reach your server. Android has no narrower permission for "one host" |
+| `INTERNET` | To reach your server, and GitHub for updates. Android has no narrower permission |
+| `SYSTEM_ALERT_WINDOW` ("Display over other apps") | Only for the floating reply bubble. Not granted until you turn that on and allow it on Android's own screen; without it replies show in the keyboard's panel |
+| `REQUEST_INSTALL_PACKAGES` | To hand a downloaded, verified update to Android, which asks you before installing it |
 
 That is the whole list. There is no storage, contacts, location, notification
-or boot permission, and no foreground or background service besides the
-keyboard itself, which Android runs only while it is the selected keyboard.
+or boot permission. Besides the keyboard itself, which Android runs only while
+it is the selected keyboard, the app has the phone-assistant services, which
+are switched off until you turn on **Use as phone assistant** and run only
+while its sheet is open.
 
 **Android's warning when you turn the keyboard on** ("this input method may be
 able to collect all the text you type") is shown for every third-party
@@ -115,9 +142,9 @@ from your server.
 
 ## How to verify
 
-- **Read the code.** Network access is in one class,
-  `core/.../ServerClient.kt`; search the repository for `openConnection` to
-  confirm there is no other. The manifest (`app/src/main/AndroidManifest.xml`)
+- **Read the code.** Network access is in two classes in `core`:
+  `ServerClient.kt` (your server) and `UpdateCheck.kt` (GitHub, for updates).
+  Search the repository for `openConnection` to confirm there is no other. The manifest (`app/src/main/AndroidManifest.xml`)
   lists the permissions.
 - **Watch the traffic.** With the phone on your tailnet, the server's log shows
   each request the keyboard makes (`Transcribed 1.4s of audio in … ms`).

@@ -58,9 +58,11 @@ continues behind them. The strip's height is the system's, not the bar's.
 | **Enter** | Like the typing keyboard's Enter: commits a word being typed, then a new line, or the field's action (Send, Search, Go). Dimmed and does nothing while a dictation is recording, being sent, or held for Retry, since its live text is still in the field | — |
 | **Right button** | Backspace (a letter of the word being typed, or a whole swiped word, like the typing keyboard's ⌫). While listening, or with a recording waiting for Retry: discard it | Backspace repeats |
 
-The pill's icon is the VoxCtrl app icon. Its right-hand end shows the server's
-name with a status dot: green when the last check succeeded, amber when it
-failed, grey before the first answer.
+The pill's icon is the VoxCtrl app icon. Its right-hand end shows a status
+dot: green when the server answered the last check, amber when it did not,
+grey before the first answer. The server's name is not shown (it was until
+0.4.0); the room is the label's, and a screen reader is told "Connected to the
+server" or "The server is not answering" with the button's name.
 
 ## States
 
@@ -68,8 +70,10 @@ failed, grey before the first answer.
 |---|---|---|---|
 | **Set up** | Greyed icon, "Set up your server", `Open` | Opens the app's settings | Backspace |
 | **Needs microphone** | Greyed icon, "Allow microphone", `Open` | Opens the settings and asks for the permission | Backspace |
-| **Idle** | Icon, "Tap to speak", `● server` | Starts recording | Backspace |
-| **Listening** | Stop square, moving waveform, timer; cyan outline | Stops and sends the recording | **Discard** |
+| **Idle** | Icon, "Tap to speak", `●` | Starts recording | Backspace |
+| **Listening** | Stop square, moving waveform, timer; cyan outline. Green instead of cyan when the recording is a reply to the agent | Stops and sends the recording | **Discard** |
+| **Agent busy** | Stop square on a green disc, "Hermes is replying", `Stop`; green outline | Stops the speech; again, stops the agent's run | Backspace |
+| **Agent reply** | Microphone on a green disc, "Reply to Hermes" in green, `●`; green outline. "Tap, then say yes or no" while an approval waits | Starts recording a reply, which is sent to the agent and not typed | Backspace |
 | **Finishing** | Spinner, "Finishing up" | Nothing (disabled) | Backspace |
 | **Unreachable** | Offline glyph, "Can't reach *server*", `Retry`; dashed outline. "Server busy" instead when the server was up but had too many dictations waiting (HTTP 503); "Server too slow" when it took the dictation and did not answer within 90 s | Sends the held recording again, or re-checks the server if none is held | **Discard** if a recording is held, otherwise backspace |
 | **Problem** | Greyed icon, "Check server settings", `Open`. "Update VoxCtrl Keys" when the server speaks a newer client contract | Opens the settings | Backspace |
@@ -86,6 +90,18 @@ Transitions worth knowing:
   text already on screen stays.
 - The server is checked when the keyboard appears, at most every 15 seconds
   while it is known to be up.
+
+## The agent panel
+
+Above the bar while the AI agent has something to show: the message going
+out, the agent working, its reply, an approval, the reply window. It is
+`agent_panel.xml`, filled in by `AgentPanel`, and the same panel is used by
+the floating bubble (`ReplyBubble`) and the phone-assistant sheet
+(`assistant_sheet.xml`). What each state shows, and the reply window's
+indicator, are in [Talking to the agent](./agent.md#what-you-see).
+
+The panel is as wide as the bar on every screen and posture, above the row
+that `BarLayout` lays out, so the fold rules below are unchanged by it.
 
 ## Live text
 
@@ -114,7 +130,7 @@ width is the pill.
 | Narrower than 600 dp (**compact**) | The pill stretches between the keyboard button and the Enter button |
 | 600 dp or wider (**wide**) | The buttons stay at the edges (keyboard on the left, Enter and backspace on the right), under the thumbs. The pill is at most 420 dp wide and sits in the centre, or at the left or right if **Microphone position on wide screens** says so |
 | Wide, with a vertical fold that is **bent** | The pill sits wholly on one half, 12 dp clear of the fold: the right half, or the left if the position setting is Left |
-| Narrower than 416 dp | The server name is dropped from the pill so "Tap to speak" fits. This gives the pill the same room it had at 360 dp before the Enter button was added |
+| Narrower than 416 dp | "Can't reach *server*" drops the server's name and reads "Can't reach the server". (Until 0.4.0 this was also where the idle pill dropped the server name; from 0.5.0 it never shows it) |
 
 Other cases:
 

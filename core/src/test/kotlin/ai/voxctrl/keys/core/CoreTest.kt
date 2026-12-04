@@ -231,4 +231,19 @@ class LiveClipsTest {
     fun stopsLiveTextOnAVeryLongRecording() {
         assertFalse(LiveClips.shouldSend(second * 60, second * 40, requestInFlight = false))
     }
+
+    @Test
+    fun aSpokenReplyIsReadBackOutOfItsWavFile() {
+        val pcm = ShortArray(800) { (it * 7 % 300 - 150).toShort() }
+        val decoded = Wav.decode(Wav.encode(pcm, sampleRate = 24_000))!!
+        assertEquals(24_000, decoded.sampleRate)
+        assertEquals(1, decoded.channels)
+        assertEquals(1600, decoded.data.size)
+        assertEquals(pcm[5].toInt(), (decoded.data[10].toInt() and 0xFF) or (decoded.data[11].toInt() shl 8))
+        // A file that says its data runs past the end is played as far as it goes.
+        val streamed = Wav.encode(pcm).also { it[40] = 0xFF.toByte(); it[41] = 0xFF.toByte(); it[42] = 0xFF.toByte(); it[43] = 0x7F }
+        assertEquals(1600, Wav.decode(streamed)!!.data.size)
+        assertNull(Wav.decode("not a wav file at all".toByteArray()))
+        assertNull(Wav.decode(ByteArray(3)))
+    }
 }

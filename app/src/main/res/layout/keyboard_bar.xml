@@ -4,7 +4,7 @@
 
       [keyboard] [microphone pill] [enter] [backspace / discard]
 
-  and under it the typing keyboard, hidden until the keyboard button is
+  above it the AI agent's panel while it has something to show, and under it the typing keyboard, hidden until the keyboard button is
   tapped. KeyboardBar sizes and places the typing keyboard following
   KeyboardPlacement in the core module.
 
@@ -18,6 +18,9 @@
     android:layout_height="wrap_content"
     android:background="@color/bg_1"
     android:orientation="vertical">
+
+    <!-- The AI agent's reply, above the bar while there is one (unless the floating bubble shows it). -->
+    <include layout="@layout/agent_panel" />
 
     <View
         android:layout_width="match_parent"

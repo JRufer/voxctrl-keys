@@ -20,6 +20,10 @@
     <!-- Amber that reads on both the light and the dark settings background. -->
     <color name="warn_on_surface">#B26A00</color>
     <color name="pressed">#1FFFFFFF</color>
+    <!-- The AI agent: its panel's title, and the pill while a reply goes to it. -->
+    <color name="agent">#5CC8F5</color>
+    <color name="agent_line">#665CC8F5</color>
+    <color name="agent_tint">#1F6AD48A</color>
     <!-- The typing keyboard. -->
     <color name="cyan_tint">#2422D4EF</color>
     <color name="key">#232A35</color>

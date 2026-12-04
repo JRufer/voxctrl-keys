@@ -37,6 +37,30 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 Language, names and jargon save when you leave the field or the screen; the
 rest save as you change them.
 
+### AI agent
+
+Shown for every server; they only matter when the server has an agent. See
+[Talking to the agent](./agent.md).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| **Agent commands** | on | Send "Hey Vox, send this to Hermes" to the server's agent. Off: it is typed like any other dictation |
+| **Read replies aloud** | on | Speak the agent's replies with the server's text-to-speech |
+| **Reply window (seconds)** | 15 | How long after a reply the next dictation goes back to the agent. 0 to 120; 0 turns it off |
+| **Show replies in a floating bubble** | off | Replies float over other apps instead of showing above the bar. Needs "Display over other apps" |
+
+### Phone assistant
+
+**Use as phone assistant** (off by default) makes the app selectable as
+Android's digital assistant. See [The phone assistant](./assistant.md).
+
+### Updates
+
+| Setting | Default | Meaning |
+|---|---|---|
+| **Check for updates** | | Asks GitHub now |
+| **Check automatically** | off | Ask GitHub once a day. See [Updates](./updates.md) |
+
 ## Fixed values
 
 These are constants in the code rather than settings. They are listed here so
@@ -51,7 +75,7 @@ that a behaviour can be traced to its number.
 | 0.33 s | `VoxKeyboardService.MIN_SAMPLES` | Recordings shorter than this are dropped as mis-taps |
 | 5 min | `Recorder.MAX_SAMPLES` | Longest recording, about 10 MB as a WAV |
 | 0.8 s / 0.6 s / 45 s | `LiveClips` | Live text: first clip, least new audio between clips, and where it stops updating |
-| 600 dp / 420 dp / 416 dp | `BarLayout` | Wide-layout threshold, widest pill, narrowest bar that shows the server name |
+| 600 dp / 420 dp / 416 dp | `BarLayout` | Wide-layout threshold, widest pill, narrowest bar that names the server in "Can't reach …" |
 | 0.9.0 | `Compatibility.MIN_SERVER_VERSION` | Oldest server the keyboard accepts |
 | 440 dp / 260 dp / 10 dp / 12 dp | `KeyboardPlacement` | Typing keyboard on a wide screen: widest, narrowest, gap to the screen's edge, gap to a bent fold |
 | 52 dp / 42 dp / 500 dp | `KeyboardLayout` | Key row height, on a short screen, and what counts as short |

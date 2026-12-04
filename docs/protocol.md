@@ -28,8 +28,10 @@ this page (and probably the code) has a bug. See
 8. [Live text](#live-text)
 9. [Pairing codes](#pairing-codes)
 10. [Encryption and pinning](#encryption-and-pinning)
-11. [What the keyboard does not use](#what-the-keyboard-does-not-use)
-12. [Differences from the desktop client](#differences-from-the-desktop-client)
+11. [Agent conversations](#agent-conversations)
+12. [What the keyboard does not use](#what-the-keyboard-does-not-use)
+13. [Differences from the desktop client](#differences-from-the-desktop-client)
+14. [Not the server: GitHub](#not-the-server-github)
 
 ---
 
@@ -43,6 +45,12 @@ this page (and probably the code) has a bug. See
 | `GET /v1/voice-sample` | Yes, plus client id | Voice isolation status in the settings | `available`, `enrolled` (booleans), `seconds` (number). 404 from a server before 0.9.25 means "not available" |
 | `PUT /v1/voice-sample` | Yes, plus client id | Turning voice isolation on | Multipart part `audio`: the 20 s voice sample as a WAV. 200 means enrolled; otherwise the server's message is shown |
 | `DELETE /v1/voice-sample` | Yes, plus client id | Turning voice isolation off | 200; 404 or 501 (no voice isolation on the server) are not errors |
+| `GET /v1/agent` | Yes, plus client id | Whether the server has an AI agent, and its name | `available` (boolean), `name` (string). 404 from a server before agent conversations means "not available" |
+| `POST /v1/agent/turns` | Yes, plus client id | One turn with the agent | A server-sent event stream; see [Agent conversations](#agent-conversations) |
+| `POST /v1/agent/turns/{run}/stop` | Yes, plus client id | Stopping a run | 200 |
+| `POST /v1/agent/turns/{run}/approval` | Yes, plus client id | Answering an approval | 200 |
+| `DELETE /v1/agent/conversation` | Yes, plus client id | "Done with Hermes" | 200; 404 or 501 are not errors |
+| `POST /v1/audio/speech` | Yes | Reading a reply aloud | 200 with a 16-bit PCM WAV file |
 
 Minimum server version: **0.9.0** (`Compatibility.MIN_SERVER_VERSION`), the
 first release with `voxctrl-server`. A server whose `/health` reports an older
@@ -275,9 +283,59 @@ itself.
 These are additions: a server before 0.9.25 ignores the header and answers
 404 to the new route, so the contract revision stays 1.
 
+## Agent conversations
+
+From 0.5.0, when the server has an agent ([Talking to the agent](./agent.md)).
+The server's side is
+[`docs/agents.md`, "Server API"](https://github.com/JRufer/VoxCtrl/blob/master/docs/agents.md#server-api).
+These routes are additions: a server without them answers 404 to
+`GET /v1/agent`, which the keyboard reads as "no agent", so the contract
+revision stays 1.
+
+Every agent request carries `X-VoxCtrl-Client` (the keyboard's random client
+id), whether or not voice isolation is on: the server uses it to tell this
+phone's turns from another device's.
+
+**`GET /v1/agent`** is asked after each successful check of the server. The
+keyboard keeps `name` and whether an agent is `available`.
+
+**`POST /v1/agent/turns`** sends
+
+```json
+{"input": "check whether the backup ran", "new_conversation": false, "source": "keys"}
+```
+
+`source` is `keys` from the keyboard and `assistant` from the phone-assistant
+sheet. The answer is `text/event-stream`. The keyboard reads the `data:` line
+of each event as a JSON object and goes by its `type`; `event:` lines, `id:`
+lines and `:` comments (the server's keep-alive every 10 seconds) are ignored.
+
+| `type` | Fields the keyboard reads |
+|---|---|
+| `started` | `run_id` (string), `new_conversation` (boolean) |
+| `tool` | `tool`, `preview` (strings) |
+| `delta` | `text` (string): more of the reply |
+| `approval` | `request_id` (string or null), `generation` (number or null), `command`, `description` (strings) |
+| `done` | `status` (`completed`, `failed`, `cancelled`, `timeout`), `text` (the whole reply), `error` (string, optional) |
+
+An unknown `type` is skipped. `done` is always last; a stream that ends
+without it is shown as a dropped connection. The read timeout is 35 seconds,
+so three missed keep-alives end the wait.
+
+**`POST /v1/agent/turns/{run}/approval`** sends
+`{"approve": true, "request_id": "…", "generation": 3}`, with `request_id` and
+`generation` exactly as the `approval` event gave them and left out when they
+were null. **`…/stop`** sends `{}`. `run` is the `run_id` from `started`; the
+keyboard only puts it in a path when it is letters, digits, `-` and `_`.
+
+**`POST /v1/audio/speech`** sends `{"input": "<one sentence>", "response_format": "wav"}`
+and plays the WAV that comes back. The engine and voice are the server's
+defaults; the keyboard sends neither. Only 16-bit PCM, mono or stereo, is
+played; anything else is skipped and the reply stays on screen.
+
 ## What the keyboard does not use
 
-`/v1/cleanup`, `/v1/chat/completions`, `/v1/audio/speech` and `/v1/voices`.
+`/v1/cleanup`, `/v1/chat/completions`, `/v1/voices` and `/v1/agent/history`.
 The keyboard reads the `cleanup` and `tts` flags from `/health` but does
 nothing with them in this version.
 
@@ -291,6 +349,21 @@ Deliberate, and the reason for each:
 | Address when pairing | The code's `h` wins over a typed address | A typed address wins over the code's `h` | The code's `h` is usually the server's LAN address; a phone reaches it over a tailnet |
 | Fallback engine | A local model can take over when the server is down | None; the recording is held for Retry | No model on the phone |
 | Vocabulary | Sent as `prompt`, and corrections applied to the result | Sent as `prompt` only | Post-processing lives in the desktop app |
-| Cleanup, AI processing, TTS, voices | Used when enabled | Not used | Out of scope for a dictation bar |
-| Client id | A hash of the machine id and user name, sent on every request | Random, sent only while voice isolation is on | A phone has no stable machine id to hash, and the keyboard sends as little as it can |
+| Cleanup, AI processing, voices | Used when enabled | Not used | Out of scope for a dictation bar |
+| Speech | Its own TTS engine, or the server's with a chosen engine and voice | The server's default engine and voice, for agent replies only | No speech model on the phone, and no voice picker yet |
+| Agent | Through the server, or straight to the agent | Through the server only | The agent's key never goes on the phone |
+| Client id | A hash of the machine id and user name, sent on every request | Random, sent while voice isolation is on, and on agent requests | A phone has no stable machine id to hash, and the keyboard sends as little as it can |
 | Voice sample | Kept on the computer as well as on the server | Kept on the server only; recorded again to turn isolation back on | The keyboard never writes audio to storage |
+
+## Not the server: GitHub
+
+The updater ([Updates](./updates.md)) is the one thing that contacts anything
+else, and only when asked to:
+
+| Request | When | Sends |
+|---|---|---|
+| `GET https://api.github.com/repos/JRufer/voxctrl-keys/releases/latest` | "Check for updates", or once a day with automatic checks on | `User-Agent: VoxCtrlKeys/<version>` |
+| The release's `.apk` and `.apk.sha256` from `https://github.com/JRufer/voxctrl-keys/…`, following GitHub's redirect to its file store | "Install" | The same |
+
+It relies on `tag_name`, `draft`, `prerelease`, `body`, `html_url` and each
+asset's `name`, `size` and `browser_download_url`.

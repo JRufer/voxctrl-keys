@@ -74,12 +74,20 @@ class VoxKeyboardService : InputMethodService() {
     private var online: Boolean? = null
     private var lastProbeAt = 0L
 
+    /** The conversation with the server's AI agent (Hermes), when it has one. */
+    private lateinit var conversation: AgentConversation
+    private var bubble: ReplyBubble? = null
+
+    /** True while the dictation in progress is a reply to the agent: it is sent there, never typed. */
+    private var replyDictation = false
+
     /** Types for the typing keyboard; see [Typist]. Its word list arrives from a background read. */
     private val typist = Typist(null, FieldEditor())
 
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        conversation = AgentConversation(this, prefs, AgentConversation.SOURCE_KEYS, ::onAgentState)
         typist.onChange = { bar?.refreshTyping() }
         // About 50,000 lines: read off the main thread so the keyboard appears at once.
         Thread({
@@ -103,6 +111,8 @@ class VoxKeyboardService : InputMethodService() {
             onRight = ::discard,
             onBackspace = ::backspace,
             onEnter = ::enter,
+            onAgentStop = { conversation.stop() },
+            onAgentClose = { conversation.closeReplyWindow() },
         )
         bar = created
         created.attach(typist)
@@ -110,6 +120,7 @@ class VoxKeyboardService : InputMethodService() {
         foldWatcher?.stop()
         foldWatcher = FoldWatcher(this) { created.setFold(it) }.also { it.start() }
         created.show(state)
+        showAgent(conversation.ui)
         return view
     }
 
@@ -123,6 +134,9 @@ class VoxKeyboardService : InputMethodService() {
         if (state !is BarState.Listening && state !is BarState.Finishing) {
             show(restingState())
             probe(force = false)
+        }
+        Updater.checkQuietly(this, prefs, network) { version ->
+            if (state is BarState.Idle) notice(getString(R.string.update_available_notice, version))
         }
     }
 
@@ -164,6 +178,8 @@ class VoxKeyboardService : InputMethodService() {
 
     override fun onDestroy() {
         abandon()
+        conversation.release()
+        bubble?.dismiss()
         foldWatcher?.stop()
         network.shutdownNow()
         super.onDestroy()
@@ -176,7 +192,8 @@ class VoxKeyboardService : InputMethodService() {
         when (val current = state) {
             is BarState.Setup, is BarState.Problem -> openSettings(requestMic = false)
             is BarState.NeedsMic -> openSettings(requestMic = true)
-            is BarState.Idle -> startListening()
+            is BarState.Idle, is BarState.AgentReply -> startListening()
+            is BarState.AgentBusy -> conversation.stop()
             is BarState.Listening -> finishListening()
             is BarState.Unreachable -> {
                 val audio = heldAudio
@@ -357,14 +374,23 @@ class VoxKeyboardService : InputMethodService() {
         liveInFlight = false
         lastLiveSamples = 0
         textBefore = currentInputConnection?.getTextBeforeCursor(1, 0)
-        show(BarState.Listening)
+        // Inside the reply window, or with an approval waiting, this
+        // dictation is the agent's: the window waits for it to finish.
+        replyDictation = prefs.agentUsable && (conversation.replyOpen || conversation.approvalPending)
+        if (replyDictation) {
+            conversation.holdReplyWindow()
+            bar?.agentPanel?.holdCountdown()
+            bubble?.holdCountdown()
+        }
+        show(BarState.Listening(if (replyDictation) agentName() else null))
     }
 
     private fun onChunk(session: Int, totalSamples: Int, level: Float) {
         if (session != generation || state !is BarState.Listening) return
         bar?.pushLevel(level)
         bar?.setSeconds(totalSamples / Wav.SAMPLE_RATE)
-        if (prefs.liveText && LiveClips.shouldSend(totalSamples, lastLiveSamples, liveInFlight)) {
+        // A reply to the agent is never shown in the field, not even as a preview.
+        if (prefs.liveText && !replyDictation && LiveClips.shouldSend(totalSamples, lastLiveSamples, liveInFlight)) {
             sendLiveClip(session, totalSamples)
         }
     }
@@ -403,6 +429,7 @@ class VoxKeyboardService : InputMethodService() {
         if (recording.samples < MIN_SAMPLES) {
             // A slip of the thumb, not a dictation.
             clearComposing()
+            endReplyDictation()
             show(restingState())
             return
         }
@@ -462,12 +489,22 @@ class VoxKeyboardService : InputMethodService() {
         online = true
         lastProbeAt = SystemClock.elapsedRealtime()
         val connection = currentInputConnection
+        val toAgent = replyDictation
         if (text.isEmpty()) {
             clearComposing()
-            show(BarState.Notice(getString(R.string.nothing_heard)))
-            main.postDelayed({ if (state is BarState.Notice) show(restingState()) }, NOTICE_MS)
+            endReplyDictation()
+            notice(getString(R.string.nothing_heard))
             return
         }
+        // "Hey Vox, send this to Hermes …", a reply inside the reply window,
+        // or a yes or no to an approval: sent to the agent and never typed.
+        if (prefs.agentUsable && conversation.handleTranscript(text, toAgent)) {
+            replyDictation = false
+            clearComposing()
+            show(restingState())
+            return
+        }
+        endReplyDictation()
         // Replaces the composing (live) text, if any, with the final words.
         connection?.commitText(TextJoiner.join(textBefore, text), 1)
         show(restingState())
@@ -482,6 +519,7 @@ class VoxKeyboardService : InputMethodService() {
         heldAudio = null
         liveInFlight = false
         clearComposing()
+        endReplyDictation()
         show(restingState())
     }
 
@@ -498,8 +536,45 @@ class VoxKeyboardService : InputMethodService() {
         heldAudio = null
         liveInFlight = false
         currentInputConnection?.finishComposingText()
+        endReplyDictation()
         state = restingState()
         bar?.show(state)
+    }
+
+    // ── The AI agent ──────────────────────────────────────────────────────────
+
+    private fun agentName() = prefs.agentName.ifBlank { "Hermes" }
+
+    /** A dictation that was going to the agent came to nothing: the reply window gets a little longer. */
+    private fun endReplyDictation() {
+        if (!replyDictation) return
+        replyDictation = false
+        conversation.resumeReplyWindow()
+    }
+
+    /** The conversation moved on: redraw its panel, and the pill if the bar is at rest. */
+    private fun onAgentState(ui: AgentUi) {
+        showAgent(ui)
+        val atRest = state is BarState.Idle || state is BarState.AgentBusy || state is BarState.AgentReply
+        if (atRest) show(restingState())
+    }
+
+    /** In the floating bubble when the user chose it and Android allows it; otherwise above the bar. */
+    private fun showAgent(ui: AgentUi) {
+        if (ReplyBubble.available(this, prefs)) {
+            val floating = bubble ?: ReplyBubble(this, { conversation.stop() }, { conversation.closeReplyWindow() })
+                .also { bubble = it }
+            floating.render(ui)
+            bar?.agentPanel?.render(AgentUi.Hidden)
+        } else {
+            bubble?.dismiss()
+            bar?.agentPanel?.render(ui)
+        }
+    }
+
+    private fun notice(message: String) {
+        show(BarState.Notice(message))
+        main.postDelayed({ if (state is BarState.Notice) show(restingState()) }, NOTICE_MS)
     }
 
     private fun clearComposing() {
@@ -531,10 +606,22 @@ class VoxKeyboardService : InputMethodService() {
             } catch (e: Exception) {
                 ServerException(Failure.UNREACHABLE, e.message ?: "", e)
             }
+            // While there, ask whether the server has an AI agent and what it is called.
+            val agent = if (failure == null) {
+                try {
+                    ServerClient(prefs.agentConfig(), readTimeoutMs = PROBE_READ_TIMEOUT_MS).agentStatus()
+                } catch (_: Exception) {
+                    null // keep what was known; the next probe asks again
+                }
+            } else {
+                null
+            }
             main.post {
+                if (agent != null) prefs.agentName = if (agent.available) agent.name.ifBlank { "Hermes" } else ""
                 online = failure == null
                 // Only a bar at rest is updated; a dictation in progress finds out for itself.
                 val atRest = state is BarState.Idle || state is BarState.Problem ||
+                    state is BarState.AgentBusy || state is BarState.AgentReply ||
                     (state as? BarState.Unreachable)?.holdsAudio == false
                 if (atRest) {
                     show(
@@ -561,6 +648,9 @@ class VoxKeyboardService : InputMethodService() {
     private fun restingState(): BarState = when {
         !prefs.serverConfig().configured -> BarState.Setup
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> BarState.NeedsMic
+        prefs.agentUsable && conversation.busy -> BarState.AgentBusy(agentName())
+        prefs.agentUsable && conversation.approvalPending -> BarState.AgentReply(agentName(), approval = true)
+        prefs.agentUsable && conversation.replyOpen -> BarState.AgentReply(agentName(), approval = false)
         else -> BarState.Idle(serverName(), online)
     }
 

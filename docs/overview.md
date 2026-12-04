@@ -16,8 +16,9 @@ behind a button for the words you would rather type.
   you run. The keyboard holds no model and needs no powerful phone.
 - **Stays out of the way.** The bar is about 63 dp tall, a fraction of a
   typing keyboard, so the app you are dictating into keeps the screen.
-- **Tells you where your voice goes.** The bar always shows the server's name
-  and whether it is reachable.
+- **Tells you whether your server is there.** A dot on the microphone button
+  is green when the server answers and amber when it does not. The settings
+  say which server that is.
 - **Types too, when asked.** The keyboard button at the left of the bar shows
   a QWERTY keyboard with swipe typing and suggestions under it, and hides it
   again. On a wide screen it is a phone-sized block under your right or left

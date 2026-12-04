@@ -147,6 +147,59 @@
             android:visibility="gone" />
         <TextView android:id="@+id/sample_result" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
 
+        <!-- AI agent -->
+        <TextView style="@style/SettingsHeading" android:text="@string/section_agent" />
+        <TextView style="@style/SettingsBody" android:text="@string/agent_intro" />
+        <TextView android:id="@+id/agent_status" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <Switch
+            android:id="@+id/switch_agent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/agent_commands"
+            android:textSize="16sp" />
+        <Switch
+            android:id="@+id/switch_agent_speak"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/agent_speak_replies"
+            android:textSize="16sp" />
+        <TextView style="@style/SettingsBody" android:text="@string/agent_speak_note" />
+
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_reply_window" android:text="@string/agent_reply_window" />
+        <EditText
+            android:id="@+id/edit_reply_window"
+            style="@style/SettingsField"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:maxLength="3" />
+        <TextView style="@style/SettingsBody" android:text="@string/agent_reply_window_note" />
+
+        <Switch
+            android:id="@+id/switch_agent_bubble"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/agent_bubble"
+            android:textSize="16sp" />
+        <TextView android:id="@+id/agent_bubble_note" style="@style/SettingsBody" />
+
+        <!-- Phone assistant -->
+        <TextView style="@style/SettingsHeading" android:text="@string/section_assistant" />
+        <TextView style="@style/SettingsBody" android:text="@string/assistant_intro" />
+        <Switch
+            android:id="@+id/switch_assistant"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/assistant_use"
+            android:textSize="16sp" />
+        <TextView android:id="@+id/assistant_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_assistant_settings" style="@style/SettingsButton" android:text="@string/assistant_open_settings" />
+        </LinearLayout>
+
         <!-- Try it -->
         <TextView style="@style/SettingsHeading" android:text="@string/section_try" />
         <EditText
@@ -157,6 +210,31 @@
             android:importantForAutofill="no"
             android:inputType="textMultiLine|textCapSentences"
             android:minLines="3" />
+
+        <!-- Updates -->
+        <TextView style="@style/SettingsHeading" android:text="@string/section_updates" />
+        <TextView android:id="@+id/update_status" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <TextView android:id="@+id/update_notes" style="@style/SettingsBody" android:visibility="gone" />
+        <ProgressBar
+            android:id="@+id/update_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:visibility="gone" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_check_update" style="@style/SettingsButton" android:text="@string/update_check" />
+            <Button android:id="@+id/btn_install_update" style="@style/SettingsButton" android:text="@string/update_install" android:visibility="gone" />
+            <Button android:id="@+id/btn_update_page" style="@style/SettingsButton" android:text="@string/update_page" android:visibility="gone" />
+        </LinearLayout>
+        <Switch
+            android:id="@+id/switch_auto_update"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/update_auto"
+            android:textSize="16sp" />
+        <TextView style="@style/SettingsBody" android:text="@string/update_auto_note" />
 
         <!-- Privacy -->
         <TextView style="@style/SettingsHeading" android:text="@string/section_privacy" />

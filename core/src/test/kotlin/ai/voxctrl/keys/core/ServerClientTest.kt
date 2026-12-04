@@ -111,8 +111,112 @@ class ServerClientTest {
                 }
             }
         }
+        http.createContext("/v1/agent") {
+            if (!it.authorized()) return@createContext
+            val path = it.requestURI.path
+            val body = String(it.requestBody.readBytes(), Charsets.UTF_8)
+            seenClient = it.requestHeaders.getFirst("X-VoxCtrl-Client")
+            when {
+                path == "/v1/agent" -> it.reply(200, """{"available":true,"kind":"hermes","name":"Hermes"}""")
+                path == "/v1/agent/turns" -> {
+                    seenAgentBodies.add(body)
+                    val events = ": open\n\n" +
+                        "event: started\ndata: {\"type\":\"started\",\"run_id\":\"run_abc123\",\"new_conversation\":true}\n\n" +
+                        "event: tool\ndata: {\"type\":\"tool\",\"tool\":\"terminal\",\"preview\":\"ls /backups\"}\n\n" +
+                        ": keep-alive\n\n" +
+                        "event: delta\ndata: {\"type\":\"delta\",\"text\":\"The backup \"}\n\n" +
+                        "event: approval\ndata: {\"type\":\"approval\",\"request_id\":\"p1\",\"generation\":3,\"command\":\"rm -rf /old\",\"description\":\"Delete old backups\"}\n\n" +
+                        "event: delta\ndata: {\"type\":\"delta\",\"text\":\"ran at 2 a.m.\"}\n\n" +
+                        "event: done\ndata: {\"type\":\"done\",\"status\":\"completed\",\"text\":\"The backup ran at 2 a.m.\"}\n\n"
+                    val bytes = events.toByteArray()
+                    it.responseHeaders.add("Content-Type", "text/event-stream")
+                    it.sendResponseHeaders(200, bytes.size.toLong())
+                    it.responseBody.use { out -> out.write(bytes) }
+                }
+                path.startsWith("/v1/agent/turns/") || path == "/v1/agent/conversation" -> {
+                    seenAgentControls.add("${it.requestMethod} $path $body")
+                    it.reply(200, "{}")
+                }
+                else -> it.reply(404, "{}")
+            }
+        }
+        http.createContext("/v1/audio/speech") {
+            if (!it.authorized()) return@createContext
+            seenSpeechBody = String(it.requestBody.readBytes(), Charsets.UTF_8)
+            val wav = Wav.encode(ShortArray(800) { n -> (n % 40).toShort() })
+            it.responseHeaders.add("Content-Type", "audio/wav")
+            it.sendResponseHeaders(200, wav.size.toLong())
+            it.responseBody.use { out -> out.write(wav) }
+        }
         http.start()
         server = http
+    }
+
+    private val seenAgentBodies = mutableListOf<String>()
+    private val seenAgentControls = mutableListOf<String>()
+    private var seenSpeechBody: String? = null
+
+    @Test
+    fun anAgentTurnStreamsItsStepsAndEndsWithTheWholeReply() {
+        val client = ServerClient(ServerConfig(plainServer(), key, null, clientId = "ab".repeat(16)))
+        assertEquals(AgentStatus(true, "Hermes"), client.agentStatus())
+        val seen = mutableListOf<AgentEvent>()
+        val done = client.agentTurn("Did the \"backup\" run?", newConversation = false, source = "keys") {
+            seen.add(it)
+            true
+        }
+        assertEquals(AgentEvent.Done("completed", "The backup ran at 2 a.m.", null), done)
+        assertEquals(
+            listOf(
+                AgentEvent.Started("run_abc123", true),
+                AgentEvent.Tool("terminal", "ls /backups"),
+                AgentEvent.Delta("The backup "),
+                AgentEvent.Approval("p1", 3L, "rm -rf /old", "Delete old backups"),
+                AgentEvent.Delta("ran at 2 a.m."),
+                done,
+            ),
+            seen,
+        )
+        val sent = Json.parseObject(seenAgentBodies.single())!!
+        assertEquals("Did the \"backup\" run?", sent["input"])
+        assertEquals("keys", sent["source"])
+        assertEquals(false, sent["new_conversation"])
+        assertEquals("ab".repeat(16), seenClient)
+    }
+
+    @Test
+    fun approvalsStopsAndEndingsGoToTheirRoutes() {
+        val client = ServerClient(ServerConfig(plainServer(), key, null))
+        client.agentApproval("run_abc123", "p1", 3L, approve = false)
+        client.agentStop("run_abc123")
+        client.agentEnd()
+        assertEquals(
+            listOf(
+                """POST /v1/agent/turns/run_abc123/approval {"approve":false,"request_id":"p1","generation":3}""",
+                "POST /v1/agent/turns/run_abc123/stop {}",
+                "DELETE /v1/agent/conversation ",
+            ),
+            seenAgentControls,
+        )
+        // A run id is the server's, and only a plain one is put in a path.
+        assertEquals(Failure.SERVER_ERROR, failureOf { client.agentStop("../health") }.failure)
+    }
+
+    @Test
+    fun aServerWithoutAnAgentSaysSoAndSpeechComesBackAsWav() {
+        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        http.createContext("/v1/agent") { it.reply(404, "{}") }
+        http.start()
+        try {
+            val none = ServerClient(ServerConfig("http://127.0.0.1:${http.address.port}/v1", key, null))
+            assertEquals(AgentStatus(false, ""), none.agentStatus())
+        } finally {
+            http.stop(0)
+        }
+        val client = ServerClient(ServerConfig(plainServer(), key, null))
+        val wav = client.speech("Hello \"there\".")
+        assertEquals("RIFF", String(wav, 0, 4, Charsets.ISO_8859_1))
+        assertEquals("Hello \"there\".", Json.parseObject(seenSpeechBody!!)!!["input"])
     }
 
     private fun plainServer(isolation: Boolean = true): String {
