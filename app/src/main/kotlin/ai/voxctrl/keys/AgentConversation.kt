@@ -128,9 +128,9 @@ class AgentConversation(
             say(app.getString(R.string.agent_say_yes_or_no))
             return true
         }
-        // A command for something else ("Hey Vox, notes …") is not a reply;
-        // the assistant sheet has nowhere else to send it, so there it is.
-        if (source != SOURCE_ASSISTANT && AgentCommand.afterWakeWord(text) != null) return false
+        // Everything said while the bar shows the agent as the target goes
+        // to it, a wake word that led nowhere included ("Hey Vox, tell her
+        // knees …"): typing it into the field would contradict the bar.
         send(text.trim(), newConversation = false)
         return true
     }
