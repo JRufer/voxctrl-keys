@@ -31,5 +31,8 @@
     <color name="key_pressed">#3A4350</color>
     <color name="key_shadow">#0B0E12</color>
     <color name="key_enter">#0D8EA3</color>
-    <color name="swipe_trail">#D922D4EF</color>
+    <!-- The swipe trail: a gradient from a faded deep-teal tail to a bright head under the finger. -->
+    <color name="swipe_trail_tail">#990D8EA3</color>
+    <color name="swipe_trail">#E622D4EF</color>
+    <color name="swipe_trail_head">#FF7AE8F8</color>
 </resources>

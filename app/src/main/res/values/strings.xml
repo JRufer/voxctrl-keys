@@ -140,6 +140,13 @@
     </string-array>
     <string name="keyboard_hand_note">On a wide screen, such as an unfolded phone, the typing keyboard is narrower than the screen and sits under one thumb. Tap the keyboard button on the left of the bar to show or hide it.</string>
 
+    <string name="key_click">Key click</string>
+    <string-array name="key_clicks">
+        <item>Firm</item>
+        <item>Standard</item>
+    </string-array>
+    <string name="key_click_note">The vibration when you touch a key, a suggestion or a bar button. Firm is stronger than Android\'s usual key tap; Standard is the usual one. Your phone\'s touch-vibration setting still turns it down or off.</string>
+
     <string name="section_voice">Voice isolation</string>
     <string name="voice_intro">Your server can keep only your voice and remove anyone else\'s, so a TV or someone talking nearby is not typed. It learns your voice from a short recording. Needs VoxCtrl 0.9.25 or newer with voice isolation turned on.</string>
     <string name="voice_switch">Only transcribe my voice</string>

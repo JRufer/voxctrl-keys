@@ -114,6 +114,16 @@ class SettingsActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
 
+        val click = findViewById<Spinner>(R.id.spinner_click)
+        click.setSelection(prefs.clickStrength.ordinal)
+        click.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
+                prefs.clickStrength = Haptics.Strength.values()[index]
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+
         findViewById<TextView>(R.id.version_line).text = getString(
             R.string.version_line,
             packageManager.getPackageInfo(packageName, 0).versionName ?: "",
