@@ -36,6 +36,16 @@ echo "$result"
 adb exec-out run-as "$app" tar -c -C files screenshots | tar -x -C "$out" --strip-components=1
 ls -l "$out"
 
+# The images again as text, for tools that can read a run's log but not its artifacts.
+echo "::group::Screenshots as base64"
+for f in "$out"/*.png; do
+  echo "=== BEGIN $(basename "$f")"
+  base64 -w 0 "$f"
+  echo
+  echo "=== END $(basename "$f")"
+done
+echo "::endgroup::"
+
 if ! grep -q "^OK (" <<<"$result"; then
   echo "Some screenshots failed; see above." >&2
   exit 1
