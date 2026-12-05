@@ -45,7 +45,7 @@ All tests are in `core/src/test` and run on the JVM.
 | `KeyboardLayoutTest`, `KeyboardPlacementTest` | The typing keyboard's pages and hit-testing; where it sits for each hand, width and fold |
 | `SwipeDecoderTest`, `WordListTest`, `WordPairsTest` | Swipes to words against the real word list and word pairs, including simulated sloppy and corner-cutting swipes over the 1,500 most common words and everyday messages swiped word by word |
 | `TypistTest` | Tapping, shift and caps lock, suggestions, next-word predictions, swiping, delete, punctuation spacing, password fields, against a fake text field |
-| `LiveClipsTest`, `TextJoinerTest`, `WavTest`, `JsonTest`, `CompatibilityTest` | The small rules |
+| `LiveClipsTest`, `LiveTranscriptTest`, `TextJoinerTest`, `WavTest`, `JsonTest`, `CompatibilityTest` | The small rules |
 
 `core/src/test/resources/test-server.p12` is a throwaway self-signed
 certificate and key for the HTTPS stand-in (password `changeit`). It protects
