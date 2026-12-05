@@ -22,7 +22,12 @@ object Speakable {
                 continue
             }
             // A table's rows and rules read as noise.
-            if (inCode || (trimmed.length > 1 && trimmed.startsWith("|") && trimmed.endsWith("|"))) continue
+            // A table row, or an agent's attachment line (`MEDIA:<path>`, such as Hermes's own speech).
+            if (inCode || (trimmed.length > 1 && trimmed.startsWith("|") && trimmed.endsWith("|")) ||
+                trimmed.startsWith("MEDIA:")
+            ) {
+                continue
+            }
             var line = trimmed.trimStart('#', '>', ' ')
             for (marker in listOf("- ", "* ", "+ ")) {
                 if (line.startsWith(marker)) {

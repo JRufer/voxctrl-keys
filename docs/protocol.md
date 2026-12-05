@@ -328,9 +328,11 @@ so three missed keep-alives end the wait.
 were null. **`…/stop`** sends `{}`. `run` is the `run_id` from `started`; the
 keyboard only puts it in a path when it is letters, digits, `-` and `_`.
 
-**`POST /v1/audio/speech`** sends `{"input": "<one sentence>", "response_format": "wav"}`
-and plays the WAV that comes back. The engine and voice are the server's
-defaults; the keyboard sends neither. Only 16-bit PCM, mono or stereo, is
+**`POST /v1/audio/speech`** sends `{"input": "<one sentence>", "response_format": "wav", "agent_voice": true}`
+and plays the WAV that comes back. `agent_voice` (VoxCtrl 1.0.2) asks for the
+engine and voice the VoxCtrl desktop app shared with `PUT /v1/agent/voice`;
+with none shared, or on an older server that ignores the field, they are the
+server's defaults. The keyboard names no engine or voice itself. Only 16-bit PCM, mono or stereo, is
 played; anything else is skipped and the reply stays on screen.
 
 ## What the keyboard does not use

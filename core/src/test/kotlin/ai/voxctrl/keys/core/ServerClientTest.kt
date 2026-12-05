@@ -217,6 +217,14 @@ class ServerClientTest {
         val wav = client.speech("Hello \"there\".")
         assertEquals("RIFF", String(wav, 0, 4, Charsets.ISO_8859_1))
         assertEquals("Hello \"there\".", Json.parseObject(seenSpeechBody!!)!!["input"])
+        assertEquals(null, Json.parseObject(seenSpeechBody!!)!!["agent_voice"])
+
+        // An agent's reply asks for the voice shared from the desktop app.
+        client.speech("Done.", agentVoice = true)
+        val asked = Json.parseObject(seenSpeechBody!!)!!
+        assertEquals("Done.", asked["input"])
+        assertEquals(true, asked["agent_voice"])
+        assertEquals("wav", asked["response_format"])
     }
 
     private fun plainServer(isolation: Boolean = true): String {

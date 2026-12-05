@@ -100,8 +100,12 @@ A long reply shows its last few lines; the whole reply is spoken, and is in
 the desktop app's History.
 
 Replies are spoken **on the phone**: each sentence is sent to your VoxCtrl
-server's text-to-speech (`POST /v1/audio/speech`, in the server's voice) and
-the audio is played here. Nothing is played on the server or on another
+server's text-to-speech (`POST /v1/audio/speech` with `"agent_voice": true`)
+and the audio is played here. The voice is the one picked in the VoxCtrl
+desktop app (Settings → Text-to-speech, the VoxCtrl server's engine and voice,
+an uploaded custom voice included), which the app shares with the server.
+Until it has, or with a server before VoxCtrl 1.0.2, it is the server's
+default voice. Nothing is played on the server or on another
 device. If a sentence cannot be spoken, "Not spoken: …" appears under the
 reply with the reason, and the reply window still opens.
 

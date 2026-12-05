@@ -15,7 +15,8 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Speaks an agent's reply: each sentence is sent to the user's VoxCtrl server
- * for speech (`POST /v1/audio/speech`, in the voice chosen on the server) and
+ * for speech (`POST /v1/audio/speech`, in the voice picked in the VoxCtrl
+ * desktop app, else the server's default) and
  * played in order, so the first sentence is heard while the rest is still
  * being written.
  *
@@ -126,7 +127,8 @@ class ReplyPlayer(
 
     /** Null when the sentence was played, or stopped; otherwise why it could not be. */
     private fun play(made: Int, sentence: String): SpeechFailure? {
-        val wav = ServerClient(config(), readTimeoutMs = SPEECH_READ_TIMEOUT_MS).speech(sentence)
+        // In the voice picked in the VoxCtrl desktop app, which shares it with the server.
+        val wav = ServerClient(config(), readTimeoutMs = SPEECH_READ_TIMEOUT_MS).speech(sentence, agentVoice = true)
         val pcm = Wav.decode(wav) ?: return SpeechFailure(SpeechFailure.Kind.FORMAT, null)
         if (made != generation.get()) return null
         requestFocus()
