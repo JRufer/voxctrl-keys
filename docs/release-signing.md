@@ -49,13 +49,19 @@ developer run the same script:
   exists, and that the signing secrets are set. Without the secrets it stops
   with an error that names the missing ones. It never falls back to another
   key.
-- **After building:** it uploads the APK to the run's Artifacts and creates a
-  **draft** GitHub release tagged `v<version>`, with the release notes, the
+- **After building:** it uploads the APK to the run's Artifacts and
+  publishes a GitHub release tagged `v<version>`, with the release notes, the
   APK's SHA-256, the signing certificate's SHA-256 and the commit it was built
-  from. Further pushes at the same version refresh that draft.
-- **It never publishes.** Publishing the draft is a deliberate click on
-  GitHub. Once a version is published the workflow leaves it alone and says
-  so; raise the version to release again.
+  from. The files are attached while the release is still a draft, then it is
+  published as a full release marked **latest**, never a pre-release.
+- **Why it publishes.** The in-app updater asks GitHub for
+  `releases/latest`, which skips drafts and pre-releases. A release left as a
+  draft, or ticked as a pre-release, is invisible to every phone, which is
+  why 0.5.5 to 0.6.1 were never offered.
+- **It never overwrites.** Once a version is published the workflow leaves it
+  alone and says so; raise the version to release again.
+- **Branches other than `main`**, run by hand, only create or refresh a
+  draft; they never publish.
 
 The CI workflow rehearses the same script on every pull request with a key it
 makes and throws away, so a broken release process shows up in review rather
@@ -133,9 +139,10 @@ anyone can tell a genuine build from an imitation.
 2. Add `docs/release-notes/<version>.md`.
 3. If the server contract changed, follow
    [Keeping in Sync with VoxCtrl](./sync-with-voxctrl.md).
-4. Merge to `main`. The Release workflow builds the APK and creates the draft
-   release.
-5. On GitHub, open the draft under Releases, read it over, and publish it.
+4. Merge to `main`. The Release workflow builds the APK and publishes it as
+   the latest release; phones that check for updates see it from then on.
+5. Don't tick **Set as a pre-release** on GitHub afterwards: the updater
+   ignores pre-releases, so a release marked that way is never offered.
 
 To get a signed APK from a branch without touching the releases: Actions →
 Release → Run workflow, choose the branch, and turn **publish** off. The APK

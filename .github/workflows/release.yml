@@ -1,15 +1,18 @@
 name: Release
 
-# Builds the APK people install and puts it on a draft GitHub release.
+# Builds the APK people install and publishes it as a GitHub release.
 #
-# Trigger: every push to main builds and (re)creates the draft release for the
-# current version (VERSION_NAME in gradle.properties), the same way VoxCtrl's
-# release workflow does. Raise the version to start a fresh release; pushes at
-# the same version refresh the draft. Publishing the draft is done by hand on
-# GitHub, and a published release is never overwritten.
+# Trigger: every push to main builds the current version (VERSION_NAME in
+# gradle.properties) and publishes it as the repository's latest release,
+# tagged v<version>. That is the release the in-app updater asks for
+# (api.github.com/.../releases/latest), which ignores drafts and pre-releases,
+# so the release must be neither or no phone ever sees it. Raise the version to
+# release again: a published release is never overwritten, and a push at a
+# version already published only builds.
 #
-# Can also be run by hand on any branch, with "publish" off, to get a signed
-# APK from this run's Artifacts without touching the releases.
+# Run by hand from main, it does the same. Run by hand from any other branch it
+# only refreshes a draft, never the published release; with "publish" off it
+# just puts a signed APK in this run's Artifacts.
 on:
   push:
     branches:
@@ -17,13 +20,13 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Create/update the draft release. Turn OFF to just build and download the APK from this run's Artifacts."
+        description: "Publish the release (a draft when run from a branch other than main). Turn OFF to just build and download the APK from this run's Artifacts."
         required: false
         default: true
         type: boolean
 
 # One release build per branch at a time; a newer push cancels an older one so
-# the draft reflects the latest commit.
+# the release reflects the latest commit.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
@@ -135,12 +138,14 @@ jobs:
           } > release-body.md
           cat release-body.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Create or refresh the draft release
+      - name: Publish the release
         if: github.event_name == 'push' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.version }}
+          # Only main is ever published; another branch gets a draft to look at.
+          PUBLISH: ${{ github.ref == 'refs/heads/main' }}
         run: |
           if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
             if [ "$draft" != "true" ]; then
@@ -154,4 +159,13 @@ jobs:
           else
             gh release create "$TAG" dist/*.apk dist/*.sha256 --draft --target "$GITHUB_SHA" \
               --title "VoxCtrl Keys $VERSION" --notes-file release-body.md
+          fi
+          # The files go up while it is a draft, so the release is never public
+          # without its APK and checksum. Then it is published as a full
+          # release marked latest: the in-app updater sees nothing else.
+          if [ "$PUBLISH" = "true" ]; then
+            gh release edit "$TAG" --draft=false --prerelease=false --latest
+            echo "Published $TAG as the latest release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Refreshed the draft $TAG (not published: this run is not on main)." >> "$GITHUB_STEP_SUMMARY"
           fi

@@ -16,7 +16,12 @@ GitHub once a day, when it is next opened, and shows "Update … is available"
 on the bar for a moment the first time it finds one. Nothing is downloaded or
 installed until you press Install in the settings.
 
-Drafts and pre-releases are never offered.
+Drafts and pre-releases are never offered: GitHub's `releases/latest`
+leaves them out. The release workflow therefore publishes each version from
+`main` as a full release marked latest
+([Building and Signing Releases](./release-signing.md)). If GitHub has no
+such release at all, the check says "No published release was found on
+GitHub." rather than that the app is up to date.
 
 ## Installing
 
