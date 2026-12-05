@@ -82,6 +82,8 @@ that a behaviour can be traced to its number.
 | 52 dp / 42 dp / 500 dp | `KeyboardLayout` | Key row height, on a short screen, and what counts as short |
 | 0.45 key | `KeyboardView.SWIPE_START` | How far a finger moves before a touch is a swipe |
 | 4 dp | `KeyboardView.TRAIL_STEP_DP` | Spacing of the points the swipe trail is drawn through |
+| 280 ms / 160 ms | `SwipeTrail.FADE_MS`, `LIFT_FADE_MS` | How long each part of the swipe trail lasts behind the finger; how long the trail takes to fade after the lift |
+| 30% | `KeyboardView.TRAIL_TAIL_WIDTH` | The trail's width at its tail, as a share of its 7 dp head |
 | Heavy click | `Haptics` | Touch feedback on every key and button (`EFFECT_HEAVY_CLICK`; `EFFECT_CLICK` with **Key click** set to Standard) |
 | 0.4 s / 0.4 s, then 50 ms | `Typist.DOUBLE_TAP_MS`, `KeyboardView` | Double-tap Shift for caps lock; Delete starts repeating, then repeats every |
 | 3 | `Typist.SUGGESTIONS` | Places in the suggestions strip |

@@ -82,13 +82,27 @@ letter, filled with a bar under it for caps lock.
 Put a finger on the first letter of a word, slide through the others without
 lifting, and lift on the last. The swipe draws a cyan trail.
 
-**The trail is smoothed for drawing only.** It takes a point every 4 dp along
-the finger's path (evenly spaced, however fast the screen reports the finger),
-averages each with its two neighbours on either side, and curves through them
-(quadratic Béziers through the midpoints). Screen jitter disappears, corners
-are rounded by only a few dp so the line still reaches every letter, and the
-line ends exactly under the finger. The decoder reads the raw touch points,
-not the drawn line, so smoothing does not change which word is typed.
+**The trail is a comet, and it is for drawing only** (`core`'s `SwipeTrail`):
+
+- It takes a point every 4 dp along the finger's path (evenly spaced, however
+  fast the screen reports the finger), averages each with its two neighbours
+  on either side, and runs a Catmull-Rom spline through them, four samples per
+  step. Screen jitter disappears and corners become curves, rounded by only a
+  few dp so the line still reaches every letter.
+- **It fades behind the finger.** Each part of the line fades out over 280 ms
+  after the finger passed it, so only the last stretch of the swipe shows.
+  When the finger lifts, what is left fades out over 160 ms.
+- **A gradient along it.** It goes from a thin, faded deep teal at the tail
+  through cyan to a wide, pale-cyan head with a round dot under the finger
+  (30% to 100% of 7 dp). It is drawn as short segments with flat ends, so
+  they do not overlap and darken where they meet.
+- **It keeps up with the finger.** The line always ends at the finger's
+  latest reported point, every point the screen reported between frames is
+  used, and the keyboard asks Android for touch moves as soon as they arrive
+  rather than once a frame (`requestUnbufferedDispatch`).
+
+The decoder reads the raw touch points, not the drawn line, so none of this
+changes which word is typed.
 
 - A finger counts as swiping once it has moved about half a key's width from
   where it went down, and only if it went down on a letter.
@@ -226,6 +240,7 @@ the committed list, so a change to it is tested like a change to the code.
 |---|---|
 | `core/.../KeyboardLayout.kt` | The pages, where each key is, hit-testing |
 | `core/.../SwipeDecoder.kt` | Swipe to words |
+| `core/.../SwipeTrail.kt` | The drawn swipe trail: smoothing, fade, place along the line |
 | `core/.../WordList.kt` | Reading the word list, completions |
 | `core/.../Typist.kt` | What each tap, swipe and suggestion does to the field; shift; pages |
 | `core/.../KeyboardPlacement.kt` | Width and side of the keyboard; see [The Keyboard Bar](./ui.md#the-typing-keyboard) |
@@ -233,5 +248,5 @@ the committed list, so a change to it is tested like a change to the code.
 | `app/.../Haptics.kt` | The click on every key and button |
 | `app/.../KeyboardBar.kt` | Showing and hiding, placing, the suggestions strip |
 | `app/.../VoxKeyboardService.kt` | The toggle, the field (`FieldEditor`), field types, loading the list |
-| `core/src/test/.../KeyboardLayoutTest.kt`, `SwipeDecoderTest.kt`, `TypistTest.kt` | The tests |
+| `core/src/test/.../KeyboardLayoutTest.kt`, `SwipeDecoderTest.kt`, `SwipeTrailTest.kt`, `TypistTest.kt` | The tests |
 | `scripts/build-wordlist.py` | Builds the word list |

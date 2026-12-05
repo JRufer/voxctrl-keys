@@ -4,13 +4,12 @@ import ai.voxctrl.keys.core.KeyboardLayout
 import ai.voxctrl.keys.core.KeyboardLayout.Kind
 import ai.voxctrl.keys.core.KeyboardLayout.Page
 import ai.voxctrl.keys.core.SwipeDecoder
+import ai.voxctrl.keys.core.SwipeTrail
 import ai.voxctrl.keys.core.Typist
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -55,13 +54,18 @@ class KeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeS
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
+    // The trail is drawn as many short segments, each with its own width,
+    // colour and alpha. Butt caps, so neighbouring segments do not overlap
+    // and darken where they meet; only the head gets a round dot.
     private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.swipe_trail)
         style = Paint.Style.STROKE
-        strokeWidth = resources.getDimension(R.dimen.swipe_trail)
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.BUTT
     }
+    private val trailHeadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val trailWidth = resources.getDimension(R.dimen.swipe_trail)
+    private val trailTail = context.getColor(R.color.swipe_trail_tail)
+    private val trailMid = context.getColor(R.color.swipe_trail)
+    private val trailHead = context.getColor(R.color.swipe_trail_head)
     private val keyText = resources.getDimension(R.dimen.key_text)
     private val keyTextSmall = resources.getDimension(R.dimen.key_text_small)
     private val rect = RectF()
@@ -75,13 +79,11 @@ class KeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeS
     /** The swipe as the finger sent it, in dp: what the decoder reads. */
     private val points = ArrayList<SwipeDecoder.Point>()
 
-    /** The swipe as it is drawn, in px: thinned out to one point every few dp; see [addPoint]. */
-    private val drawn = ArrayList<PointF>()
-    private val smoothed = ArrayList<PointF>()
-    private var fingerX = 0f
-    private var fingerY = 0f
-    private val trail = Path()
-    private val trailStep = TRAIL_STEP_DP * density
+    /** The swipe as it is drawn, in px; see [SwipeTrail]. */
+    private val trail = SwipeTrail(TRAIL_STEP_DP * density)
+
+    /** True from the moment a touch becomes a swipe until its trail has faded after the lift. */
+    private var trailShowing = false
 
     private val repeatDelete = object : Runnable {
         override fun run() {
@@ -143,10 +145,7 @@ class KeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeS
             canvas.drawRoundRect(rect, radius, radius, keyPaint)
             drawFace(canvas, key, shift)
         }
-        if (swiping) {
-            buildTrail()
-            canvas.drawPath(trail, trailPaint)
-        }
+        if (trailShowing) drawTrail(canvas)
     }
 
     private fun drawFace(canvas: Canvas, key: KeyboardLayout.Key, shift: Typist.Shift) {
@@ -209,10 +208,10 @@ class KeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 downKey = key
                 points.clear()
                 points += SwipeDecoder.Point(downX / density, downY / density)
-                drawn.clear()
-                drawn += PointF(downX, downY)
-                fingerX = downX
-                fingerY = downY
+                trail.start(downX, downY, event.eventTime)
+                trailShowing = false
+                // Moves arrive as soon as the screen reports them, not batched to the next frame.
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) requestUnbufferedDispatch(event)
                 haptics?.tap()
                 if (key.kind == Kind.DELETE) {
                     typist?.tapDelete()
@@ -223,14 +222,17 @@ class KeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeS
             MotionEvent.ACTION_MOVE -> {
                 val index = event.findPointerIndex(pointerId)
                 if (index < 0) return true
-                for (h in 0 until event.historySize) addPoint(event.getHistoricalX(index, h), event.getHistoricalY(index, h))
-                addPoint(event.getX(index), event.getY(index))
+                for (h in 0 until event.historySize) {
+                    addPoint(event.getHistoricalX(index, h), event.getHistoricalY(index, h), event.getHistoricalEventTime(h))
+                }
+                addPoint(event.getX(index), event.getY(index), event.eventTime)
                 val key = downKey
                 if (!swiping && key != null && key.kind == Kind.CHARACTER && key.text[0].isLetter() &&
                     typist?.canSwipe == true &&
                     hypot(event.getX(index) - downX, event.getY(index) - downY) > keys.unitDp * density * SWIPE_START
                 ) {
                     swiping = true
+                    trailShowing = true
                     invalidate()
                 }
                 if (swiping) invalidate()
@@ -243,61 +245,62 @@ class KeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeS
         return true
     }
 
-    private fun addPoint(x: Float, y: Float) {
+    private fun addPoint(x: Float, y: Float, time: Long) {
         points += SwipeDecoder.Point(x / density, y / density)
-        fingerX = x
-        fingerY = y
-        // For drawing only: points every few dp along the finger's path,
-        // evenly spaced however fast or slowly the screen reports it. Small
-        // movements in between, mostly the screen's own jitter, are dropped.
-        var last = drawn.lastOrNull() ?: return
-        var gap = hypot(x - last.x, y - last.y)
-        while (gap >= trailStep) {
-            val t = trailStep / gap
-            last = PointF(last.x + (x - last.x) * t, last.y + (y - last.y) * t)
-            drawn += last
-            gap = hypot(x - last.x, y - last.y)
-        }
+        trail.add(x, y, time)
     }
 
     /**
-     * The drawn trail. Each point is first averaged with its two neighbours
-     * on each side (weights 1-2-3-2-1). The points are evenly spaced, so this
-     * takes out wobble while rounding a corner by only a few dp, and unlike a
-     * running average it does not drag the line behind the finger. The line then curves through the
-     * midpoints between those points, each point the control of a quadratic
-     * Bézier, so it bends instead of turning sharply. It starts where the
-     * finger went down and ends at the finger.
+     * The trail as a comet: from a thin, deep-teal, faded tail to a wide,
+     * bright head under the finger. [SwipeTrail] gives the smoothed points,
+     * each with its place along the trail and how faded it is; this gives
+     * each short segment its width and colour from those.
      */
-    private fun buildTrail() {
-        trail.reset()
-        if (drawn.isEmpty()) return
-        smoothed.clear()
-        for (i in drawn.indices) {
-            if (i == 0) {
-                smoothed += drawn[0]
-                continue
-            }
-            var x = 0f
-            var y = 0f
-            var weight = 0f
-            for (k in -2..2) {
-                val point = drawn.getOrNull(i + k) ?: continue
-                val w = (3 - kotlin.math.abs(k)).toFloat()
-                x += point.x * w
-                y += point.y * w
-                weight += w
-            }
-            smoothed += PointF(x / weight, y / weight)
+    private fun drawTrail(canvas: Canvas) {
+        val now = SystemClock.uptimeMillis()
+        if (!trail.visible(now)) {
+            trailShowing = false
+            trail.clear()
+            return
         }
-        val first = smoothed.first()
-        trail.moveTo(first.x, first.y)
-        for (i in 1 until smoothed.size) {
-            val control = smoothed[i]
-            val next = if (i + 1 < smoothed.size) smoothed[i + 1] else PointF(fingerX, fingerY)
-            trail.quadTo(control.x, control.y, (control.x + next.x) / 2, (control.y + next.y) / 2)
+        val s = trail.render(now)
+        for (i in 1 until s.count) {
+            val alpha = (s.alpha[i - 1] + s.alpha[i]) / 2
+            if (alpha <= 0.01f) continue
+            val position = (s.position[i - 1] + s.position[i]) / 2
+            trailPaint.strokeWidth = trailWidth * (TRAIL_TAIL_WIDTH + (1 - TRAIL_TAIL_WIDTH) * position)
+            trailPaint.color = withAlpha(trailColor(position), alpha)
+            canvas.drawLine(s.x[i - 1], s.y[i - 1], s.x[i], s.y[i], trailPaint)
         }
-        trail.lineTo(fingerX, fingerY)
+        if (s.count > 0) {
+            val last = s.count - 1
+            trailHeadPaint.color = withAlpha(trailHead, s.alpha[last])
+            canvas.drawCircle(s.x[last], s.y[last], trailWidth / 2, trailHeadPaint)
+        }
+        // Keep drawing while it fades: behind a moving finger, a still one, and after the lift.
+        postInvalidateOnAnimation()
+    }
+
+    /** Tail to middle to head, by place along the trail. */
+    private fun trailColor(position: Float): Int =
+        if (position < 0.5f) {
+            blend(trailTail, trailMid, position * 2)
+        } else {
+            blend(trailMid, trailHead, (position - 0.5f) * 2)
+        }
+
+    private fun blend(from: Int, to: Int, t: Float): Int {
+        fun channel(shift: Int): Int {
+            val a = (from ushr shift) and 0xFF
+            val b = (to ushr shift) and 0xFF
+            return (a + (b - a) * t).toInt().coerceIn(0, 255) shl shift
+        }
+        return channel(24) or channel(16) or channel(8) or channel(0)
+    }
+
+    private fun withAlpha(color: Int, alpha: Float): Int {
+        val a = ((color ushr 24) * alpha).toInt().coerceIn(0, 255)
+        return (color and 0x00FFFFFF) or (a shl 24)
     }
 
     /** The followed finger lifted: a swipe or a tap. */
@@ -306,7 +309,13 @@ class KeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeS
         val typist = typist
         val swiped = swiping
         val path = ArrayList(points)
-        reset()
+        reset(clearTrail = !swiped)
+        if (swiped) {
+            // The trail stays a moment and fades out where the word was drawn.
+            trail.lift(SystemClock.uptimeMillis())
+            trailShowing = true
+            invalidate()
+        }
         if (typist == null || key == null) return
         if (swiped) {
             typist.swipe(path, keys)
@@ -327,15 +336,16 @@ class KeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
     }
 
-    private fun reset() {
+    private fun reset(clearTrail: Boolean = true) {
         removeCallbacks(repeatDelete)
         pointerId = -1
         downKey = null
         swiping = false
         points.clear()
-        drawn.clear()
-        smoothed.clear()
-        trail.reset()
+        if (clearTrail) {
+            trail.clear()
+            trailShowing = false
+        }
         invalidate()
     }
 
@@ -477,6 +487,9 @@ class KeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
         /** The drawn trail keeps a new point only after the finger has moved this far. */
         const val TRAIL_STEP_DP = 4f
+
+        /** The trail's width at its tail, as a share of its width at the finger. */
+        const val TRAIL_TAIL_WIDTH = 0.3f
         const val REPEAT_START_MS = 400L
         const val REPEAT_MS = 50L
         const val HOST_VIEW_ID = AccessibilityNodeProvider.HOST_VIEW_ID
