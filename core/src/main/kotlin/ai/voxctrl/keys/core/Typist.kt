@@ -9,10 +9,11 @@ import ai.voxctrl.keys.core.KeyboardLayout.Page
  * tested on the JVM against a fake field (see TypistTest).
  *
  * The word being typed is shown as composing (underlined) text until it is
- * finished, so a suggestion can replace it. Nothing typed is kept, learned
- * or sent anywhere.
+ * finished, so a suggestion can replace it. The word before the cursor is
+ * read as context ([WordPairs]) for swipes, completions and next-word
+ * predictions. Nothing typed is kept, learned or sent anywhere.
  */
-class Typist(words: WordList?, private val editor: Editor) {
+class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = null) {
     /** The text field, as the typing keyboard needs it. */
     interface Editor {
         /** Up to [n] characters before the cursor; empty or null at the start of the field or when unknown. */
@@ -42,15 +43,22 @@ class Typist(words: WordList?, private val editor: Editor) {
 
     enum class Shift { OFF, ONCE, LOCKED }
 
-    private enum class Source { NONE, TYPED, SWIPED }
+    /** What the suggestions are: nothing, the typed word's completions, the swipe's readings, or likely next words. */
+    private enum class Source { NONE, TYPED, SWIPED, PREDICTED }
 
     private var words: WordList? = words
-    private var decoder: SwipeDecoder? = words?.let { SwipeDecoder(it) }
+    private var pairs: WordPairs? = pairs
+    private var decoder: SwipeDecoder? = words?.let { SwipeDecoder(it, pairs) }
 
-    /** The word list, once it has been read: until then letters type but there is no swipe or suggestions. */
-    fun useWords(list: WordList) {
+    /**
+     * The word list and word pairs, once they have been read: until then
+     * letters type but there is no swipe or suggestions. Without pairs there
+     * is no context: words are ranked by how common they are alone.
+     */
+    fun useWords(list: WordList, pairs: WordPairs? = null) {
         words = list
-        decoder = SwipeDecoder(list)
+        this.pairs = pairs
+        decoder = SwipeDecoder(list, pairs)
         onChange()
     }
 
@@ -74,9 +82,15 @@ class Typist(words: WordList?, private val editor: Editor) {
     private var composing = ""
     private var source = Source.NONE
 
+    /** The word before the one being composed, read when it was begun: its context. */
+    private var previous: WordList.Entry? = null
+
     /** A space was typed after a picked suggestion; punctuation takes its place. */
     private var autoSpace = false
     private var lastShiftTap = Long.MIN_VALUE / 2
+
+    /** When the space bar was last tapped, for a double tap's full stop. */
+    private var lastSpaceTap = Long.MIN_VALUE / 2
 
     val canSwipe get() = wordMode && decoder != null && page == Page.LETTERS
 
@@ -88,7 +102,9 @@ class Typist(words: WordList?, private val editor: Editor) {
         composing = ""
         source = Source.NONE
         autoSpace = false
+        lastSpaceTap = Long.MIN_VALUE / 2
         suggestions = emptyList()
+        previous = null
         shift = Shift.OFF
         refreshCaps()
         onChange()
@@ -96,6 +112,7 @@ class Typist(words: WordList?, private val editor: Editor) {
 
     fun changePage(target: Page) {
         page = target
+        if (source == Source.PREDICTED) clearComposing()
         if (target == Page.LETTERS) refreshCaps()
         onChange()
     }
@@ -118,6 +135,10 @@ class Typist(words: WordList?, private val editor: Editor) {
                     editor.commit(composing)
                     editor.commit(" ")
                     clearComposing()
+                }
+                if (source != Source.TYPED) {
+                    clearComposing()
+                    previous = previousEntry()
                 }
                 composing += applyShift(text)
                 source = Source.TYPED
@@ -144,15 +165,35 @@ class Typist(words: WordList?, private val editor: Editor) {
         }
     }
 
-    fun tapSpace() {
+    /**
+     * The space bar. After a picked suggestion its space is already in the
+     * field, so the tap adds nothing. A second tap within [DOUBLE_TAP_MS] of
+     * the first, straight after a word, turns that space into ". ".
+     */
+    fun tapSpace(nowMs: Long) {
         editor.batch {
             commitComposing()
-            editor.commit(" ")
+            val quick = nowMs - lastSpaceTap < DOUBLE_TAP_MS
+            lastSpaceTap = nowMs
+            when {
+                autoSpace -> Unit
+                wordMode && quick && endsWithWordAndSpace(editor.textBeforeCursor(2)) -> {
+                    editor.deleteBefore()
+                    editor.commit(". ")
+                    // A third quick tap is an ordinary space, not another full stop.
+                    lastSpaceTap = Long.MIN_VALUE / 2
+                }
+                else -> editor.commit(" ")
+            }
             autoSpace = false
             refreshCaps()
+            predictNext()
             onChange()
         }
     }
+
+    private fun endsWithWordAndSpace(before: CharSequence?) =
+        before != null && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()
 
     fun tapEnter() {
         editor.batch {
@@ -184,7 +225,10 @@ class Typist(words: WordList?, private val editor: Editor) {
                         updateTypedSuggestions()
                     }
                 }
-                Source.NONE -> editor.deleteBefore()
+                Source.NONE, Source.PREDICTED -> {
+                    clearComposing()
+                    editor.deleteBefore()
+                }
             }
             autoSpace = false
             if (source == Source.NONE) refreshCaps()
@@ -200,7 +244,8 @@ class Typist(words: WordList?, private val editor: Editor) {
     fun swipe(path: List<SwipeDecoder.Point>, keys: KeyboardLayout.Keys): Boolean {
         val decoder = decoder ?: return false
         if (!canSwipe) return false
-        val found = decoder.decode(path, keys, limit = SUGGESTIONS)
+        // Any word being composed is in the field already, so it is the word before.
+        val found = decoder.decode(path, keys, limit = SUGGESTIONS, previous = previousEntry())
         if (found.isEmpty()) return false
         editor.batch {
             commitComposing()
@@ -231,6 +276,18 @@ class Typist(words: WordList?, private val editor: Editor) {
                     clearComposing()
                     autoSpace = true
                     refreshCaps()
+                    predictNext()
+                }
+                Source.PREDICTED -> {
+                    // A predicted next word: type it as if it had been typed and picked.
+                    val typed = applyShift(word)
+                    if (TextJoiner.needsSpace(editor.textBeforeCursor(1), typed)) editor.commit(" ")
+                    editor.commit("$typed ")
+                    clearComposing()
+                    autoSpace = true
+                    if (shift == Shift.ONCE) shift = Shift.OFF
+                    refreshCaps()
+                    predictNext()
                 }
                 Source.NONE -> return@batch
             }
@@ -255,24 +312,59 @@ class Typist(words: WordList?, private val editor: Editor) {
         onChange()
     }
 
-    val isComposing get() = source != Source.NONE
+    val isComposing get() = source == Source.TYPED || source == Source.SWIPED
 
     private fun commitComposing() {
-        if (source == Source.NONE) return
-        editor.finishComposing()
-        clearComposing()
+        when (source) {
+            Source.NONE -> return
+            Source.PREDICTED -> clearComposing()
+            else -> {
+                editor.finishComposing()
+                clearComposing()
+            }
+        }
     }
 
     private fun clearComposing() {
         composing = ""
         source = Source.NONE
         suggestions = emptyList()
+        previous = null
+    }
+
+    /** The word just before the cursor, if it is one the pairs know: the context for the next word. */
+    private fun previousEntry(): WordList.Entry? {
+        val pairs = pairs ?: return null
+        val word = WordPairs.previousWord(editor.textBeforeCursor(CONTEXT_CHARS)) ?: return null
+        return pairs.entry(word)
+    }
+
+    /** After a finished word and its space: the likeliest next words, in the suggestions strip. */
+    private fun predictNext() {
+        val pairs = pairs ?: return
+        if (!wordMode || page != Page.LETTERS) return
+        val previous = previousEntry() ?: return
+        val next = pairs.following(previous, SUGGESTIONS)
+        if (next.isEmpty()) return
+        suggestions = next.map { it.word }
+        source = Source.PREDICTED
     }
 
     private fun updateTypedSuggestions() {
         val list = words ?: return
         val capital = composing.firstOrNull()?.isUpperCase() == true
-        val completions = list.completions(composing, SUGGESTIONS).map { entry ->
+        val key = composing.lowercase().filter { it in 'a'..'z' }
+        // The most common longer words, and the ones that often follow the word before; likeliest here first.
+        val candidates = LinkedHashSet(list.completions(composing, COMPLETION_POOL))
+        val previous = previous
+        val pairs = pairs
+        if (previous != null && pairs != null) {
+            pairs.following(previous, FOLLOWING_POOL).filterTo(candidates) {
+                it.letters.length > key.length && it.letters.startsWith(key)
+            }
+        }
+        val ranked = candidates.sortedByDescending { pairs?.chance(previous, it) ?: WordPairs.commonness(it) }
+        val completions = ranked.take(SUGGESTIONS).map { entry ->
             if (capital) entry.word.replaceFirstChar { it.uppercaseChar() } else entry.word
         }
         suggestions = (listOf(composing) + completions).distinct().take(SUGGESTIONS)
@@ -291,6 +383,13 @@ class Typist(words: WordList?, private val editor: Editor) {
 
     companion object {
         const val SUGGESTIONS = 3
+
+        /** How much of the text before the cursor is read for the word before. */
+        private const val CONTEXT_CHARS = 48
+
+        /** How many common completions, and how many likely next words, are weighed for the strip. */
+        private const val COMPLETION_POOL = 20
+        private const val FOLLOWING_POOL = 400
         const val DOUBLE_TAP_MS = 400L
         private const val CLOSING_PUNCTUATION = ".,!?;:"
         private const val SENTENCE_END = ".!?"

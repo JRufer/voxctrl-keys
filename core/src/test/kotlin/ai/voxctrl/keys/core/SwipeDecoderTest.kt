@@ -100,6 +100,68 @@ class SwipeDecoderTest {
         assertTrue("in the strip $inStrip of ${sample.size}", inStrip >= sample.size * 0.98)
     }
 
+    /**
+     * The same words drawn the way a quick finger draws them: rounding every
+     * corner off by most of a key and missing each key's centre by nearly
+     * half a key. The old decoder (before word pairs, path lengths and
+     * elastic matching) put the intended word first in about 86% of these.
+     */
+    @Test
+    fun commonWordsSurviveAQuickFinger() {
+        val sample = SwipeTesting.words.entries.filter { it.letters.length >= 2 }.take(1500).filterIndexed { i, _ -> i % 3 == 1 }
+        val random = Random(7)
+        var first = 0
+        var inStrip = 0
+        for (entry in sample) {
+            val found = best(SwipeTesting.fingerSwipe(entry.word, keys, random, wobble = 0.45f, cut = 0.8f))
+            if (found.firstOrNull() == entry.word) first++
+            if (entry.word in found) inStrip++
+        }
+        assertTrue("first choice $first of ${sample.size}", first >= sample.size * 0.90)
+        assertTrue("in the strip $inStrip of ${sample.size}", inStrip >= sample.size * 0.97)
+    }
+
+    /** Everyday messages, swiped word by word by a quick finger, with and without the word before as context. */
+    @Test
+    fun theWordBeforeMakesSentencesMoreAccurate() {
+        val pairs = SwipeTesting.pairs
+        val withContext = SwipeDecoder(SwipeTesting.words, pairs)
+        var plain = 0
+        var context = 0
+        var total = 0
+        val random = Random(11)
+        repeat(3) {
+            for (sentence in MESSAGES) {
+                val words = sentence.split(' ')
+                for (i in words.indices) {
+                    val entry = SwipeTesting.words.find(words[i]) ?: continue
+                    if (entry.letters.length < 2) continue
+                    val path = SwipeTesting.fingerSwipe(entry.word, keys, random, wobble = 0.45f, cut = 0.8f)
+                    val previous = words.getOrNull(i - 1)?.let { pairs.entry(it) }
+                    total++
+                    if (decoder.decode(path, keys).firstOrNull()?.entry == entry) plain++
+                    if (withContext.decode(path, keys, previous = previous).firstOrNull()?.entry == entry) context++
+                }
+            }
+        }
+        assertTrue("with context $context, without $plain, of $total", context >= plain)
+        assertTrue("with context $context of $total", context >= total * 0.95)
+    }
+
+    @Test
+    fun theWordBeforeChoosesBetweenEquallyGoodFits() {
+        // A swipe that starts between g and f, equally "good" and "food".
+        val words = WordList.read(BufferedReader(StringReader("good\t50\nfood\t50\nvery\t50\nfast\t50\n")))
+        val pairs = WordPairs.read(BufferedReader(StringReader("very\tgood\t15\nfast\tfood\t10\n")), words)
+        val small = SwipeDecoder(words, pairs)
+        val g = keys.keyFor('g')!!
+        val f = keys.keyFor('f')!!
+        val path = listOf(Point((g.centreX + f.centreX) / 2, g.centreY)) + through("ood")
+        fun after(word: String) = small.decode(path, keys, previous = pairs.entry(word)).first().entry.word
+        assertEquals("good", after("very"))
+        assertEquals("food", after("fast"))
+    }
+
     @Test
     fun nothingPlausibleGivesNothing() {
         assertTrue(decoder.decode(listOf(Point(10f, 10f)), keys).isEmpty())
@@ -117,3 +179,32 @@ class SwipeDecoderTest {
         assertEquals(0f, points[2].y, 0.001f)
     }
 }
+
+/** Everyday messages for [SwipeDecoderTest.theWordBeforeMakesSentencesMoreAccurate]; not used to tune the decoder. */
+private val MESSAGES = listOf(
+    "can you send me the address",
+    "i will be home in an hour",
+    "do you want to grab lunch tomorrow",
+    "the train is running late again",
+    "thanks for letting me know",
+    "i am looking forward to the weekend",
+    "we need to talk about the budget",
+    "what time should we leave",
+    "i left my jacket at your place",
+    "she is going to love it",
+    "are we still on for tonight",
+    "my mom says hello",
+    "it was a long day at work",
+    "please call me when you land",
+    "i have no idea what happened",
+    "the dog needs to go out",
+    "let us know if you can make it",
+    "how did the test go",
+    "i will pick up some bread on the way",
+    "sorry i missed your call",
+    "we should do this again soon",
+    "the store closes at nine",
+    "did you see the game last night",
+    "i think i lost my wallet",
+    "you are the best",
+)

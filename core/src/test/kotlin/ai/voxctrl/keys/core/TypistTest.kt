@@ -55,10 +55,13 @@ class TypistTest {
     private val typist = Typist(SwipeTesting.words, field).apply { startField(wordMode = true, autoCaps = true) }
     private val keys = KeyboardLayout.keys(Page.LETTERS, 412f)
 
+    /** A clock for the space bar; [type] taps slowly enough that two spaces are never a double tap. */
+    private var now = 0L
+
     private fun type(s: String) {
         for (c in s) {
             when (c) {
-                ' ' -> typist.tapSpace()
+                ' ' -> typist.tapSpace(now.also { now += 1_000 })
                 else -> typist.tapCharacter(c.toString())
             }
         }
@@ -114,6 +117,64 @@ class TypistTest {
         typist.pickSuggestion(1)
         typist.tapCharacter(".")
         assertEquals("$word. ", field.text)
+    }
+
+    @Test
+    fun spaceAfterAPickedWordAddsNoSecondSpace() {
+        typist.startField(wordMode = true, autoCaps = false)
+        type("hel")
+        val word = typist.suggestions[1]
+        typist.pickSuggestion(1)
+        typist.tapSpace(0)
+        assertEquals("$word ", field.text)
+        type("there")
+        assertEquals("$word there", field.text)
+    }
+
+    @Test
+    fun aQuickDoubleSpaceAfterAWordTypesAFullStop() {
+        type("hi")
+        typist.tapSpace(0)
+        typist.tapSpace(200)
+        assertEquals("Hi. ", field.text)
+        assertEquals(Shift.ONCE, typist.shift)
+        // A third quick tap is an ordinary space.
+        typist.tapSpace(300)
+        assertEquals("Hi.  ", field.text)
+    }
+
+    @Test
+    fun aDoubleSpaceAfterAPickedWordTypesAFullStop() {
+        typist.startField(wordMode = true, autoCaps = false)
+        type("hel")
+        val word = typist.suggestions[1]
+        typist.pickSuggestion(1)
+        typist.tapSpace(0)
+        typist.tapSpace(200)
+        assertEquals("$word. ", field.text)
+    }
+
+    @Test
+    fun slowSpacesOrSpacesAfterPunctuationStaySpaces() {
+        type("hi")
+        typist.tapSpace(0)
+        typist.tapSpace(1_000)
+        assertEquals("Hi  ", field.text)
+        typist.startField(wordMode = true, autoCaps = false)
+        typist.tapCharacter("!")
+        typist.tapSpace(0)
+        typist.tapSpace(100)
+        // Typed on top of the earlier text: this fake field keeps it.
+        assertTrue(field.text.endsWith("!  "))
+    }
+
+    @Test
+    fun passwordFieldsNeverTurnSpacesIntoAFullStop() {
+        typist.startField(wordMode = false, autoCaps = false)
+        type("ab")
+        typist.tapSpace(0)
+        typist.tapSpace(100)
+        assertEquals("ab  ", field.text)
     }
 
     @Test
@@ -253,10 +314,80 @@ class TypistTest {
         val bare = FakeField()
         val plain = Typist(null, bare).apply { startField(wordMode = true, autoCaps = false) }
         plain.tapCharacter("a")
-        plain.tapSpace()
+        plain.tapSpace(0)
         assertEquals("a ", bare.text)
         assertFalse(plain.canSwipe)
         plain.useWords(SwipeTesting.words)
         assertTrue(plain.canSwipe)
+    }
+
+    // ── Context ───────────────────────────────────────────────────────────────
+
+    private val contextField = FakeField()
+    private val withContext = Typist(SwipeTesting.words, contextField, SwipeTesting.pairs)
+        .apply { startField(wordMode = true, autoCaps = false) }
+
+    private var contextNow = 0L
+
+    private fun typeWithContext(s: String) {
+        for (c in s) {
+            // A second apart, so no two spaces make a full stop.
+            if (c == ' ') withContext.tapSpace(contextNow.also { contextNow += 1_000 }) else withContext.tapCharacter(c.toString())
+        }
+    }
+
+    @Test
+    fun aSpaceAfterAWordOffersLikelyNextWords() {
+        typeWithContext("thank ")
+        assertTrue(withContext.suggestions.toString(), "you" in withContext.suggestions)
+        assertFalse(withContext.isComposing)
+    }
+
+    @Test
+    fun pickingANextWordTypesItAndOffersTheOneAfter() {
+        typeWithContext("going ")
+        val index = withContext.suggestions.indexOf("to")
+        assertTrue(withContext.suggestions.toString(), index >= 0)
+        withContext.pickSuggestion(index)
+        assertEquals("going to ", contextField.text)
+        assertTrue(withContext.suggestions.isNotEmpty())
+        // Punctuation takes the space's place, as after any picked word.
+        withContext.tapCharacter(".")
+        assertEquals("going to. ", contextField.text)
+        assertTrue(withContext.suggestions.isEmpty())
+    }
+
+    @Test
+    fun noNextWordsAfterASentenceEndsOrWithoutContext() {
+        typeWithContext("ok. ")
+        assertTrue(withContext.suggestions.isEmpty())
+        type("thank ") // the typist without word pairs
+        assertTrue(typist.suggestions.isEmpty())
+    }
+
+    @Test
+    fun deleteAfterNextWordsDeletesTheSpaceAndClearsThem() {
+        typeWithContext("thank ")
+        withContext.tapDelete()
+        assertEquals("thank", contextField.text)
+        assertTrue(withContext.suggestions.isEmpty())
+    }
+
+    @Test
+    fun completionsFavourWordsThatFollowTheWordBefore() {
+        typeWithContext("going t")
+        assertEquals("to", withContext.suggestions[1])
+        // Without context the commonest words starting "t" lead instead.
+        withContext.startField(wordMode = true, autoCaps = false)
+        typeWithContext("t")
+        assertEquals("the", withContext.suggestions[1])
+    }
+
+    @Test
+    fun aSwipeIsReadInTheContextOfTheWordBefore() {
+        typeWithContext("thank ")
+        val path = SwipeTesting.fingerSwipe("you", keys, kotlin.random.Random(3))
+        assertTrue(withContext.swipe(path, keys))
+        assertEquals("thank you", contextField.text)
     }
 }

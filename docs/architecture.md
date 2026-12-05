@@ -24,6 +24,7 @@ voxctrl-keys/
 │       ├── SwipeDecoder.kt     # A swipe's path to words
 │       ├── SwipeTrail.kt       # The drawn swipe trail: smoothing, fade, gradient positions
 │       ├── WordList.kt         # The word list: lookup, completions
+│       ├── WordPairs.kt        # Which words follow which: context for swipes and suggestions
 │       ├── Typist.kt           # What taps, swipes and suggestions do to the field
 │       ├── VoiceSample.kt      # Whether a voice sample is good enough; the random client id
 │       ├── AgentCommand.kt     # Which dictations are for the AI agent: wake word, name, send / reply / stop
@@ -54,6 +55,7 @@ voxctrl-keys/
         │   ├── Updater.kt              # Download, verify and hand an update to Android
         │   └── UpdateSection.kt        # Settings → Updates
         ├── assets/words_en.txt         # The typing keyboard's word list (CC BY-SA 4.0; see docs/typing.md)
+        ├── assets/bigrams_en.txt       # Its word pairs (from SymSpell, MIT; see docs/typing.md)
         └── res/                        # Layouts, vector icons, strings, the VoxCtrl palette
 ```
 
@@ -154,8 +156,10 @@ KeyboardView ──taps, swipes──▶ Typist ──edits──▶ Typist.Edit
   edits, and late. So each batch the keyboard makes is counted, and that many
   reports (within a second) are taken as its own before a report is trusted to
   mean the user moved the cursor.
-- The word list is read on a `voxctrl-words` thread when the service starts,
-  and handed to the `Typist` on the main thread.
+- The word list and word pairs are read on a `voxctrl-words` thread when the
+  service starts, and handed to the `Typist` on the main thread.
+- Next-word predictions are not composing text, so a cursor move the user
+  made drops them through `forgetComposing` as well.
 - While a dictation's live text is in the field (listening, finishing, or held
   for Retry), `KeyboardBar` disables the keys, since the live text is the
   field's composing text too.
@@ -166,7 +170,7 @@ KeyboardView ──taps, swipes──▶ Typist ──edits──▶ Typist.Edit
 |---|---|
 | Main | All view work, all `InputConnection` calls, all state |
 | `voxctrl-recorder` | Blocks on `AudioRecord.read`; lives for one recording |
-| `voxctrl-words` | Reads the word list once when the service starts |
+| `voxctrl-words` | Reads the word list and word pairs once when the service starts |
 | Network (one thread) | Every request to the server, one at a time. The server handles one transcription at a time anyway, and a single thread means a final upload queues behind a live clip instead of racing it |
 
 State (`state`, `generation`, `recorder`, `heldAudio`) is touched only on the
