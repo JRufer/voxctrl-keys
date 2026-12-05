@@ -369,12 +369,14 @@ class ServerClient(
 
     /**
      * The server's text-to-speech for [text]: `POST /v1/audio/speech`, a WAV
-     * file back. This is how a reply is read aloud in the voice chosen on the
-     * server.
+     * file back. With [agentVoice], in the voice the VoxCtrl desktop app
+     * shared for agent replies (`"agent_voice": true`, server 1.0.2); a
+     * server without one, or an older server, uses its default voice.
      */
-    fun speech(text: String): ByteArray {
+    fun speech(text: String, agentVoice: Boolean = false): ByteArray {
         requireUsable()
-        val body = "{\"input\":${Json.quote(text)},\"response_format\":\"wav\"}"
+        val voice = if (agentVoice) ",\"agent_voice\":true" else ""
+        val body = "{\"input\":${Json.quote(text)},\"response_format\":\"wav\"$voice}"
         val response = sendForBytes(
             Endpoint.apiUrl(config.endpoint, "audio/speech"),
             "POST",

@@ -2,6 +2,7 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerConfig
+import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.Wav
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -14,7 +15,8 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Speaks an agent's reply: each sentence is sent to the user's VoxCtrl server
- * for speech (`POST /v1/audio/speech`, in the voice chosen on the server) and
+ * for speech (`POST /v1/audio/speech`, in the voice picked in the VoxCtrl
+ * desktop app, else the server's default) and
  * played in order, so the first sentence is heard while the rest is still
  * being written.
  *
@@ -26,6 +28,11 @@ class ReplyPlayer(
     private val config: () -> ServerConfig,
     /** Called on the main thread when everything queued has been spoken, or speech was stopped. */
     private val onIdle: () -> Unit,
+    /**
+     * Called on the main thread with the reason the first time a sentence
+     * cannot be spoken since the last [stop]. The rest are still tried.
+     */
+    private val onFailure: (SpeechFailure) -> Unit = {},
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val queue = LinkedBlockingQueue<Pair<Int, String>>()
@@ -41,6 +48,10 @@ class ReplyPlayer(
 
     @Volatile
     private var released = false
+
+    /** The [generation] whose failure has already been reported. */
+    @Volatile
+    private var reported = -1
     private var focus: android.media.AudioFocusRequest? = null
 
     private val worker = Thread({ loop() }, "voxctrl-speech").apply {
@@ -87,10 +98,20 @@ class ReplyPlayer(
                 return
             }
             if (made == generation.get()) {
-                try {
+                val failure = try {
                     play(made, sentence)
+                } catch (e: ServerException) {
+                    SpeechFailure(SpeechFailure.Kind.SERVER, e.message?.takeIf { it.isNotBlank() })
+                } catch (_: InterruptedException) {
+                    return
                 } catch (_: Exception) {
-                    // A sentence that could not be spoken is still on screen.
+                    // Android's own audio refusing, most often.
+                    SpeechFailure(SpeechFailure.Kind.PLAYBACK, null)
+                }
+                // The sentence is still on screen; say once why it was not heard.
+                if (failure != null && made == generation.get() && reported != made) {
+                    reported = made
+                    main.post { onFailure(failure) }
                 }
             }
             val idle = synchronized(this) {
@@ -104,10 +125,12 @@ class ReplyPlayer(
         }
     }
 
-    private fun play(made: Int, sentence: String) {
-        val wav = ServerClient(config(), readTimeoutMs = SPEECH_READ_TIMEOUT_MS).speech(sentence)
-        val pcm = Wav.decode(wav) ?: return
-        if (made != generation.get()) return
+    /** Null when the sentence was played, or stopped; otherwise why it could not be. */
+    private fun play(made: Int, sentence: String): SpeechFailure? {
+        // In the voice picked in the VoxCtrl desktop app, which shares it with the server.
+        val wav = ServerClient(config(), readTimeoutMs = SPEECH_READ_TIMEOUT_MS).speech(sentence, agentVoice = true)
+        val pcm = Wav.decode(wav) ?: return SpeechFailure(SpeechFailure.Kind.FORMAT, null)
+        if (made != generation.get()) return null
         requestFocus()
         val frames = pcm.data.size / (2 * pcm.channels)
         val track = AudioTrack.Builder()
@@ -128,9 +151,9 @@ class ReplyPlayer(
             .setBufferSizeInBytes(pcm.data.size)
             .build()
         try {
-            track.write(pcm.data, 0, pcm.data.size)
+            if (track.write(pcm.data, 0, pcm.data.size) < 0) return SpeechFailure(SpeechFailure.Kind.PLAYBACK, null)
             current = track
-            if (made != generation.get()) return
+            if (made != generation.get()) return null
             track.play()
             val deadline = System.currentTimeMillis() + frames * 1000L / pcm.sampleRate + 1500
             while (made == generation.get() && track.playbackHeadPosition < frames && System.currentTimeMillis() < deadline) {
@@ -143,6 +166,7 @@ class ReplyPlayer(
             } catch (_: Exception) {
             }
         }
+        return null
     }
 
     private fun requestFocus() {
@@ -167,5 +191,19 @@ class ReplyPlayer(
     private companion object {
         /** A long sentence in a large voice model on a CPU takes a while. */
         const val SPEECH_READ_TIMEOUT_MS = 60_000
+    }
+}
+
+/** Why a sentence of a reply was not heard. */
+data class SpeechFailure(val kind: Kind, val serverMessage: String?) {
+    enum class Kind {
+        /** The server refused or failed the speech request; [serverMessage] says why when it did. */
+        SERVER,
+
+        /** The server answered with audio this phone cannot play. */
+        FORMAT,
+
+        /** Android would not play it. */
+        PLAYBACK,
     }
 }

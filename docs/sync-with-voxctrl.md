@@ -29,8 +29,8 @@ a change to the other.
 
 | 14 | Agent conversations: `/v1/agent`, `/v1/agent/turns` and its event stream, `…/stop`, `…/approval`, `/v1/agent/conversation`; `X-VoxCtrl-Client` and `source` on turns | `crates/voxctrl-server/src/http.rs` (`agent_*`); `crates/voxctrl-agent/src/lib.rs` (`TurnEvent`); `docs/agents.md` "Server API" | `ServerClient.agentStatus/agentTurn/agentStop/agentApproval/agentEnd`, `AgentEvent` | `ServerClientTest` |
 | 15 | Which dictations are for the agent: the wake words, the agent's name and its mishearings, send / reply / new / done / stop, yes and no | `crates/voxctrl-routing/src/agent_command.rs`; `targets.rs` (`after_wake_word`) | `core/.../AgentCommand.kt` | `AgentCommandTest` (the same cases as the Rust tests, plus the keyboard's own looser rule for a garbled wake phrase, which the desktop app does not have) |
-| 16 | What is spoken of a reply: no markdown, code or links; whole sentences as they complete | `crates/voxctrl-agent/src/speech.rs` | `core/.../Speakable.kt` | `SpeakableTest` (the same cases) |
-| 17 | Speech for a reply: `POST /v1/audio/speech` answers a 16-bit PCM WAV | `http.rs` (`speech`); `docs/server.md` "API reference" | `ServerClient.speech`, `Wav.decode` | `ServerClientTest`, `CoreTest` |
+| 16 | What is spoken of a reply: no markdown, code, links or `MEDIA:` lines; whole sentences as they complete | `crates/voxctrl-agent/src/speech.rs` | `core/.../Speakable.kt` | `SpeakableTest` (the same cases) |
+| 17 | Speech for a reply: `POST /v1/audio/speech` with `"agent_voice": true` answers a 16-bit PCM WAV, in the voice shared with `PUT /v1/agent/voice` (VoxCtrl 1.0.2) | `http.rs` (`speech`); `docs/server.md` "API reference" | `ServerClient.speech`, `Wav.decode` | `ServerClientTest`, `CoreTest` |
 | 18 | The opening sentence of the recognition prompt (the wake phrases) and the 600 character cap on vocabulary | `crates/voxctrl-inference/src/finalize.rs` (`BASE_PROMPT`, `VOCAB_PROMPT_BUDGET`) | `core/.../RecognitionPrompt.kt` | `RecognitionPromptTest` |
 
 Rows 15, 16 and 18 are rules kept twice, in Rust and in Kotlin, because the phone

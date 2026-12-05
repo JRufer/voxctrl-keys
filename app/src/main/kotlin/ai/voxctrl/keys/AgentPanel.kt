@@ -64,6 +64,7 @@ class AgentPanel(
             is AgentUi.Replying -> {
                 title.text = ui.agent
                 showIfAny(text, tail(ui.text))
+                showIfAny(detail, ui.speech)
                 stops = true
             }
             is AgentUi.Approval -> {
@@ -78,6 +79,7 @@ class AgentPanel(
                 colour = R.color.good
                 title.text = ui.agent
                 showIfAny(text, tail(ui.text))
+                showIfAny(detail, ui.speech)
                 showIfAny(hint, context.getString(R.string.agent_reply_goes_to, ui.agent))
                 if (!wasWindow) startCountdown(ui.seconds)
             }

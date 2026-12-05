@@ -9,6 +9,11 @@ import org.junit.Test
 /** The same cases as `speech.rs` in the VoxCtrl repository's `voxctrl-agent` crate. */
 class SpeakableTest {
     @Test
+    fun anAttachmentLineIsNotReadOut() {
+        assertEquals("Here you go. Done.", Speakable.of("Here you go.\nMEDIA:/root/voice-memos/hello.ogg\nDone."))
+    }
+
+    @Test
     fun markdownIsLeftOnTheScreen() {
         assertEquals("Done. The backup ran at 2 a.m.", Speakable.of("**Done.** The `backup` ran at *2 a.m.*"))
         assertEquals("Result one two", Speakable.of("## Result\n- one\n- two"))
