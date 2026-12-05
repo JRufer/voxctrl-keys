@@ -16,5 +16,5 @@
     <dimen name="key_radius">8dp</dimen>
     <dimen name="key_text">21sp</dimen>
     <dimen name="key_text_small">14sp</dimen>
-    <dimen name="swipe_trail">6dp</dimen>
+    <dimen name="swipe_trail">7dp</dimen>
 </resources>

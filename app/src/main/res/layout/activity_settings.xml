@@ -116,6 +116,15 @@
             android:minHeight="48dp" />
         <TextView style="@style/SettingsBody" android:text="@string/keyboard_hand_note" />
 
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_click" android:text="@string/key_click" />
+        <Spinner
+            android:id="@+id/spinner_click"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:entries="@array/key_clicks"
+            android:minHeight="48dp" />
+        <TextView style="@style/SettingsBody" android:text="@string/key_click_note" />
+
         <!-- Voice isolation -->
         <TextView style="@style/SettingsHeading" android:text="@string/section_voice" />
         <TextView style="@style/SettingsBody" android:text="@string/voice_intro" />

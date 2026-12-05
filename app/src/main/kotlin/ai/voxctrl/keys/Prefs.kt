@@ -76,6 +76,11 @@ class Prefs(context: Context) {
         get() = if (prefs.getString(HAND, null) == "left") KeyboardPlacement.Hand.LEFT else KeyboardPlacement.Hand.RIGHT
         set(value) = prefs.edit().putString(HAND, value.name.lowercase()).apply()
 
+    /** How firm the click on every key and button is; see [Haptics]. */
+    var clickStrength: Haptics.Strength
+        get() = if (prefs.getString(CLICK_STRENGTH, null) == "standard") Haptics.Strength.STANDARD else Haptics.Strength.HEAVY
+        set(value) = prefs.edit().putString(CLICK_STRENGTH, value.name.lowercase()).apply()
+
     /**
      * Keep only the user's own voice in dictation. The server does the
      * isolating, with the voice sample this keyboard gave it; this only
@@ -196,6 +201,7 @@ class Prefs(context: Context) {
         const val VOCABULARY = "vocabulary"
         const val PILL_POSITION = "pill_position"
         const val HAND = "keyboard_hand"
+        const val CLICK_STRENGTH = "key_click_strength"
         const val VOICE_ISOLATION = "voice_isolation"
         const val CLIENT_ID = "client_id"
         const val AGENT_ENABLED = "agent_enabled"
