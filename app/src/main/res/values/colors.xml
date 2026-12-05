@@ -30,7 +30,9 @@
     <color name="key_function">#1A1F28</color>
     <color name="key_pressed">#3A4350</color>
     <color name="key_shadow">#0B0E12</color>
-    <color name="key_enter">#0D8EA3</color>
+    <!-- Enter, on the voice bar and the typing keyboard: blue, so it stands apart from backspace. -->
+    <color name="key_enter">#2F6FE0</color>
+    <color name="key_enter_line">#5C8FF0</color>
     <!-- The swipe trail: a gradient from a faded deep-teal tail to a bright head under the finger. -->
     <color name="swipe_trail_tail">#990D8EA3</color>
     <color name="swipe_trail">#E622D4EF</color>

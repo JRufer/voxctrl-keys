@@ -150,10 +150,10 @@
             android:layout_width="@dimen/bar_button"
             android:layout_height="@dimen/bar_button"
             android:layout_marginEnd="@dimen/bar_gap"
-            android:background="@drawable/bg_button"
+            android:background="@drawable/bg_button_enter"
             android:contentDescription="@string/key_enter"
             android:src="@drawable/ic_enter"
-            android:tint="@color/txt_1" />
+            android:tint="@color/txt_0" />
 
         <ImageButton
             android:id="@+id/btn_right"

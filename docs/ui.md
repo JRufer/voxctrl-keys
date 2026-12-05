@@ -55,7 +55,7 @@ continues behind them. The strip's height is the system's, not the bar's.
 |---|---|---|
 | **Keyboard** (left) | Shows the typing keyboard under the bar, or hides it. Cyan while it shows. A dictation in progress carries on | The system's keyboard picker |
 | **Microphone pill** (middle) | The primary action of the current state (see below) | — |
-| **Enter** | Like the typing keyboard's Enter: commits a word being typed, then a new line, or the field's action (Send, Search, Go). Dimmed and does nothing while a dictation is recording, being sent, or held for Retry, since its live text is still in the field | — |
+| **Enter** | Filled blue, like the typing keyboard's Enter, so it is easy to tell from backspace. Like the typing keyboard's Enter: commits a word being typed, then a new line, or the field's action (Send, Search, Go). Dimmed and does nothing while a dictation is recording, being sent, or held for Retry, since its live text is still in the field | — |
 | **Right button** | Backspace (a letter of the word being typed, or a whole swiped word, like the typing keyboard's ⌫). While listening, or with a recording waiting for Retry: discard it | Backspace repeats |
 
 The pill's icon is the VoxCtrl app icon. Its right-hand end shows a status

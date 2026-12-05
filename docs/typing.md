@@ -55,7 +55,7 @@ key: the gaps between keys belong to the nearest key.
 | ⇧ Shift | Next letter capital. Tap twice quickly (within 0.4 s) for caps lock; tap again to turn it off | — |
 | ⌫ Delete | Deletes a letter, or a whole swiped word | Repeats |
 | Space | Finishes the word and types a space. Two quick taps after a word type ". " | — |
-| ↵ Enter | Finishes the word, then a new line or the field's own action (Send, Search, Go) | — |
+| ↵ Enter | Filled blue. Finishes the word, then a new line or the field's own action (Send, Search, Go) | — |
 | ?123 / ABC / =\\< | Changes page | — |
 
 The ⇧ key shows its state: an outline when off, filled cyan for the next

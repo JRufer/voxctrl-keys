@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The voice bar's Enter button: filled blue like the typing keyboard's Enter, so it is easy to tell from backspace. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/pressed">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/key_enter" />
+            <stroke android:width="1dp" android:color="@color/key_enter_line" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+</ripple>
