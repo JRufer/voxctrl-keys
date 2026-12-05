@@ -53,7 +53,7 @@ key: the gaps between keys belong to the nearest key.
 | Letter | Types it | Starts a swipe if the finger moves |
 | ⇧ Shift | Next letter capital. Tap twice quickly (within 0.4 s) for caps lock; tap again to turn it off | — |
 | ⌫ Delete | Deletes a letter, or a whole swiped word | Repeats |
-| Space | Finishes the word and types a space | — |
+| Space | Finishes the word and types a space. Two quick taps after a word type ". " | — |
 | ↵ Enter | Finishes the word, then a new line or the field's own action (Send, Search, Go) | — |
 | ?123 / ABC / =\\< | Changes page | — |
 
@@ -68,11 +68,19 @@ letter, filled with a bar under it for caps lock.
 - **Capitals at the start of a sentence** come on by themselves where the field
   asks for them (most message and note fields do); the field decides, through
   Android's `getCursorCapsMode`.
-- **No autocorrect.** Space types exactly what you tapped. To take a
+- **No autocorrect.** Space keeps the word exactly as you tapped it. To take a
   correction or completion, tap it in the suggestions strip.
 - **A picked suggestion is followed by a space**, and a full stop, comma, `?`,
   `!`, `;` or `:` typed straight after it takes that space's place: picking
-  "hello" then tapping `.` gives "hello. ".
+  "hello" then tapping `.` gives "hello. ". Tapping space straight after it
+  adds nothing, since the space is already there, so "hello" then space
+  then the next word never leaves two spaces.
+- **Two quick taps on space type a full stop.** Within 0.4 s of each other,
+  straight after a letter or digit, the second tap turns the space into
+  ". " and the next letter is a capital where the field asks for one. A
+  third quick tap is an ordinary space. After a picked suggestion it is the
+  same two taps: the first adds nothing, the second makes the full stop. Not in password, email, web address or
+  no-suggestion fields, where space is always a space.
 - **Two thumbs:** a second finger going down finishes the first as a tap, so
   fast alternating thumbs do not lose letters.
 

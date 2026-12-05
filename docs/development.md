@@ -90,6 +90,7 @@ Be precise about this when changing or releasing anything.
 | Speech failures shown (0.5.3) | Nothing beyond the build: no test covers the player, which needs Android's audio. **Not yet run on a phone** |
 | Agent mode (0.5.2) | `core`: the double tap's timing (`DoubleTapTest`). **Not yet run on a phone**: the double tap under a real thumb, that the first tap's recording is discarded cleanly, the button's new icon and colour, and that a reply inside the reply window is never typed |
 | The phone assistant (0.5.0) | Compiles and passes lint. **Nothing else is verified.** Whether Android lists the app as a digital assistant once the switch is on, the sheet, listening that ends on a pause, and the side-button behaviour on the Galaxy Z Fold 8 have not been run on any device |
+| Space bar (0.5.5): no second space after a picked suggestion, double space for a full stop | `core`: `TypistTest`. **Not yet run on a phone**: whether 0.4 s suits a real thumb |
 | Updates (0.5.0) | `core`: reading a release, version comparison, checksums (`UpdateCheckTest`). **Not yet run**: the request to GitHub, the download, the signature comparison, and Android's install prompt. The first real test is updating 0.5.0 to the release after it |
 
 When one of these is verified, update this table.

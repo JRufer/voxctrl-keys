@@ -254,7 +254,7 @@ class KeyboardView @JvmOverloads constructor(context: Context, attrs: AttributeS
             Kind.CHARACTER -> typist.tapCharacter(key.text)
             Kind.SHIFT -> typist.tapShift(SystemClock.uptimeMillis())
             Kind.DELETE -> Unit // already deleted when the finger went down
-            Kind.SPACE -> typist.tapSpace()
+            Kind.SPACE -> typist.tapSpace(SystemClock.uptimeMillis())
             Kind.ENTER -> typist.tapEnter()
             Kind.PAGE -> key.target?.let { typist.changePage(it) }
         }
