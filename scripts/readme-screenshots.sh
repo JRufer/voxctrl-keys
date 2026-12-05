@@ -24,10 +24,12 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 # The input method list can take a moment to see a newly installed keyboard.
 ime="$app/$app.VoxKeyboardService"
 for _ in $(seq 1 15); do
-  adb shell ime list -a -s | tee /dev/stderr | grep -q "VoxKeyboardService" && break
+  list=$(adb shell ime list -a -s)
+  grep -q "VoxKeyboardService" <<<"$list" && break
   sleep 2
 done
-adb shell ime enable "$ime" || echo "Could not enable the keyboard; the settings screenshot will say so." >&2
+echo "Input methods: $list"
+adb shell ime enable "$ime" || echo "Could not enable the keyboard here; ReadmeScreenshots tries again." >&2
 adb shell ime set "$ime" || true
 
 # A tidy status bar: fixed clock, full battery, no notifications.

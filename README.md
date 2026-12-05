@@ -20,9 +20,9 @@ the bar, and hides it again; the keyboard always opens with it hidden. On a
 wide screen, such as an unfolded phone, it sits under your right or left
 thumb, as set in the settings.
 
-| Next-word suggestions | Swipe typing |
-|---|---|
-| <img src="docs/images/keyboard-next-word.png" alt="The typing keyboard under the bar, suggesting next words after a space" width="360"> | <img src="docs/images/keyboard-swipe.png" alt="A swipe in progress, drawn as a trail fading from teal to bright cyan" width="360"> |
+| Next-word suggestions | Swipe typing | What the swipe typed |
+|---|---|---|
+| <img src="docs/images/keyboard-next-word.png" alt="The typing keyboard under the bar, suggesting next words after a space" width="260"> | <img src="docs/images/keyboard-swipe.png" alt="A swipe in progress, drawn as a trail fading from teal to bright cyan" width="260"> | <img src="docs/images/keyboard-swiped.png" alt="The swiped word Hello in the field, with Help and Hero offered beside it" width="260"> |
 
 If your VoxCtrl server has an AI agent, its replies show above the bar, and
 anything it wants to run waits for your spoken yes or no
