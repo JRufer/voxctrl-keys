@@ -21,6 +21,7 @@ voxctrl-keys/
 │       ├── KeyboardPlacement.kt # Width and side of the typing keyboard
 │       ├── KeyboardLayout.kt   # The typing keyboard's pages, key positions, hit-testing
 │       ├── SwipeDecoder.kt     # A swipe's path to words
+│       ├── SwipeTrail.kt       # The drawn swipe trail: smoothing, fade, gradient positions
 │       ├── WordList.kt         # The word list: lookup, completions
 │       ├── WordPairs.kt        # Which words follow which: context for swipes and suggestions
 │       ├── Typist.kt           # What taps, swipes and suggestions do to the field
@@ -36,6 +37,7 @@ voxctrl-keys/
         │   ├── VoxKeyboardService.kt   # The InputMethodService: taps, the dictation, typing the result, the field for the Typist
         │   ├── KeyboardBar.kt          # BarState and the views that show it; showing and placing the typing keyboard
         │   ├── KeyboardView.kt         # The typing keyboard's keys: drawing, touches, swipes, TalkBack
+        │   ├── Haptics.kt              # The click on every key and button
         │   ├── Recorder.kt             # AudioRecord into a memory buffer
         │   ├── WaveformView.kt         # The moving bars while listening
         │   ├── FoldWatcher.kt          # Fold and posture, via androidx.window

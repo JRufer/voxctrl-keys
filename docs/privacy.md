@@ -128,6 +128,7 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | `INTERNET` | To reach your server, and GitHub for updates. Android has no narrower permission |
 | `SYSTEM_ALERT_WINDOW` ("Display over other apps") | Only for the floating reply bubble. Not granted until you turn that on and allow it on Android's own screen; without it replies show in the keyboard's panel |
 | `REQUEST_INSTALL_PACKAGES` | To hand a downloaded, verified update to Android, which asks you before installing it |
+| `VIBRATE` | The keys' touch feedback, which is a stronger click than Android's own key tap (see [The Typing Keyboard](./typing.md#touch-feedback)). Granted at install, with no prompt |
 
 That is the whole list. There is no storage, contacts, location, notification
 or boot permission. Besides the keyboard itself, which Android runs only while
