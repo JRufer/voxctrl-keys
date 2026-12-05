@@ -9,6 +9,14 @@ out="${1:-build/screenshots}"
 app=ai.voxctrl.keys
 mkdir -p "$out"
 
+# A freshly booted emulator often shows "Pixel Launcher isn't responding",
+# which dims the screen and takes the touches. No error dialogs, and a moment
+# for the launcher to settle.
+adb shell settings put global hide_error_dialogs 1
+sleep 20
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+adb shell input keyevent KEYCODE_HOME
+
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
@@ -16,7 +24,7 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 # The input method list can take a moment to see a newly installed keyboard.
 ime="$app/$app.VoxKeyboardService"
 for _ in $(seq 1 15); do
-  adb shell ime list -a -s | grep -q "$ime" && break
+  adb shell ime list -a -s | tee /dev/stderr | grep -q "VoxKeyboardService" && break
   sleep 2
 done
 adb shell ime enable "$ime" || echo "Could not enable the keyboard; the settings screenshot will say so." >&2
