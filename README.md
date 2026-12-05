@@ -8,18 +8,40 @@ server you point it at.
 
 The keyboard opens as a single short bar with one job:
 
-```
-┌──────────────────────────────────────────────────────────┐
-│ [⌨]  ( ◉  Tap to speak               ● homeserver )  [⌫] │
-└──────────────────────────────────────────────────────────┘
-```
+<img src="docs/images/bar-idle.png" alt="The voice bar: keyboard button, the Tap to speak pill with a green online dot, enter and backspace" width="480">
 
 Tap the microphone, speak, tap again. Your words appear in the text field as
-you say them and are replaced by the final transcript when you stop. The button
-on the left shows a full QWERTY keyboard with swipe typing under the bar, and
-hides it again; the keyboard always opens with it hidden. On a wide screen,
-such as an unfolded phone, it sits under your right or left thumb, as set in
-the settings.
+you say them and are replaced by the final transcript when you stop.
+
+<img src="docs/images/bar-listening.png" alt="Recording: the pill shows a stop button, a live waveform and the time, and the words so far appear underlined in the text field" width="480">
+
+The button on the left shows a full QWERTY keyboard with swipe typing under
+the bar, and hides it again; the keyboard always opens with it hidden. On a
+wide screen, such as an unfolded phone, it sits under your right or left
+thumb, as set in the settings.
+
+| Next-word suggestions | Swipe typing | What the swipe typed |
+|---|---|---|
+| <img src="docs/images/keyboard-next-word.png" alt="The typing keyboard under the bar, suggesting next words after a space" width="260"> | <img src="docs/images/keyboard-swipe.png" alt="A swipe in progress, drawn as a trail fading from teal to bright cyan" width="260"> | <img src="docs/images/keyboard-swiped.png" alt="The swiped word Hello in the field, with Help and Hero offered beside it" width="260"> |
+
+If your VoxCtrl server has an AI agent, its replies show above the bar, and
+anything it wants to run waits for your spoken yes or no
+([docs/agent.md](docs/agent.md)):
+
+| A reply | Asking before it runs something |
+|---|---|
+| <img src="docs/images/agent-reply.png" alt="The agent's reply above the bar, with the pill set to reply to it" width="360"> | <img src="docs/images/agent-approval.png" alt="The agent asking to run a command, waiting for yes or no" width="360"> |
+
+<details>
+<summary>The settings screen</summary>
+
+<img src="docs/images/settings.png" alt="The VoxCtrl Keys settings screen: keyboard, microphone and server sections" width="320">
+
+</details>
+
+These are screenshots of the real keyboard on an Android emulator, with
+sample text; [docs/development.md](docs/development.md#screenshots) says how
+they are made.
 
 With **voice isolation** (VoxCtrl 0.9.25 and newer), your server keeps only
 your voice: someone talking nearby, or a TV, is not typed. Record a 20-second

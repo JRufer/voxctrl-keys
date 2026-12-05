@@ -52,6 +52,11 @@ class ReadmeScreenshots {
     @Test
     fun settings() {
         Prefs(context).endpoint = "http://homeserver:8787/v1"
+        // The keyboard on and chosen, so the screen shows it ready. From inside the
+        // running app, where the system is sure to know the keyboard by now.
+        val ime = "${context.packageName}/.VoxKeyboardService"
+        shell("ime enable $ime")
+        shell("ime set $ime")
         ActivityScenario.launch(SettingsActivity::class.java).use {
             settle(1500)
             save("settings", instrumentation.uiAutomation.takeScreenshot())
@@ -95,7 +100,7 @@ class ReadmeScreenshots {
         // A real swipe through h-e-l-l-o, captured while the finger is still moving.
         main { stage.clear() }
         settle()
-        stage.swipe("hello", captureAt = 0.8f, name = "keyboard-swipe")
+        stage.swipe("hello", captureAt = 0.42f, name = "keyboard-swipe")
         settle()
         stage.capture("keyboard-swiped")
     }
@@ -238,7 +243,7 @@ class ReadmeScreenshots {
                 val key = layout.keys.first { it.text == c.toString() }
                 Pair(at[0] + key.centreX * density, at[1] + key.centreY * density)
             }
-            val steps = 90 // ~1.2 s at 13 ms a step
+            val steps = 48 // ~0.6 s at about 13 ms a step, a brisk swipe
             val down = SystemClock.uptimeMillis()
             fun send(action: Int, x: Float, y: Float) {
                 val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
@@ -277,6 +282,12 @@ class ReadmeScreenshots {
             settle()
             block(stage)
         }
+    }
+
+    private fun shell(command: String) {
+        val output = instrumentation.uiAutomation.executeShellCommand(command)
+        val text = android.os.ParcelFileDescriptor.AutoCloseInputStream(output).bufferedReader().use { it.readText() }
+        android.util.Log.i("ReadmeScreenshots", "$command: $text")
     }
 
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
