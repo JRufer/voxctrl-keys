@@ -15,7 +15,8 @@ voxctrl-keys/
 │       ├── Compatibility.kt    # Protocol revision, minimum server version
 │       ├── Wav.kt              # PCM samples to a WAV file
 │       ├── Json.kt             # A small JSON reader
-│       ├── LiveClips.kt        # When to send a live-text clip
+│       ├── LiveClips.kt        # When to send a live-text clip, and where it ends
+│       ├── LiveTranscript.kt   # Steadies live text across clips
 │       ├── TextJoiner.kt       # Spacing between existing text and a dictation
 │       ├── BarLayout.kt        # Where the pill goes for a width, a preference and a fold
 │       ├── KeyboardPlacement.kt # Width and side of the typing keyboard
@@ -103,8 +104,12 @@ Idle ──────────────▶ Listening ──────�
    and a loudness level. The service posts those to the main thread for the
    timer and the waveform.
 3. **Live text.** On each chunk the service asks `LiveClips.shouldSend`. When
-   it says yes, the buffer so far is encoded as a WAV file and sent on the
-   network thread; the answer is shown with `setComposingText`.
+   it says yes, the buffer so far is copied and, on the network thread,
+   `LiveClips.clipEnd` picks where the clip ends: in the latest pause between
+   words, so the server never sees half a word. A clip with no speech yet is
+   not sent. The answer goes through the dictation's `LiveTranscript`, which
+   keeps the words two answers in a row agreed on, and is shown with
+   `setComposingText`.
 4. **Stop.** The recorder stops, the whole buffer is encoded and sent, and the
    answer is typed with `commitText`, which replaces the composing text.
 5. **Failure.** If the server cannot be reached, the WAV bytes are held in

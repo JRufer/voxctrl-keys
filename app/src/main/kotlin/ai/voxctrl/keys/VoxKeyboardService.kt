@@ -6,6 +6,7 @@ import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.Failure
 import ai.voxctrl.keys.core.KeyboardLayout
 import ai.voxctrl.keys.core.LiveClips
+import ai.voxctrl.keys.core.LiveTranscript
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.TextJoiner
@@ -65,6 +66,9 @@ class VoxKeyboardService : InputMethodService() {
     private var generation = 0
     private var liveInFlight = false
     private var lastLiveSamples = 0
+
+    /** The live text of the dictation in progress, steadied across clips. */
+    private var liveTranscript = LiveTranscript()
 
     /** The character before the cursor when the dictation began, for spacing. */
     private var textBefore: CharSequence? = null
@@ -420,6 +424,7 @@ class VoxKeyboardService : InputMethodService() {
         heldAudio = null
         liveInFlight = false
         lastLiveSamples = 0
+        liveTranscript = LiveTranscript()
         textBefore = currentInputConnection?.getTextBeforeCursor(1, 0)
         // In agent mode, inside the reply window, or with an approval waiting, this
         // dictation is the agent's: the window waits for it to finish.
@@ -442,17 +447,23 @@ class VoxKeyboardService : InputMethodService() {
         }
     }
 
-    /** Sends what has been said so far and shows the answer as composing text. */
+    /**
+     * Sends what has been said so far, up to the latest pause between words,
+     * and shows the answer as composing text.
+     */
     private fun sendLiveClip(session: Int, totalSamples: Int) {
-        val wav = recorder?.snapshotWav() ?: return
+        val pcm = recorder?.snapshotPcm() ?: return
         liveInFlight = true
         lastLiveSamples = totalSamples
         val client = ServerClient(prefs.serverConfig())
         val prompt = prefs.dictationPrompt
         val language = prefs.language
+        val transcript = liveTranscript
         network.execute {
-            val text = try {
-                client.transcribe(wav, prompt, language, live = true)
+            // Nothing said yet: a model given only silence makes words up.
+            val end = LiveClips.clipEnd(pcm)
+            val text = if (end == null) null else try {
+                client.transcribe(Wav.encode(pcm, end), prompt, language, live = true)
             } catch (_: Exception) {
                 // Live text is a preview; the final upload reports problems. A
                 // busy server (503) skipped this clip on purpose: the next one
@@ -462,9 +473,9 @@ class VoxKeyboardService : InputMethodService() {
             main.post {
                 if (session != generation) return@post
                 liveInFlight = false
-                if (state is BarState.Listening && !text.isNullOrEmpty()) {
-                    currentInputConnection?.setComposingText(TextJoiner.join(textBefore, text), 1)
-                }
+                if (state !is BarState.Listening || text.isNullOrEmpty()) return@post
+                val shown = transcript.update(text) ?: return@post
+                currentInputConnection?.setComposingText(TextJoiner.join(textBefore, shown), 1)
             }
         }
     }

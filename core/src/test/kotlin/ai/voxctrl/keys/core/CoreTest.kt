@@ -232,6 +232,48 @@ class LiveClipsTest {
         assertFalse(LiveClips.shouldSend(second * 60, second * 40, requestInFlight = false))
     }
 
+    /** Builds audio from (seconds, loud) pieces: a tone for speech, faint hiss for a pause. */
+    private fun audio(vararg pieces: Pair<Double, Boolean>): ShortArray {
+        val random = java.util.Random(7)
+        val out = ArrayList<Short>()
+        for ((seconds, loud) in pieces) {
+            repeat((seconds * second).toInt()) { i ->
+                val hiss = random.nextGaussian() * 30
+                val voice = if (loud) 8000 * Math.sin(2 * Math.PI * 180 * i / second) else 0.0
+                out.add((voice + hiss).toInt().toShort())
+            }
+        }
+        return out.toShortArray()
+    }
+
+    @Test
+    fun aLiveClipEndsInTheLatestPauseNotInTheMiddleOfAWord() {
+        // Speech, a 0.2 s gap from 1.0 to 1.2 s, then a word still being said.
+        val pcm = audio(1.0 to true, 0.2 to false, 0.5 to true)
+        val end = LiveClips.clipEnd(pcm)!!
+        assertTrue("ends at $end", end in (second * 1.0).toInt()..(second * 1.2).toInt())
+    }
+
+    @Test
+    fun aLiveClipGoesToTheEndWhenTheUserHasNotPaused() {
+        val pcm = audio(0.3 to false, 2.0 to true)
+        assertEquals(pcm.size, LiveClips.clipEnd(pcm))
+    }
+
+    @Test
+    fun aLiveClipAfterTheUserStoppedTalkingKeepsTheirLastWord() {
+        val pcm = audio(1.5 to true, 0.6 to false)
+        val end = LiveClips.clipEnd(pcm)!!
+        assertTrue("ends at $end", end in (second * 1.5).toInt()..pcm.size)
+    }
+
+    @Test
+    fun noLiveClipIsSentBeforeAnythingIsSaid() {
+        assertNull(LiveClips.clipEnd(audio(1.5 to false)))
+        assertNull(LiveClips.clipEnd(ShortArray(second)))
+        assertNull(LiveClips.clipEnd(ShortArray(10)))
+    }
+
     @Test
     fun aSpokenReplyIsReadBackOutOfItsWavFile() {
         val pcm = ShortArray(800) { (it * 7 % 300 - 150).toShort() }

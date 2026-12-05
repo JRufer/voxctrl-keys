@@ -198,11 +198,20 @@ shows the answer as composing text. This is the same approach as the desktop
 app's live text with a remote engine.
 
 - The first clip is sent after 0.8 s of audio.
+- A clip is the recording from its start up to the latest pause between
+  words in the last 1.2 s (a quiet stretch of at least 80 ms), or up to the
+  newest audio when there was no pause. A clip with no speech in it is not
+  sent.
 - Each later clip needs at least 0.6 s of new audio.
 - One request at a time: the next clip is not sent until the previous answer
   (or failure) has arrived, so the rate follows the server's speed.
 - After 45 s of continuous recording no more live clips are sent.
 - A failed live request is ignored. Only the final upload reports errors.
+- What is shown is steadied on the phone: words that two answers in a row
+  agree on stay, and only the words after them change. Sound tags such as
+  `[BLANK_AUDIO]`, and answers that are only a stock phrase models give for
+  silence ("Thank you."), are not shown. The final transcript replaces the
+  live text when the user stops.
 - Each live clip carries `X-VoxCtrl-Purpose: live`. A VoxCtrl server 0.9.20
   or newer runs it only when its model is free and no dictation is waiting,
   and otherwise answers `503` at once without running it. The keyboard
