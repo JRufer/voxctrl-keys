@@ -11,6 +11,36 @@ object SwipeTesting {
         File(path).bufferedReader().use { WordList.read(it) }
     }
 
+    val pairs: WordPairs by lazy {
+        val path = System.getProperty("voxkeys.wordpairs") ?: "../app/src/main/assets/bigrams_en.txt"
+        File(path).bufferedReader().use { WordPairs.read(it, words) }
+    }
+
+    /**
+     * A swipe for [word] as a real finger draws it, sloppier than [swipe]:
+     * besides missing each key's centre, it rounds every corner off by about
+     * [cut] key widths, as a quick finger does, instead of turning sharply on
+     * each letter.
+     */
+    fun fingerSwipe(word: String, keys: KeyboardLayout.Keys, random: Random, wobble: Float = 0.35f, cut: Float = 0.6f): List<Point> {
+        val raw = swipe(word, keys, random, wobble)
+        // Dense, evenly spaced points, then a moving average over about cut key widths.
+        val step = 2f
+        val length = (1 until raw.size).sumOf { SwipeDecoder.dist(raw[it - 1], raw[it]) }
+        val dense = SwipeDecoder.resample(raw, maxOf(2, (length / step).toInt() + 1))
+        val radius = (cut * keys.unitDp / step).toInt()
+        return dense.indices.map { i ->
+            val r = minOf(radius, i, dense.size - 1 - i)
+            var x = 0f
+            var y = 0f
+            for (j in i - r..i + r) {
+                x += dense[j].x
+                y += dense[j].y
+            }
+            Point(x / (2 * r + 1), y / (2 * r + 1))
+        }
+    }
+
     /**
      * A swipe for [word] as a finger draws it: through each letter's key,
      * missing the centre by up to [wobble] key widths, sampled every few dp,

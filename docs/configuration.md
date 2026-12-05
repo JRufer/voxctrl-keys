@@ -88,6 +88,8 @@ that a behaviour can be traced to its number.
 | 0.4 s / 0.4 s, then 50 ms | `Typist.DOUBLE_TAP_MS`, `KeyboardView` | Double-tap Shift for caps lock; Delete starts repeating, then repeats every |
 | 3 | `Typist.SUGGESTIONS` | Places in the suggestions strip |
 | 50,000 | `words_en.txt` | Words the typing keyboard knows |
+| about 143,000 | `bigrams_en.txt` | Word pairs it uses for context |
+| 0.40 / 0.40 | `SwipeDecoder.FREQUENCY_WEIGHT`, `CONTEXT_WEIGHT` | How much a word's commonness, and the word before it, count against how well a swipe fits |
 
 ## Where settings are stored
 

@@ -12,6 +12,7 @@ import ai.voxctrl.keys.core.TextJoiner
 import ai.voxctrl.keys.core.Typist
 import ai.voxctrl.keys.core.Wav
 import ai.voxctrl.keys.core.WordList
+import ai.voxctrl.keys.core.WordPairs
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -101,14 +102,21 @@ class VoxKeyboardService : InputMethodService() {
         conversation = AgentConversation(this, prefs, AgentConversation.SOURCE_KEYS, ::onAgentState)
         haptics = Haptics(this, prefs)
         typist.onChange = { bar?.refreshTyping() }
-        // About 50,000 lines: read off the main thread so the keyboard appears at once.
+        // About 50,000 words and 140,000 pairs: read off the main thread so the keyboard appears at once.
         Thread({
             val words = try {
                 assets.open(WORD_LIST).bufferedReader().use { WordList.read(it) }
             } catch (_: Exception) {
                 null // letters still type; there is just no swipe or suggestions
             }
-            if (words != null) main.post { typist.useWords(words) }
+            val pairs = words?.let {
+                try {
+                    assets.open(WORD_PAIRS).bufferedReader().use { reader -> WordPairs.read(reader, it) }
+                } catch (_: Exception) {
+                    null // words are ranked without context
+                }
+            }
+            if (words != null) main.post { typist.useWords(words, pairs) }
         }, "voxctrl-words").start()
     }
 
@@ -185,6 +193,9 @@ class VoxKeyboardService : InputMethodService() {
         ownEditsPending = 0
         if (typist.isComposing && (candidatesEnd == -1 || newSelStart != newSelEnd || newSelEnd != candidatesEnd)) {
             currentInputConnection?.finishComposingText()
+            typist.forgetComposing()
+        } else if (!typist.isComposing) {
+            // Next-word predictions were for where the cursor was.
             typist.forgetComposing()
         }
     }
@@ -729,6 +740,7 @@ class VoxKeyboardService : InputMethodService() {
         const val PROBE_READ_TIMEOUT_MS = 6_000
         const val NOTICE_MS = 1_600L
         const val WORD_LIST = "words_en.txt"
+        const val WORD_PAIRS = "bigrams_en.txt"
 
         /** How long the keyboard waits for the field to report its own edits before trusting reports again. */
         const val OWN_EDIT_WINDOW_MS = 1_000L

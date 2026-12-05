@@ -29,8 +29,8 @@ behind a button for the words you would rather type.
 ## What it deliberately does not do
 
 - **No full-featured typing.** The typing keyboard is English QWERTY with
-  swipe and suggestions from a fixed word list. There is no autocorrect, no
-  learning, no other languages and no emoji; for those, switch to another
+  swipe and suggestions from a fixed word list and word pairs. There is no
+  autocorrect, no learning, no other languages and no emoji; for those, switch to another
   keyboard (hold the keyboard button for the picker).
 - **No on-device recognition.** With no server there is no dictation. A local
   fallback model, as the desktop app has, is not part of this version.

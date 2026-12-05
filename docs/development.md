@@ -43,8 +43,8 @@ All tests are in `core/src/test` and run on the JVM.
 | `EndpointTest` | Address completion, URLs, tailnet / local / public |
 | `BarLayoutTest` | The bar on every Galaxy Z Fold 8 screen and posture, and a sweep of widths |
 | `KeyboardLayoutTest`, `KeyboardPlacementTest` | The typing keyboard's pages and hit-testing; where it sits for each hand, width and fold |
-| `SwipeDecoderTest`, `WordListTest` | Swipes to words against the real word list, including simulated sloppy swipes over the 1,500 most common words |
-| `TypistTest` | Tapping, shift and caps lock, suggestions, swiping, delete, punctuation spacing, password fields, against a fake text field |
+| `SwipeDecoderTest`, `WordListTest`, `WordPairsTest` | Swipes to words against the real word list and word pairs, including simulated sloppy and corner-cutting swipes over the 1,500 most common words and everyday messages swiped word by word |
+| `TypistTest` | Tapping, shift and caps lock, suggestions, next-word predictions, swiping, delete, punctuation spacing, password fields, against a fake text field |
 | `LiveClipsTest`, `TextJoinerTest`, `WavTest`, `JsonTest`, `CompatibilityTest` | The small rules |
 
 `core/src/test/resources/test-server.p12` is a throwaway self-signed
@@ -60,12 +60,13 @@ keytool -genkeypair -alias server -keyalg EC -groupname secp256r1 -validity 3650
 The `app` module has no automated tests yet. Its logic is kept thin on
 purpose: anything that can be tested is moved to `core`.
 
-The typing tests read the committed word list,
-`app/src/main/assets/words_en.txt` (the `core` test task is given its path).
-To change the list, edit and rerun `scripts/build-wordlist.py` (it needs
-Python with `wordfreq` and the `wordlist-english` npm package; the commands
-are at the top of the script) and commit the result; never edit the list by
-hand.
+The typing tests read the committed word list and word pairs,
+`app/src/main/assets/words_en.txt` and `bigrams_en.txt` (the `core` test
+task is given their paths). To change the list, edit and rerun
+`scripts/build-wordlist.py` (it needs Python with `wordfreq` and the
+`wordlist-english` npm package; the commands are at the top of the script),
+then `scripts/build-bigrams.py`, which keeps only pairs of listed words, and
+commit the results; never edit either by hand.
 
 ## What is verified
 
@@ -91,6 +92,7 @@ Be precise about this when changing or releasing anything.
 | Speech failures shown (0.5.3) | Nothing beyond the build: no test covers the player, which needs Android's audio. **Not yet run on a phone** |
 | Agent mode (0.5.2) | `core`: the double tap's timing (`DoubleTapTest`). **Not yet run on a phone**: the double tap under a real thumb, that the first tap's recording is discarded cleanly, the button's new icon and colour, and that a reply inside the reply window is never typed |
 | The phone assistant (0.5.0) | Compiles and passes lint. **Nothing else is verified.** Whether Android lists the app as a digital assistant once the switch is on, the sheet, listening that ends on a pause, and the side-button behaviour on the Galaxy Z Fold 8 have not been run on any device |
+| Contextual swipe decoding and next words (0.6.0) | `core`: the decoder against simulated straight and corner-cutting swipes and swiped messages (`SwipeDecoderTest`), the word pairs (`WordPairsTest`) and the strip's completions and next words (`TypistTest`), run on a desktop JVM; `core` only, since the app was not built where this was written (CI builds it). **Not yet run on a phone**: real swiping accuracy, how fast decoding is on the phone, next words in real apps and the cursor-move rule that puts them away |
 | Space bar (0.5.7): no second space after a picked suggestion, double space for a full stop | `core`: `TypistTest`. **Not yet run on a phone**: whether 0.4 s suits a real thumb |
 | Updates (0.5.0) | `core`: reading a release, version comparison, checksums (`UpdateCheckTest`). **Not yet run**: the request to GitHub, the download, the signature comparison, and Android's install prompt. The first real test is updating 0.5.0 to the release after it |
 
