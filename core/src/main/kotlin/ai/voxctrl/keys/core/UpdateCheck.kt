@@ -140,7 +140,7 @@ object UpdateCheck {
                     }
                     404 -> {
                         connection.disconnect()
-                        throw UpdateException("No release was found on GitHub.")
+                        throw UpdateException("No published release was found on GitHub.")
                     }
                     403, 429 -> {
                         connection.disconnect()
