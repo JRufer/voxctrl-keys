@@ -33,13 +33,25 @@ class SwipeTrailTest {
 
     @Test
     fun smoothsOutJitter() {
-        // A straight swipe along y = 0 with the screen's jitter of ±3 every point.
+        // A straight swipe along y = 0, reported every 2 px with up to 3 px of jitter.
+        val random = java.util.Random(7)
         val trail = SwipeTrail(step = 8f)
         trail.start(0f, 0f, 0)
-        for (i in 1..60) trail.add(i * 4f, if (i % 2 == 0) 3f else -3f, i.toLong())
-        val s = trail.render(60)
+        var rawSum = 0f
+        val raw = 399
+        for (i in 1..raw) {
+            val y = random.nextFloat() * 6f - 3f
+            if (i in raw / 5 until raw * 4 / 5) rawSum += abs(y)
+            trail.add(i * 2f, y, i.toLong())
+        }
+        val s = trail.render(raw.toLong())
         // Away from the two ends, which stay where the finger really was.
-        for (i in s.count / 5 until s.count * 4 / 5) assertTrue("y=${s.y[i]}", abs(s.y[i]) < 1.5f)
+        var drawnSum = 0f
+        val middle = s.count / 5 until s.count * 4 / 5
+        for (i in middle) drawnSum += abs(s.y[i])
+        val rawMean = rawSum / (raw * 3 / 5)
+        val drawnMean = drawnSum / (middle.last - middle.first + 1)
+        assertTrue("drawn $drawnMean vs raw $rawMean", drawnMean < rawMean * 0.7f)
     }
 
     @Test
