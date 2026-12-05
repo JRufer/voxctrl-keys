@@ -24,7 +24,9 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
   anywhere: swipes are decoded and suggestions looked up on the phone, from a
   word list that ships with the app. It keeps only the word being typed, in
   memory, and learns nothing. It reads the character before the cursor to
-  decide spacing and capitals, as dictation does when it starts.
+  decide spacing and capitals, as dictation does when it starts, and the
+  word before the cursor (from the last few dozen characters) to rank words
+  that usually follow it.
 - **The microphone is open only between your tap to start and your tap to
   stop**, and closes immediately if the keyboard is hidden.
 
@@ -113,8 +115,8 @@ exclude everything from both cloud backup and device-to-device transfer, so a
 new phone has to be paired again. Uninstalling removes it all.
 
 No audio, no transcript and nothing typed is ever stored. The typing
-keyboard's word list is read-only and part of the app; nothing is added to
-it. A recording the server did not
+keyboard's word list and word pairs are read-only and part of the app;
+nothing is added to them. A recording the server did not
 answer for is kept **in memory** for the Retry button and is dropped when you
 tap the X, when the keyboard is hidden, or when the app's process ends.
 

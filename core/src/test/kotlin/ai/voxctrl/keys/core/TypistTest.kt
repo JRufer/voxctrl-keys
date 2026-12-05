@@ -259,4 +259,69 @@ class TypistTest {
         plain.useWords(SwipeTesting.words)
         assertTrue(plain.canSwipe)
     }
+
+    // ── Context ───────────────────────────────────────────────────────────────
+
+    private val contextField = FakeField()
+    private val withContext = Typist(SwipeTesting.words, contextField, SwipeTesting.pairs)
+        .apply { startField(wordMode = true, autoCaps = false) }
+
+    private fun typeWithContext(s: String) {
+        for (c in s) if (c == ' ') withContext.tapSpace() else withContext.tapCharacter(c.toString())
+    }
+
+    @Test
+    fun aSpaceAfterAWordOffersLikelyNextWords() {
+        typeWithContext("thank ")
+        assertTrue(withContext.suggestions.toString(), "you" in withContext.suggestions)
+        assertFalse(withContext.isComposing)
+    }
+
+    @Test
+    fun pickingANextWordTypesItAndOffersTheOneAfter() {
+        typeWithContext("going ")
+        val index = withContext.suggestions.indexOf("to")
+        assertTrue(withContext.suggestions.toString(), index >= 0)
+        withContext.pickSuggestion(index)
+        assertEquals("going to ", contextField.text)
+        assertTrue(withContext.suggestions.isNotEmpty())
+        // Punctuation takes the space's place, as after any picked word.
+        withContext.tapCharacter(".")
+        assertEquals("going to. ", contextField.text)
+        assertTrue(withContext.suggestions.isEmpty())
+    }
+
+    @Test
+    fun noNextWordsAfterASentenceEndsOrWithoutContext() {
+        typeWithContext("ok. ")
+        assertTrue(withContext.suggestions.isEmpty())
+        type("thank ") // the typist without word pairs
+        assertTrue(typist.suggestions.isEmpty())
+    }
+
+    @Test
+    fun deleteAfterNextWordsDeletesTheSpaceAndClearsThem() {
+        typeWithContext("thank ")
+        withContext.tapDelete()
+        assertEquals("thank", contextField.text)
+        assertTrue(withContext.suggestions.isEmpty())
+    }
+
+    @Test
+    fun completionsFavourWordsThatFollowTheWordBefore() {
+        typeWithContext("going t")
+        assertEquals("to", withContext.suggestions[1])
+        // Without context the commonest words starting "t" lead instead.
+        withContext.startField(wordMode = true, autoCaps = false)
+        typeWithContext("t")
+        assertEquals("the", withContext.suggestions[1])
+    }
+
+    @Test
+    fun aSwipeIsReadInTheContextOfTheWordBefore() {
+        typeWithContext("thank ")
+        val path = SwipeTesting.fingerSwipe("you", keys, kotlin.random.Random(3))
+        assertTrue(withContext.swipe(path, keys))
+        assertEquals("thank you", contextField.text)
+    }
 }

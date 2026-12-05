@@ -13,7 +13,7 @@ is in [The Keyboard Bar](./ui.md#the-typing-keyboard).
 5. [Suggestions](#suggestions)
 6. [Fields that are not for words](#fields-that-are-not-for-words)
 7. [Typing and dictating together](#typing-and-dictating-together)
-8. [The word list](#the-word-list)
+8. [The word list and word pairs](#the-word-list-and-word-pairs)
 9. [What is not there yet](#what-is-not-there-yet)
 10. [Where this lives in the code](#where-this-lives-in-the-code)
 
@@ -96,21 +96,40 @@ lifting, and lift on the last. The swipe draws a cyan trail.
 
 **How words are found.** Every word has an ideal path, the line through the
 centres of its letters' keys. The swipe and each candidate's path are
-resampled to 48 evenly spaced points and compared point for point; the closest
-path wins, weighed against how common the word is. A word is only considered
-if it starts near where the finger went down, ends near where it lifted, and
-each of its letters lies within a key's width of the swipe. Distances are in
-key widths, so a swipe decodes the same on a phone's keyboard and on the
-narrower block of a wide screen. Decoding takes about a millisecond on a
-desktop JVM.
+resampled to 48 evenly spaced points and lined up with a little give (each
+point may match up to 4 points ahead or behind, dynamic time warping), so a
+finger that lingers on one letter and hurries past the next still matches.
+The closest path wins, weighed against:
 
-The weights were tuned on simulated swipes (`SwipeDecoderTest`): straight
-lines through each letter, missing its centre by up to a third of a key. On
-the 1,500 most common words, the intended word comes first in about 97% of
-them and is in the strip in all but a handful. **A real finger is sloppier
-than that simulation**, cutting corners and overshooting, and the decoder has
-not yet been tried on a phone; the numbers are a regression guard, not a
-promise.
+- **Length.** A swipe much longer or shorter than the word's path counts
+  against it (a finger cutting corners runs about 10% short, which is
+  allowed for), so a long swipe that passes near "the" is not read as "the"
+  when it meant "there".
+- **Where it starts and ends.** The finger going down and lifting are the
+  surest points of a swipe and count heavily.
+- **How common the word is,** and **how likely it is after the word before
+  the cursor** (see [word pairs](#the-word-list-and-word-pairs)): after
+  "very" a swipe between "good" and "food" is "good", after "fast" it is
+  "food". At the start of a sentence, after punctuation or a new line,
+  there is no word before and commonness alone counts.
+
+A word is only considered if it starts near where the finger went down, ends
+near where it lifted, and each of its letters lies within a key's width of
+the swipe. Distances are in key widths, so a swipe decodes the same on a
+phone's keyboard and on the narrower block of a wide screen. Decoding takes
+2 to 3 milliseconds on a desktop JVM.
+
+The weights were tuned on simulated swipes (`SwipeDecoderTest`), and checked
+on messages that were not used to tune them:
+
+| Simulated finger | Before 0.6.0 | Now |
+|---|---|---|
+| Straight lines through each letter, missing its centre by up to a third of a key (1,500 most common words) | 97% first | 97% first, all in the strip |
+| Corners rounded off by most of a key, missing each centre by nearly half a key (1,500 most common words) | 86% first | 92% first, 98% in the strip |
+| The same quick finger, everyday messages swiped word by word | 93.3% first | 96.6% first |
+
+**A real finger is not this simulation**, and the decoder has not yet been
+measured on a phone; the numbers are a regression guard, not a promise.
 
 ## Suggestions
 
@@ -119,12 +138,18 @@ in the field now; the other two are alternatives.
 
 | While | Middle | Left and right | Tapping one |
 |---|---|---|---|
-| Typing a word | What you typed | The two most common longer words starting with it | Types it and a space |
+| Typing a word | What you typed | The two likeliest longer words starting with it, given the word before | Types it and a space |
 | After a swipe | The word that was typed | The next two readings of the swipe | Swaps it into the field (still underlined) |
+| After a word and a space (a typed space, or a picked suggestion) | The likeliest next word | The next two | Types it and a space, and offers the words after it |
 | Otherwise | empty | empty | — |
 
-Suggestions come only from the bundled word list. Nothing you type is added to
-it, remembered or learned from.
+Next-word predictions are not typed until tapped. Typing, swiping, Delete,
+changing page or moving the cursor puts them away; a full stop or comma typed
+straight after a picked one takes its space's place, as after any picked
+suggestion.
+
+Suggestions come only from the bundled word list and word pairs. Nothing you
+type is added to them, remembered or learned from.
 
 ## Fields that are not for words
 
@@ -147,7 +172,7 @@ it, remembered or learned from.
   keyboard's Enter key, whether or not the typing keyboard is showing. Like
   the keys, it is dimmed while a dictation is recording or held.
 
-## The word list
+## The word list and word pairs
 
 `app/src/main/assets/words_en.txt`: the 50,000 most common English words, one
 `word<TAB>frequency` per line, read into memory (a few MB) on a background
@@ -180,10 +205,32 @@ including swear words; nothing is filtered out.
 Rebuild it with the commands at the top of the script. The core tests read
 the committed list, so a change to it is tested like a change to the code.
 
+**Word pairs.** `app/src/main/assets/bigrams_en.txt` says which words tend to
+follow which: about 143,000 pairs, one `first<TAB>second<TAB>cost` per line,
+where cost is -10 × log10 of the chance of the second word after the first.
+It is read next to the word list (a few MB in memory) and gives the
+context for swipes, completions and next-word predictions. A pair the list
+has gets its own chance; any other word after a word with pairs gets its
+general commonness, scaled down by how much the listed pairs already account
+for (Katz back-off), so after "the" an unlisted word is unlikely while after
+a rare word nothing changes.
+
+It is built by `scripts/build-bigrams.py` from the English pair and word
+counts that ship with [SymSpell](https://github.com/wolfgarbe/SymSpell) by
+Wolf Garbe and its Python port symspellpy 6.10.2 (MIT licence), which SymSpell
+says it made from the Google Books Ngram data (CC BY 3.0). A pair is kept only
+when both words are in `words_en.txt` and the second word is at least three
+times likelier after the first than on its own; pairs rarer than one in ten
+thousand are dropped. The counts come from books, so the pairs lean literary
+("my god" before "my good"); the strip still offers the other readings. The
+credits and SymSpell's licence are in
+`app/src/main/assets/bigrams_en.LICENSE.txt`, packaged next to it.
+
 ## What is not there yet
 
 - Languages other than English, and layouts other than QWERTY.
-- Autocorrect on space, next-word prediction, and learning new words.
+- Autocorrect on space, and learning new words or your own phrases (the
+  keyboard keeps nothing you type).
 - Long-press for accented letters, a key preview pop-up, emoji.
 - Emptying the field with a swipe on Delete, or moving the cursor with the
   space bar.
@@ -197,10 +244,11 @@ the committed list, so a change to it is tested like a change to the code.
 | `core/.../KeyboardLayout.kt` | The pages, where each key is, hit-testing |
 | `core/.../SwipeDecoder.kt` | Swipe to words |
 | `core/.../WordList.kt` | Reading the word list, completions |
+| `core/.../WordPairs.kt` | Reading the word pairs, the chance of a word after another, next words |
 | `core/.../Typist.kt` | What each tap, swipe and suggestion does to the field; shift; pages |
 | `core/.../KeyboardPlacement.kt` | Width and side of the keyboard; see [The Keyboard Bar](./ui.md#the-typing-keyboard) |
 | `app/.../KeyboardView.kt` | Drawing the keys and the trail, touches, screen-reader support |
 | `app/.../KeyboardBar.kt` | Showing and hiding, placing, the suggestions strip |
 | `app/.../VoxKeyboardService.kt` | The toggle, the field (`FieldEditor`), field types, loading the list |
-| `core/src/test/.../KeyboardLayoutTest.kt`, `SwipeDecoderTest.kt`, `TypistTest.kt` | The tests |
-| `scripts/build-wordlist.py` | Builds the word list |
+| `core/src/test/.../KeyboardLayoutTest.kt`, `SwipeDecoderTest.kt`, `WordPairsTest.kt`, `TypistTest.kt` | The tests |
+| `scripts/build-wordlist.py`, `scripts/build-bigrams.py` | Build the word list and the word pairs |

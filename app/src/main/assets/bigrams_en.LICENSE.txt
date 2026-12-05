@@ -1,0 +1,40 @@
+bigrams_en.txt: the VoxCtrl Keys typing keyboard's English word pairs
+======================================================================
+
+bigrams_en.txt is built by scripts/build-bigrams.py in the VoxCtrl Keys
+repository from the English frequency dictionaries that ship with SymSpell
+and its Python port symspellpy 6.10.2 (frequency_bigramdictionary_en_243_342.txt
+and frequency_dictionary_en_82_765.txt). It keeps only pairs of words in
+words_en.txt and turns their counts into rounded chances.
+
+SymSpell's documentation says its English frequency data was made from the
+Google Books Ngram data (http://books.google.com/ngrams), licensed under the
+Creative Commons Attribution 3.0 licence
+(https://creativecommons.org/licenses/by/3.0/), kept to genuine English
+words with SCOWL (http://wordlist.aspell.net/). Thanks to Google Books Ngram
+Viewer for the data.
+
+symspellpy's licence, which covers the files it distributes:
+
+MIT License
+
+Copyright (c) 2025 mmb L (Python port https://github.com/mammothb/symspellpy)
+Copyright (c) 2021 Wolf Garbe (Original C# implementation https://github.com/wolfgarbe/SymSpell)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
