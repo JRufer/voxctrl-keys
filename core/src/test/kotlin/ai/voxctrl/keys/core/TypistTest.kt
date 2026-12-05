@@ -327,8 +327,13 @@ class TypistTest {
     private val withContext = Typist(SwipeTesting.words, contextField, SwipeTesting.pairs)
         .apply { startField(wordMode = true, autoCaps = false) }
 
+    private var contextNow = 0L
+
     private fun typeWithContext(s: String) {
-        for (c in s) if (c == ' ') withContext.tapSpace() else withContext.tapCharacter(c.toString())
+        for (c in s) {
+            // A second apart, so no two spaces make a full stop.
+            if (c == ' ') withContext.tapSpace(contextNow.also { contextNow += 1_000 }) else withContext.tapCharacter(c.toString())
+        }
     }
 
     @Test
