@@ -13,8 +13,14 @@ adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
 # The keyboard on and chosen, so the settings screen shows it ready.
-adb shell ime enable "$app/.VoxKeyboardService"
-adb shell ime set "$app/.VoxKeyboardService"
+# The input method list can take a moment to see a newly installed keyboard.
+ime="$app/$app.VoxKeyboardService"
+for _ in $(seq 1 15); do
+  adb shell ime list -a -s | grep -q "$ime" && break
+  sleep 2
+done
+adb shell ime enable "$ime" || echo "Could not enable the keyboard; the settings screenshot will say so." >&2
+adb shell ime set "$ime" || true
 
 # A tidy status bar: fixed clock, full battery, no notifications.
 adb shell settings put global sysui_demo_allowed 1
