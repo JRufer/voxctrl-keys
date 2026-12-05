@@ -32,6 +32,7 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 | **Language** | empty | A language code (`en`, `de`, …) sent with each request. Empty uses the server's own setting. Only whisper.cpp models honour it |
 | **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Hey Vox", "VoxCtrl" and the agent's name are sent ahead of them without being listed here. Only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it |
 | **Microphone position on wide screens** | Centre | Where the microphone pill sits when the keyboard is 600 dp or wider: Left, Centre or Right. See [The Keyboard Bar](./ui.md#layout-rules) |
+| **Key click** | Firm | The vibration when you touch a key, a suggestion or a bar button. Firm is Android's heavy click; Standard is its ordinary click, close to the system's key tap. The phone's touch-vibration setting still applies to both. See [The Typing Keyboard](./typing.md#touch-feedback) |
 | **Typing keyboard on wide screens** | Right-handed | Which edge the typing keyboard sits against when the keyboard is 600 dp or wider: Right-handed or Left-handed. Narrower screens always get a full-width keyboard. See [The Keyboard Bar](./ui.md#the-typing-keyboard) |
 
 Language, names and jargon save when you leave the field or the screen; the
@@ -80,6 +81,8 @@ that a behaviour can be traced to its number.
 | 440 dp / 260 dp / 10 dp / 12 dp | `KeyboardPlacement` | Typing keyboard on a wide screen: widest, narrowest, gap to the screen's edge, gap to a bent fold |
 | 52 dp / 42 dp / 500 dp | `KeyboardLayout` | Key row height, on a short screen, and what counts as short |
 | 0.45 key | `KeyboardView.SWIPE_START` | How far a finger moves before a touch is a swipe |
+| 4 dp | `KeyboardView.TRAIL_STEP_DP` | Spacing of the points the swipe trail is drawn through |
+| Heavy click | `Haptics` | Touch feedback on every key and button (`EFFECT_HEAVY_CLICK`; `EFFECT_CLICK` with **Key click** set to Standard) |
 | 0.4 s / 0.4 s, then 50 ms | `Typist.DOUBLE_TAP_MS`, `KeyboardView` | Double-tap Shift for caps lock; Delete starts repeating, then repeats every |
 | 3 | `Typist.SUGGESTIONS` | Places in the suggestions strip |
 | 50,000 | `words_en.txt` | Words the typing keyboard knows |
@@ -97,6 +100,7 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `language`, `vocabulary` | strings |
 | `pill_position` | `left`, `center` or `right` |
 | `keyboard_hand` | `right` or `left` |
+| `key_click_strength` | `heavy` (Firm, the default) or `standard` |
 | `voice_isolation` | boolean: send `X-VoxCtrl-Client` so the server keeps only your voice |
 | `client_id` | 32 random hex digits; this keyboard's id on the server for voice isolation, made on first use |
 
