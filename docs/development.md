@@ -110,6 +110,29 @@ builds the signed release APK and publishes it as the latest GitHub
 release. See [Building and Signing Releases](./release-signing.md). Like VoxCtrl's CI, it runs for pull requests against any
 branch, so a stacked change is still built on its own.
 
+### Screenshots
+
+The pictures in the README (`docs/images/`) are made by
+`.github/workflows/screenshots.yml`. It boots an Android emulator (Pixel 7
+size, Android 14), installs the debug app, and runs
+`app/src/androidTest/kotlin/ai/voxctrl/keys/ReadmeScreenshots.kt`, which puts
+the real keyboard views (`KeyboardBar`, `KeyboardView`, `AgentPanel`, the
+`Typist` and the word list) in each state and captures the screen. The swipe
+is real touch input. No server or microphone is involved: the bar's states,
+the agent's text and the dictated words are set by the test, so the text in
+the pictures is sample text.
+
+To refresh them after a change to how the keyboard looks: Actions >
+Screenshots > Run workflow, download the `screenshots` artifact, and copy the
+PNGs over `docs/images/`. The workflow also runs on pull requests that change
+the screenshot code. With a device or emulator attached, the same thing runs
+locally:
+
+```
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+scripts/readme-screenshots.sh build/screenshots
+```
+
 ## Conventions
 
 - **Docs stay accurate.** A change that alters behaviour updates the page in
