@@ -89,6 +89,9 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
     private var autoSpace = false
     private var lastShiftTap = Long.MIN_VALUE / 2
 
+    /** When the space bar was last tapped, for a double tap's full stop. */
+    private var lastSpaceTap = Long.MIN_VALUE / 2
+
     val canSwipe get() = wordMode && decoder != null && page == Page.LETTERS
 
     /** A new field: forget everything and take the field's preferences. */
@@ -99,6 +102,7 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
         composing = ""
         source = Source.NONE
         autoSpace = false
+        lastSpaceTap = Long.MIN_VALUE / 2
         suggestions = emptyList()
         previous = null
         shift = Shift.OFF
@@ -161,16 +165,35 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
         }
     }
 
-    fun tapSpace() {
+    /**
+     * The space bar. After a picked suggestion its space is already in the
+     * field, so the tap adds nothing. A second tap within [DOUBLE_TAP_MS] of
+     * the first, straight after a word, turns that space into ". ".
+     */
+    fun tapSpace(nowMs: Long) {
         editor.batch {
             commitComposing()
-            editor.commit(" ")
+            val quick = nowMs - lastSpaceTap < DOUBLE_TAP_MS
+            lastSpaceTap = nowMs
+            when {
+                autoSpace -> Unit
+                wordMode && quick && endsWithWordAndSpace(editor.textBeforeCursor(2)) -> {
+                    editor.deleteBefore()
+                    editor.commit(". ")
+                    // A third quick tap is an ordinary space, not another full stop.
+                    lastSpaceTap = Long.MIN_VALUE / 2
+                }
+                else -> editor.commit(" ")
+            }
             autoSpace = false
             refreshCaps()
             predictNext()
             onChange()
         }
     }
+
+    private fun endsWithWordAndSpace(before: CharSequence?) =
+        before != null && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()
 
     fun tapEnter() {
         editor.batch {
