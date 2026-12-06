@@ -104,7 +104,8 @@ module.
 ## The agent panel
 
 Above the bar while the AI agent has something to show: the message going
-out, the agent working, its reply, an approval, the reply window. It is
+out, the agent working, its reply, an approval, the reply window, text it
+is writing for the field, what it typed, and a rewrite waiting for a yes. It is
 `agent_panel.xml`, filled in by `AgentPanel`, and the same panel is used by
 the floating bubble (`ReplyBubble`) and the phone-assistant sheet
 (`assistant_sheet.xml`). What each state shows, and the reply window's

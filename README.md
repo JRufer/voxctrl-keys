@@ -25,8 +25,10 @@ thumb, as set in the settings.
 | <img src="docs/images/keyboard-next-word.png" alt="The typing keyboard under the bar, suggesting next words after a space" width="260"> | <img src="docs/images/keyboard-swipe.png" alt="A swipe in progress, drawn as a trail fading from teal to bright cyan" width="260"> | <img src="docs/images/keyboard-swiped.png" alt="The swiped word Hello in the field, with Help and Hero offered beside it" width="260"> |
 
 If your VoxCtrl server has an AI agent, its replies show above the bar, and
-anything it wants to run waits for your spoken yes or no
-([docs/agent.md](docs/agent.md)):
+anything it wants to run waits for your spoken yes or no. Say "type that" and
+its answer is typed for you, "type a shorter version" for a variant, or "make
+it more formal" to have it rewrite your text, which it reads out for a yes
+first ([docs/agent.md](docs/agent.md)):
 
 | A reply | Asking before it runs something |
 |---|---|

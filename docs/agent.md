@@ -11,6 +11,7 @@ the VoxCtrl repository:
 [Talking to an AI agent](https://github.com/JRufer/VoxCtrl/blob/master/docs/agents.md).
 
 - [What to say](#what-to-say)
+- [Putting answers in your text](#putting-answers-in-your-text)
 - [What you see](#what-you-see)
 - [Replying](#replying)
 - [Approvals](#approvals)
@@ -46,6 +47,48 @@ and nothing appears in the text field. Double-tap again to go back to typing.
 The mode outlasts the reply window and the keyboard closing; it ends when you
 double-tap, or when Android restarts the keyboard. "Hey Vox, stop", "done with
 Hermes" and yes or no to an approval work as usual in it.
+
+### Putting answers in your text
+
+The keyboard owns the text field you are writing in, so it can type the
+agent's answer for you, or have the agent rewrite what is there. The agent
+itself never touches the field: it only writes text, which works with any
+agent behind the server. While talking to the agent (agent mode, the reply
+window, or after "Hey Vox, tell Hermes …"):
+
+| Say | What happens |
+|---|---|
+| "Type that", "paste that", "type your answer", "write that down" | The last reply is typed at the cursor, as it is. Nothing is sent to the agent |
+| "Type a shorter version", "type just the engine names", "type it in Spanish" | The agent is asked for text to type. It is shown as it arrives, not spoken, then typed at the cursor |
+| "Make it shorter", "rephrase that", "change Tuesday to Wednesday in it" | After the agent has typed something: a rewrite of what it typed |
+| "Rewrite my text to sound more formal", "fix the spelling", "clean up everything I wrote" | A rewrite of everything in the field |
+
+"Hey Vox, type that" also works from typing mode, right after an answer.
+
+**After text is typed, the mic goes back to typing**, so you can carry on
+dictating the sentence. The panel shows **TYPED FROM HERMES** with the text
+and a draining line for the reply-window time (at least 5 seconds):
+**double-tap the mic** within it, or any time later, to go back to the agent
+and ask it to change what it wrote, or to rewrite the whole field.
+
+**A rewrite is read out before it goes in.** The agent is given the text to
+change (and, for a part, the rest of the field for context), and its rewrite
+is spoken and shown as **REWRITE FROM HERMES** (amber). Tap the mic and say
+**yes** to put it in place of the old text, or **no** to keep yours; the reply
+window then opens to ask for something else. Silence for about half a minute,
+**Close**, or a double-tap back to typing keeps your text. If the text it
+would replace has changed meanwhile, nothing is replaced and the panel says
+so.
+
+The field's text goes to your server only for a rewrite you asked for, and
+never from a password field. "Type a shorter version" and rewrites need a
+VoxCtrl server 1.0.3 or newer; "type that" works with any. The phone-assistant
+sheet has no text field, so there these are ordinary messages.
+
+These rules are `FieldCommand` in `core`. "Type that" and "type …" are the
+same as `field_command.rs` in VoxCtrl's `voxctrl-routing` crate, with the
+same test cases; rewrites are the keyboard's own, since the desktop app cannot
+read another app's text field.
 
 ### When the wake phrase comes back as other words
 
@@ -84,6 +127,9 @@ A panel appears above the bar:
 | **HERMES ASKS TO RUN** (amber), a command | An approval: see below |
 | **HERMES** (green), "Your reply goes to Hermes", a draining line | The reply window is open |
 | **HERMES · PROBLEM** (amber) | What went wrong, for a few seconds |
+| **HERMES IS WRITING** and text | Text for the field, as it arrives. It is not spoken |
+| **TYPED FROM HERMES** (green), a draining line | The text went into the field; double-tap the mic to change it |
+| **REWRITE FROM HERMES** (amber) | A rewrite waiting for your yes or no |
 
 The panel's button is **Stop** while the agent works or speaks, **Type
 normally** while the reply window is open, and **Close** otherwise.

@@ -33,7 +33,7 @@ class AgentPanel(
     private var shown: AgentUi = AgentUi.Hidden
 
     fun render(ui: AgentUi) {
-        val wasWindow = shown is AgentUi.ReplyWindow
+        val wasWindow = shown is AgentUi.ReplyWindow || shown is AgentUi.Typed
         shown = ui
         if (ui is AgentUi.Hidden) {
             stopCountdown()
@@ -45,7 +45,7 @@ class AgentPanel(
         text.visibility = View.GONE
         command.visibility = View.GONE
         hint.visibility = View.GONE
-        if (ui !is AgentUi.ReplyWindow) stopCountdown()
+        if (ui !is AgentUi.ReplyWindow && ui !is AgentUi.Typed) stopCountdown()
         var colour = R.color.agent
         var stops = false
 
@@ -87,6 +87,24 @@ class AgentPanel(
                 colour = R.color.warn
                 title.text = context.getString(R.string.agent_problem, ui.agent)
                 showIfAny(text, ui.message)
+            }
+            is AgentUi.Writing -> {
+                title.text = context.getString(R.string.agent_is_writing, ui.agent)
+                showIfAny(text, tail(ui.text))
+                stops = true
+            }
+            is AgentUi.Typed -> {
+                colour = R.color.good
+                title.text = context.getString(R.string.agent_typed, ui.agent)
+                showIfAny(text, tail(ui.text))
+                showIfAny(hint, context.getString(R.string.agent_typed_hint, ui.agent))
+                if (!wasWindow) startCountdown(ui.seconds)
+            }
+            is AgentUi.ConfirmRewrite -> {
+                colour = R.color.warn
+                title.text = context.getString(R.string.agent_rewrite_from, ui.agent)
+                showIfAny(text, tail(ui.text))
+                showIfAny(hint, context.getString(R.string.agent_rewrite_yes_or_no))
             }
         }
         val tint = context.getColor(colour)
