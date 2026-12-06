@@ -116,6 +116,11 @@ class Prefs(context: Context) {
         get() = prefs.getString(AGENT_NAME, "") ?: ""
         set(value) = prefs.edit().putString(AGENT_NAME, value.trim()).apply()
 
+    /** What the server's agent replies may be for besides speech (`type`, `rewrite`); empty for an older server. */
+    var agentDeliver: Set<String>
+        get() = prefs.getStringSet(AGENT_DELIVER, emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(AGENT_DELIVER, value).apply()
+
     /** True when agent commands are on and the server has an agent to send them to. */
     val agentUsable: Boolean get() = agentEnabled && agentName.isNotEmpty()
 
@@ -206,6 +211,7 @@ class Prefs(context: Context) {
         const val CLIENT_ID = "client_id"
         const val AGENT_ENABLED = "agent_enabled"
         const val AGENT_NAME = "agent_name"
+        const val AGENT_DELIVER = "agent_deliver"
         const val REPLY_WINDOW = "agent_reply_window_secs"
         const val SPEAK_REPLIES = "agent_speak_replies"
         const val REPLY_BUBBLE = "agent_reply_bubble"

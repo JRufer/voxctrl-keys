@@ -96,7 +96,26 @@ data class VoiceSampleStatus(
 )
 
 /** Whether the server has an AI agent to talk to, and what it is called. */
-data class AgentStatus(val available: Boolean, val name: String)
+data class AgentStatus(
+    val available: Boolean,
+    val name: String,
+    /**
+     * What a turn's reply may be for besides being spoken: `type` and
+     * `rewrite` from VoxCtrl 1.0.3. Empty for an older server.
+     */
+    val deliver: Set<String> = emptySet(),
+)
+
+/** What a turn's reply is for. A [Rewrite] carries the field's text. */
+sealed class TurnDelivery {
+    object Speak : TurnDelivery()
+
+    /** Text to type at the cursor. */
+    object Type : TurnDelivery()
+
+    /** A replacement for [target], which sits in [field] (everything in it, possibly the same text). */
+    data class Rewrite(val target: String, val field: String) : TurnDelivery()
+}
 
 /** One step of a conversation turn with the agent, as the server streams it. */
 sealed class AgentEvent {
@@ -296,7 +315,8 @@ class ServerClient(
         if (response.status == 404) return AgentStatus(false, "")
         if (response.status != 200) throw errorFor(response)
         val fields = Json.parseObject(response.body) ?: return AgentStatus(false, "")
-        return AgentStatus(fields["available"] == true, fields["name"] as? String ?: "")
+        val deliver = (fields["deliver"] as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
+        return AgentStatus(fields["available"] == true, fields["name"] as? String ?: "", deliver)
     }
 
     /**
@@ -306,16 +326,25 @@ class ServerClient(
      * answering false stops listening (the turn itself goes on at the server).
      *
      * [source] says where this was said, `keys` or `assistant`, and is shown
-     * beside the turn in the desktop app's History.
+     * beside the turn in the desktop app's History. [delivery] asks for a
+     * reply to type, or a rewrite of the field's text, instead of one to speak
+     * (VoxCtrl 1.0.3; check [AgentStatus.deliver] first).
      */
     fun agentTurn(
         input: String,
         newConversation: Boolean,
         source: String,
+        delivery: TurnDelivery = TurnDelivery.Speak,
         onEvent: (AgentEvent) -> Boolean,
     ): AgentEvent.Done {
         requireUsable()
-        val body = "{\"input\":${Json.quote(input)},\"new_conversation\":$newConversation,\"source\":${Json.quote(source)}}"
+        val extra = when (delivery) {
+            TurnDelivery.Speak -> ""
+            TurnDelivery.Type -> ",\"deliver\":\"type\""
+            is TurnDelivery.Rewrite ->
+                ",\"deliver\":\"rewrite\",\"field\":{\"text\":${Json.quote(delivery.field)},\"target\":${Json.quote(delivery.target)}}"
+        }
+        val body = "{\"input\":${Json.quote(input)},\"new_conversation\":$newConversation,\"source\":${Json.quote(source)}$extra}"
         var done: AgentEvent.Done? = null
         val status = stream(
             Endpoint.apiUrl(config.endpoint, "agent/turns"),

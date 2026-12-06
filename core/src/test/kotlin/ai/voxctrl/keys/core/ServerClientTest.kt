@@ -185,6 +185,24 @@ class ServerClientTest {
     }
 
     @Test
+    fun typeAndRewriteTurnsSayWhatTheReplyIsFor() {
+        val client = ServerClient(ServerConfig(plainServer(), key, null))
+        client.agentTurn("type a shorter version", false, "keys", TurnDelivery.Type) { true }
+        client.agentTurn("make it formal", false, "keys", TurnDelivery.Rewrite("hey \"sam\"", "Note: hey \"sam\"")) { true }
+        val type = Json.parseObject(seenAgentBodies[0])!!
+        assertEquals("type", type["deliver"])
+        assertEquals(null, type["field"])
+        val rewrite = Json.parseObject(seenAgentBodies[1])!!
+        assertEquals("rewrite", rewrite["deliver"])
+        val field = rewrite["field"] as Map<*, *>
+        assertEquals("hey \"sam\"", field["target"])
+        assertEquals("Note: hey \"sam\"", field["text"])
+        // A spoken turn sends neither, as before.
+        client.agentTurn("hi", false, "keys") { true }
+        assertEquals(null, Json.parseObject(seenAgentBodies[2])!!["deliver"])
+    }
+
+    @Test
     fun approvalsStopsAndEndingsGoToTheirRoutes() {
         val client = ServerClient(ServerConfig(plainServer(), key, null))
         client.agentApproval("run_abc123", "p1", 3L, approve = false)

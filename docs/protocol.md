@@ -306,7 +306,8 @@ id), whether or not voice isolation is on: the server uses it to tell this
 phone's turns from another device's.
 
 **`GET /v1/agent`** is asked after each successful check of the server. The
-keyboard keeps `name` and whether an agent is `available`.
+keyboard keeps `name` and whether an agent is `available`, and from 0.7.0
+`deliver` (`["speak", "type", "rewrite"]` from VoxCtrl 1.0.3; missing before).
 
 **`POST /v1/agent/turns`** sends
 
@@ -330,6 +331,21 @@ lines and `:` comments (the server's keep-alive every 10 seconds) are ignored.
 An unknown `type` is skipped. `done` is always last; a stream that ends
 without it is shown as a dropped connection. The read timeout is 35 seconds,
 so three missed keep-alives end the wait.
+
+From 0.7.0, a turn for the text field adds `"deliver"` (VoxCtrl 1.0.3, and
+only when `GET /v1/agent` listed it in `deliver`):
+
+```json
+{"input": "type a shorter version", "new_conversation": false, "source": "keys", "deliver": "type"}
+{"input": "make it more formal", "new_conversation": false, "source": "keys",
+ "deliver": "rewrite", "field": {"text": "<everything in the field>", "target": "<the part to rewrite>"}}
+```
+
+The server adds an instruction for the agent: reply with only the text to
+type, or only the replacement for `target`. The events are the same; `done`'s
+`text` is what goes into the field (a rewrite only after a spoken yes). The
+field's text is sent only for a rewrite, never from a password field, and is
+not kept by the keyboard. "Type that" sends nothing: it types the last reply.
 
 **`POST /v1/agent/turns/{run}/approval`** sends
 `{"approve": true, "request_id": "…", "generation": 3}`, with `request_id` and

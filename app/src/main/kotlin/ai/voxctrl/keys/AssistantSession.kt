@@ -254,7 +254,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         mic?.backgroundTintList = null
         when (ui) {
             is AgentUi.Hidden -> if (recorder == null && !busy) say(R.string.assistant_tap_to_speak)
-            is AgentUi.Sent, is AgentUi.Working, is AgentUi.Replying -> {
+            is AgentUi.Sent, is AgentUi.Working, is AgentUi.Replying, is AgentUi.Writing -> {
                 status?.text = context.getString(R.string.agent_is_replying, agent)
                 mic?.setImageResource(R.drawable.ic_stop)
                 mic?.contentDescription = context.getString(R.string.agent_stop)
@@ -271,7 +271,8 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
                 status?.text = context.getString(R.string.agent_yes_or_no)
                 listenOnceSpoken()
             }
-            is AgentUi.Problem -> {
+            // The sheet has no text field, so nothing is typed or rewritten from it.
+            is AgentUi.Problem, is AgentUi.Typed, is AgentUi.ConfirmRewrite -> {
                 showIdleMic()
                 status?.setText(R.string.assistant_tap_to_speak)
             }

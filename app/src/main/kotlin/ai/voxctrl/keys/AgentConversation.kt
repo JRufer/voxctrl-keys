@@ -2,9 +2,12 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.AgentCommand
 import ai.voxctrl.keys.core.AgentEvent
+import ai.voxctrl.keys.core.FieldCommand
+import ai.voxctrl.keys.core.FieldText
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.Speakable
+import ai.voxctrl.keys.core.TurnDelivery
 import android.content.Context
 import android.media.AudioManager
 import android.os.Handler
@@ -29,6 +32,30 @@ sealed class AgentUi {
     data class ReplyWindow(val agent: String, val text: String, val seconds: Int, val speech: String = "") : AgentUi()
 
     data class Problem(val agent: String, val message: String) : AgentUi()
+
+    /** Text for the field is arriving: shown, never spoken. */
+    data class Writing(val agent: String, val text: String) : AgentUi()
+
+    /**
+     * [text] was put into the field. Dictation types again; for [seconds] a
+     * double-tap goes back to the agent to change it.
+     */
+    data class Typed(val agent: String, val text: String, val seconds: Int) : AgentUi()
+
+    /** The agent's rewrite has been read out and waits for a yes before it replaces the field's text. */
+    data class ConfirmRewrite(val agent: String, val text: String) : AgentUi()
+}
+
+/** The text field the keyboard is typing into. The assistant sheet has none. */
+interface FieldAccess {
+    /** Types [text] at the cursor. False when there is no field to type into. */
+    fun type(text: String): Boolean
+
+    /** Everything in the field; null when it cannot be read (no field, or a password). */
+    fun read(): String?
+
+    /** Puts [text] in place of the last [target] in the field, or of all of it when [target] is null. */
+    fun replace(target: String?, text: String): Boolean
 }
 
 /**
@@ -48,6 +75,10 @@ class AgentConversation(
     /** `keys` or `assistant`: shown beside the turn in the desktop app's History. */
     private val source: String,
     private val onState: (AgentUi) -> Unit,
+    /** Where "type that" types. Without one, such requests go to the agent as ordinary messages. */
+    private val textField: FieldAccess? = null,
+    /** Text went into the field: the keyboard goes back to typing. */
+    private val onTyped: () -> Unit = {},
 ) {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -72,6 +103,20 @@ class AgentConversation(
     private var closing: Runnable? = null
     private var denial: Runnable? = null
 
+    /** The agent's last reply, or the last text put into the field for it: what "type that" types. */
+    private var lastReply: String? = null
+
+    /** What the agent last put into this field; "make it shorter" means this. */
+    private var lastTyped: String? = null
+
+    /** What a rewrite would replace (null: the whole field), and with what. */
+    private data class PendingRewrite(val target: String?, val text: String)
+
+    private var pendingRewrite: PendingRewrite? = null
+
+    /** The rewrite turn in progress: what it will replace (null: the whole field). */
+    private var rewriting: String? = null
+
     var ui: AgentUi = AgentUi.Hidden
         private set
 
@@ -79,13 +124,14 @@ class AgentConversation(
     var replyOpen = false
         private set
 
-    val approvalPending: Boolean get() = approval != null
+    /** True while a spoken yes or no is awaited: an approval, or a rewrite to accept. */
+    val approvalPending: Boolean get() = approval != null || pendingRewrite != null
 
     /** True while a sentence is being fetched or played. */
     val speaking: Boolean get() = player.speaking
 
     /** True from a turn being sent until its reply has been spoken. */
-    val busy: Boolean get() = ui is AgentUi.Sent || ui is AgentUi.Working || ui is AgentUi.Replying
+    val busy: Boolean get() = ui is AgentUi.Sent || ui is AgentUi.Working || ui is AgentUi.Replying || ui is AgentUi.Writing
 
     private val name: String get() = prefs.agentName.ifBlank { "Hermes" }
 
@@ -108,6 +154,17 @@ class AgentConversation(
                 return true
             }
         }
+        if (pendingRewrite != null) {
+            AgentCommand.parseYesNo(text)?.let {
+                answerRewrite(it)
+                return true
+            }
+        }
+        // "Hey Vox, type that": the last reply, at the cursor.
+        if (textField != null && FieldCommand.parseAfterWakeWord(text, name) != null) {
+            typeLast()
+            return true
+        }
         when (val command = AgentCommand.parse(text, name)) {
             is AgentCommand.Stop -> {
                 if (!busy && !player.speaking && ui is AgentUi.Hidden) return toAgent
@@ -119,36 +176,146 @@ class AgentConversation(
                 return true
             }
             is AgentCommand.Send -> {
-                send(command.text, command.newConversation)
+                forAgent(command.text, command.newConversation)
                 return true
             }
             is AgentCommand.Reply -> {
-                send(command.text, newConversation = false)
+                forAgent(command.text, newConversation = false)
                 return true
             }
             null -> Unit
         }
         if (!toAgent) return false
-        if (approval != null) {
-            say(app.getString(R.string.agent_say_yes_or_no))
+        if (approval != null || pendingRewrite != null) {
+            say(app.getString(if (approval != null) R.string.agent_say_yes_or_no else R.string.agent_say_yes_to_use_it))
             return true
         }
         // Everything said while the bar shows the agent as the target goes
         // to it, a wake word that led nowhere included ("Hey Vox, tell her
         // knees …"): typing it into the field would contradict the bar.
-        send(text.trim(), newConversation = false)
+        forAgent(text.trim(), newConversation = false)
         return true
     }
 
-    /** Sends [text] to the agent and follows the turn to its end. */
-    fun send(text: String, newConversation: Boolean) {
+    /** A message for the agent, unless it asks for text in the field ("type that", "make it shorter"). */
+    private fun forAgent(text: String, newConversation: Boolean) {
+        val field = textField ?: return send(text, newConversation)
+        val contents = field.read()
+        when (val command = FieldCommand.parse(text, name, lastTyped != null, canRewrite = contents != null)) {
+            is FieldCommand.TypeLast -> typeLast()
+            is FieldCommand.Type -> if (serverDelivers("type")) send(command.request, newConversation, TurnDelivery.Type)
+            is FieldCommand.Rewrite -> if (serverDelivers("rewrite")) rewrite(command, contents ?: "")
+            null -> send(text, newConversation)
+        }
+    }
+
+    /** True when the server can send a reply for the field; otherwise says what is missing. */
+    private fun serverDelivers(kind: String): Boolean {
+        if (kind in prefs.agentDeliver) return true
+        cancelClosing()
+        replyOpen = false
+        problem(app.getString(R.string.agent_server_cannot_type))
+        return false
+    }
+
+    private fun rewrite(command: FieldCommand.Rewrite, contents: String) {
+        if (contents.isBlank()) {
+            cancelClosing()
+            replyOpen = false
+            problem(app.getString(R.string.agent_field_empty))
+            return
+        }
+        val target = FieldText.rewriteTarget(contents, lastTyped, command.whole)
+        send(command.request, newConversation = false, delivery = TurnDelivery.Rewrite(target ?: contents, contents))
+        rewriting = target
+    }
+
+    /** "Type that": the last reply goes into the field without asking the agent again. */
+    private fun typeLast() {
+        player.stop()
+        cancelClosing()
+        cancelDenial()
+        turn++
+        replyOpen = false
+        val reply = lastReply
+        if (reply.isNullOrBlank()) {
+            problem(app.getString(R.string.agent_nothing_to_type, name))
+            return
+        }
+        putInField(reply)
+    }
+
+    /** Types [raw] for the agent and goes back to typing, with a chance to change it. */
+    private fun putInField(raw: String) {
+        val text = FieldText.typeable(raw)
+        if (text.isEmpty()) {
+            problem(app.getString(R.string.agent_sent_nothing_to_type, name))
+            return
+        }
+        if (textField?.type(text) != true) {
+            problem(app.getString(R.string.agent_no_field))
+            return
+        }
+        typed(text)
+    }
+
+    /** [text] is now in the field: show it for the reply-window time, and type again meanwhile. */
+    private fun typed(text: String) {
+        lastTyped = text
+        lastReply = text
+        replyOpen = false
+        val mine = turn
+        val seconds = prefs.replyWindowSecs.coerceAtLeast(MIN_TYPED_SECS)
+        show(AgentUi.Typed(name, text, seconds))
+        onTyped()
+        main.postDelayed({ if (mine == turn && ui is AgentUi.Typed) show(AgentUi.Hidden) }, seconds * 1000L)
+    }
+
+    private fun answerRewrite(accept: Boolean) {
+        val pending = pendingRewrite ?: return
+        pendingRewrite = null
+        cancelDenial()
+        player.stop()
+        if (!accept) {
+            // Nothing changes; the reply window stays open to ask for something else.
+            say(app.getString(R.string.agent_kept_your_text))
+            replyText = pending.text
+            show(AgentUi.Replying(name, pending.text))
+            onSpeechIdle()
+            return
+        }
+        if (textField?.replace(pending.target, pending.text) == true) {
+            typed(pending.text)
+        } else {
+            problem(app.getString(R.string.agent_could_not_change_field))
+        }
+    }
+
+    /** The field the keyboard types into changed: "it" no longer means what the agent typed. */
+    fun forgetField() {
+        lastTyped = null
+        if (pendingRewrite != null) {
+            pendingRewrite = null
+            cancelDenial()
+            show(AgentUi.Hidden)
+        }
+    }
+
+    /**
+     * Sends [text] to the agent and follows the turn to its end. [delivery]
+     * asks for text to type, or a rewrite of the field, instead of a reply to speak.
+     */
+    fun send(text: String, newConversation: Boolean, delivery: TurnDelivery = TurnDelivery.Speak) {
         player.stop()
         cancelClosing()
         cancelDenial()
         val mine = ++turn
+        val writing = delivery is TurnDelivery.Type
         speechProblem = ""
         runId = null
         approval = null
+        pendingRewrite = null
+        rewriting = null
         replyText = null
         replyOpen = false
         stops = 0
@@ -160,7 +327,7 @@ class AgentConversation(
             var streamed = false
             var cueGiven = false
             val outcome: Any = try {
-                client.agentTurn(text, newConversation, source) { event ->
+                client.agentTurn(text, newConversation, source, delivery) { event ->
                     main.post {
                         if (mine != turn) return@post
                         when (event) {
@@ -171,7 +338,7 @@ class AgentConversation(
                             is AgentEvent.Tool -> {
                                 val detail = if (event.preview.isEmpty()) event.tool else "${event.tool}: ${event.preview}"
                                 show(AgentUi.Working(name, detail, shown.toString()))
-                                if (!cueGiven && !streamed) {
+                                if (!cueGiven && !streamed && !writing) {
                                     cueGiven = true
                                     say(app.getString(R.string.agent_working_on_it))
                                 }
@@ -179,6 +346,11 @@ class AgentConversation(
                             is AgentEvent.Delta -> {
                                 streamed = true
                                 shown.append(event.text)
+                                // Text for the field is shown as it arrives, never spoken.
+                                if (writing) {
+                                    show(AgentUi.Writing(name, shown.toString()))
+                                    return@post
+                                }
                                 show(AgentUi.Replying(name, shown.toString(), speechProblem))
                                 sentences.push(event.text).forEach(::say)
                             }
@@ -205,7 +377,22 @@ class AgentConversation(
                 runId = null
                 approval = null
                 when {
+                    outcome is AgentEvent.Done && outcome.status == "completed" && writing -> putInField(outcome.text)
+                    outcome is AgentEvent.Done && outcome.status == "completed" && delivery is TurnDelivery.Rewrite -> {
+                        if (streamed) sentences.finish()?.let(::say) else say(Speakable.of(outcome.text))
+                        val rewritten = FieldText.typeable(outcome.text)
+                        if (rewritten.isEmpty()) {
+                            problem(app.getString(R.string.agent_sent_nothing_to_type, name))
+                        } else {
+                            pendingRewrite = PendingRewrite(rewriting, rewritten)
+                            show(AgentUi.ConfirmRewrite(name, rewritten))
+                            say(app.getString(R.string.agent_say_yes_to_use_it))
+                            // Silence keeps the text as it was.
+                            scheduleDenial(APPROVAL_WAIT_MS)
+                        }
+                    }
                     outcome is AgentEvent.Done && outcome.status == "completed" -> {
+                        lastReply = outcome.text
                         if (streamed) sentences.finish()?.let(::say) else say(Speakable.of(outcome.text))
                         replyText = outcome.text
                         show(AgentUi.Replying(name, outcome.text, speechProblem))
@@ -280,11 +467,20 @@ class AgentConversation(
         closing = null
     }
 
-    /** Denies the approval now waiting if it is still waiting after [delayMs]. */
+    /** Denies the approval (or rewrite) now waiting if it is still waiting after [delayMs]. */
     private fun scheduleDenial(delayMs: Long) {
         cancelDenial()
-        val waiting = approval ?: return
-        denial = Runnable { if (approval === waiting) answerApproval(false) }.also { main.postDelayed(it, delayMs) }
+        approval?.let { waiting ->
+            denial = Runnable { if (approval === waiting) answerApproval(false) }.also { main.postDelayed(it, delayMs) }
+            return
+        }
+        val rewrite = pendingRewrite ?: return
+        denial = Runnable {
+            if (pendingRewrite === rewrite) {
+                pendingRewrite = null
+                show(AgentUi.Hidden)
+            }
+        }.also { main.postDelayed(it, delayMs) }
     }
 
     private fun cancelDenial() {
@@ -301,12 +497,23 @@ class AgentConversation(
     /** That dictation came to nothing (discarded, nothing heard): give the window a little longer. */
     fun resumeReplyWindow() {
         if (replyOpen) scheduleClosing(RESUME_MS)
-        if (approval != null) scheduleDenial(RESUME_MS * 2)
+        if (approval != null || pendingRewrite != null) scheduleDenial(RESUME_MS * 2)
     }
 
     /** "Type normally": the next dictation is typed. The conversation stays for "reply to Hermes". */
     fun closeReplyWindow() {
         cancelClosing()
+        // Closing a rewrite that waits for a yes keeps the field as it was.
+        if (pendingRewrite != null) {
+            pendingRewrite = null
+            cancelDenial()
+            show(AgentUi.Hidden)
+            return
+        }
+        if (ui is AgentUi.Typed) {
+            show(AgentUi.Hidden)
+            return
+        }
         if (!replyOpen && ui !is AgentUi.ReplyWindow) return
         replyOpen = false
         show(AgentUi.Hidden)
@@ -353,6 +560,10 @@ class AgentConversation(
         cancelDenial()
         runId = null
         approval = null
+        pendingRewrite = null
+        rewriting = null
+        lastReply = null
+        lastTyped = null
         replyText = null
         replyOpen = false
         show(AgentUi.Hidden)
@@ -385,5 +596,8 @@ class AgentConversation(
 
         /** How long an approval waits for a yes or no, from when it is asked. */
         private const val APPROVAL_WAIT_MS = 35_000L
+
+        /** The shortest time text put into the field stays on the panel, for a double-tap to change it. */
+        private const val MIN_TYPED_SECS = 5
     }
 }

@@ -4,6 +4,7 @@ import ai.voxctrl.keys.core.Compatibility
 import ai.voxctrl.keys.core.DoubleTap
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.Failure
+import ai.voxctrl.keys.core.FieldText
 import ai.voxctrl.keys.core.KeyboardLayout
 import ai.voxctrl.keys.core.LiveClips
 import ai.voxctrl.keys.core.LiveTranscript
@@ -25,6 +26,7 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -103,7 +105,8 @@ class VoxKeyboardService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
-        conversation = AgentConversation(this, prefs, AgentConversation.SOURCE_KEYS, ::onAgentState)
+        conversation =
+            AgentConversation(this, prefs, AgentConversation.SOURCE_KEYS, ::onAgentState, TextField(), ::onAgentTyped)
         haptics = Haptics(this, prefs)
         typist.onChange = { bar?.refreshTyping() }
         // About 50,000 words and 140,000 pairs: read off the main thread so the keyboard appears at once.
@@ -154,6 +157,8 @@ class VoxKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // Another field: "make it shorter" no longer means what the agent typed.
+        if (!restarting) conversation.forgetField()
         startTyping(info)
         bar?.refreshLayout()
         if (state !is BarState.Listening && state !is BarState.Finishing) {
@@ -299,6 +304,7 @@ class VoxKeyboardService : InputMethodService() {
             InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
             InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
         )
+        privateField = private
         val noWords = !text || private || variation in setOf(
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
             InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
@@ -311,6 +317,41 @@ class VoxKeyboardService : InputMethodService() {
             autoCaps = text && !private,
             page = if (numbers) KeyboardLayout.Page.SYMBOLS else KeyboardLayout.Page.LETTERS,
         )
+    }
+
+    /** The field holds a password: the agent is never given its text. */
+    private var privateField = false
+
+    /** The field as the agent conversation sees it: "type that", and rewrites the user said yes to. */
+    private inner class TextField : FieldAccess {
+        override fun type(text: String): Boolean {
+            val connection = currentInputConnection ?: return false
+            typist.finishComposing()
+            connection.commitText(TextJoiner.join(connection.getTextBeforeCursor(1, 0), text), 1)
+            return true
+        }
+
+        override fun read(): String? {
+            if (privateField) return null
+            val request = ExtractedTextRequest().apply { hintMaxChars = MAX_FIELD_CHARS }
+            val extracted = currentInputConnection?.getExtractedText(request, 0) ?: return null
+            // Only the whole field will do: offsets into part of it would replace the wrong text.
+            if (extracted.startOffset != 0) return null
+            return extracted.text?.toString()
+        }
+
+        override fun replace(target: String?, text: String): Boolean {
+            val connection = currentInputConnection ?: return false
+            val contents = read() ?: return false
+            val (start, end) = FieldText.rangeOf(contents, target) ?: return false
+            typist.finishComposing()
+            connection.beginBatchEdit()
+            connection.finishComposingText()
+            connection.setSelection(start, end)
+            connection.commitText(text, 1)
+            connection.endBatchEdit()
+            return true
+        }
     }
 
     /** Edits the keyboard made whose cursor report has not come back yet; see onUpdateSelection. */
@@ -623,6 +664,14 @@ class VoxKeyboardService : InputMethodService() {
         conversation.resumeReplyWindow()
     }
 
+    /** The agent's text went into the field: the mic types again. A double-tap goes back to the agent. */
+    private fun onAgentTyped() {
+        agentMode = false
+        val atRest = state is BarState.Idle || state is BarState.AgentBusy || state is BarState.AgentReply ||
+            state is BarState.AgentTalk
+        if (atRest) show(restingState())
+    }
+
     /** The conversation moved on: redraw its panel, and the pill if the bar is at rest. */
     private fun onAgentState(ui: AgentUi) {
         showAgent(ui)
@@ -689,7 +738,10 @@ class VoxKeyboardService : InputMethodService() {
                 null
             }
             main.post {
-                if (agent != null) prefs.agentName = if (agent.available) agent.name.ifBlank { "Hermes" } else ""
+                if (agent != null) {
+                    prefs.agentName = if (agent.available) agent.name.ifBlank { "Hermes" } else ""
+                    prefs.agentDeliver = agent.deliver
+                }
                 online = failure == null
                 // Only a bar at rest is updated; a dictation in progress finds out for itself.
                 val atRest = state is BarState.Idle || state is BarState.Problem ||
@@ -752,6 +804,9 @@ class VoxKeyboardService : InputMethodService() {
         const val NOTICE_MS = 1_600L
         const val WORD_LIST = "words_en.txt"
         const val WORD_PAIRS = "bigrams_en.txt"
+
+        /** The most of a field the agent is given to rewrite: the server's limit for one turn. */
+        const val MAX_FIELD_CHARS = 20_000
 
         /** How long the keyboard waits for the field to report its own edits before trusting reports again. */
         const val OWN_EDIT_WINDOW_MS = 1_000L
