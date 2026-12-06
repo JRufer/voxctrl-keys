@@ -340,6 +340,17 @@ class VoxKeyboardService : InputMethodService() {
             return extracted.text?.toString()
         }
 
+        override fun cursor(): Int? {
+            if (privateField) return null
+            val request = ExtractedTextRequest().apply { hintMaxChars = MAX_FIELD_CHARS }
+            val extracted = currentInputConnection?.getExtractedText(request, 0) ?: return null
+            if (extracted.startOffset != 0 || extracted.selectionEnd < 0) return null
+            // ExtractedText counts UTF-16 units; the server counts characters.
+            val text = extracted.text?.toString() ?: return null
+            val end = extracted.selectionEnd.coerceAtMost(text.length)
+            return text.codePointCount(0, end)
+        }
+
         override fun replace(target: String?, text: String): Boolean {
             val connection = currentInputConnection ?: return false
             val contents = read() ?: return false

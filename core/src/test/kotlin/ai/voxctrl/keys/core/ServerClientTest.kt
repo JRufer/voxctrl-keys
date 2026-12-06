@@ -200,6 +200,16 @@ class ServerClientTest {
         // A spoken turn sends neither, as before.
         client.agentTurn("hi", false, "keys") { true }
         assertEquals(null, Json.parseObject(seenAgentBodies[2])!!["deliver"])
+        assertEquals(null, Json.parseObject(seenAgentBodies[2])!!["field_access"])
+        client.agentTurn("write Sam a reply", false, "keys", fieldAccess = setOf("rewrite", "type")) { true }
+        assertEquals(listOf("type", "rewrite"), Json.parseObject(seenAgentBodies[3])!!["field_access"])
+        // The field's text goes along so the agent can finish it; an empty field adds nothing.
+        client.agentTurn("finish this", false, "keys", fieldAccess = setOf("type"), context = FieldContext("Dear Sam,", 9)) { true }
+        val sentField = Json.parseObject(seenAgentBodies[4])!!["field"] as Map<*, *>
+        assertEquals("Dear Sam,", sentField["text"])
+        assertEquals(9L, (sentField["cursor"] as Number).toLong())
+        client.agentTurn("write a haiku", false, "keys", fieldAccess = setOf("type"), context = FieldContext("  ", 0)) { true }
+        assertEquals(null, Json.parseObject(seenAgentBodies[5])!!["field"])
     }
 
     @Test

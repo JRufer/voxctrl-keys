@@ -30,6 +30,7 @@ voxctrl-keys/
 │       ├── AgentCommand.kt     # Which dictations are for the AI agent: wake word, name, send / reply / stop
 │       ├── FieldCommand.kt     # "Type that", "type a shorter version", "make it shorter": the agent's words into the field
 │       ├── FieldText.kt        # The agent's text as typed, and where a rewrite goes in the field
+│       ├── FieldMarker.kt      # The agent's [[type]] / [[rewrite]] markers on a reply
 │       ├── Speakable.kt        # A reply as speech: sentences as they complete, no markdown or code
 │       └── UpdateCheck.kt      # GitHub releases: the check, versions, checksums (the only non-server requests)
 │

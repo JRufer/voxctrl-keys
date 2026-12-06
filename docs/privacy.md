@@ -141,9 +141,9 @@ able to collect all the text you type") is shown for every third-party
 keyboard. For this one: what you tap or swipe on its typing keyboard is
 turned into text on the phone and typed into the field, and is not stored or
 sent. The text crossing the network is the transcript coming back from your
-server, what you say to the agent, and, only when you ask the agent to
-rewrite your text ("make it more formal"), that text going to your server for
-the agent. It is never read from a password field, and is not kept on the
+server, what you say to the agent, and, while you talk to the agent, the text
+already in the field you are in (so it can finish or rewrite it), going to
+your server for the agent. It is never read from a password field, and is not kept on the
 phone (see [Talking to the agent](./agent.md#putting-answers-in-your-text)).
 
 ## How to verify
