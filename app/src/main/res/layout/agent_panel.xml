@@ -59,6 +59,21 @@
             android:paddingEnd="12dp"
             android:textColor="@color/txt_1"
             android:textSize="13sp" />
+
+        <!-- Shown beside Stop: silences the agent and puts the panel away, keeping the turn. -->
+        <ImageView
+            android:id="@+id/agent_dismiss"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_suggestion"
+            android:clickable="true"
+            android:contentDescription="@string/agent_dismiss"
+            android:focusable="true"
+            android:padding="10dp"
+            android:src="@drawable/ic_discard"
+            android:visibility="gone"
+            android:tint="@color/txt_1" />
     </LinearLayout>
 
     <TextView

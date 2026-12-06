@@ -54,7 +54,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         panel = AgentPanel(
             view.findViewById(R.id.agent_panel),
             onStop = { conversation.stop() },
-            onClose = { conversation.closeReplyWindow() },
+            onClose = { conversation.dismiss() },
             closeLabel = R.string.agent_close,
         )
         status = view.findViewById(R.id.assistant_status)
@@ -90,10 +90,10 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     override fun onHide() {
         stopRecording()
         main.removeCallbacksAndMessages(null)
-        // Putting the sheet away stops the talking; the conversation stays on
-        // the server for next time, or for the keyboard and the desktop.
-        conversation.stop()
-        conversation.closeReplyWindow()
+        // Putting the sheet away stops the talking at once. A reply still
+        // being written finishes unspoken, so the conversation on the server
+        // keeps it for next time, or for the keyboard and the desktop.
+        conversation.dismiss()
         super.onHide()
     }
 
