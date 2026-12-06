@@ -2,7 +2,9 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.AgentCommand
 import ai.voxctrl.keys.core.AgentEvent
+import ai.voxctrl.keys.core.FieldContext
 import ai.voxctrl.keys.core.FieldCommand
+import ai.voxctrl.keys.core.FieldMarker
 import ai.voxctrl.keys.core.FieldText
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
@@ -53,6 +55,9 @@ interface FieldAccess {
 
     /** Everything in the field; null when it cannot be read (no field, or a password). */
     fun read(): String?
+
+    /** Where the cursor is in [read]'s text, in characters; null when unknown. */
+    fun cursor(): Int?
 
     /** Puts [text] in place of the last [target] in the field, or of all of it when [target] is null. */
     fun replace(target: String?, text: String): Boolean
@@ -311,6 +316,21 @@ class AgentConversation(
         cancelDenial()
         val mine = ++turn
         val writing = delivery is TurnDelivery.Type
+        // A spoken turn tells the agent what this keyboard can do with the
+        // field, so "write Sam a reply", in any words, can come back as text
+        // to type. Its reply is not spoken until its start shows which it is.
+        val spoken = delivery is TurnDelivery.Speak
+        val access = if (!spoken || textField == null) emptySet() else buildSet {
+            add("type")
+            if ("rewrite" in prefs.agentDeliver && textField.read() != null) add("rewrite")
+        }
+        var decided = access.isEmpty()
+        // What is already in the field goes along, so "finish this for me" can
+        // continue it. An empty or unreadable field sends nothing.
+        val context = textField?.takeIf { delivery !is TurnDelivery.Rewrite }?.let { field ->
+            field.read()?.takeIf { it.isNotBlank() }?.let { FieldContext(it, field.cursor() ?: it.codePointCount(0, it.length)) }
+        }
+        var markedReply = false
         speechProblem = ""
         runId = null
         approval = null
@@ -327,7 +347,7 @@ class AgentConversation(
             var streamed = false
             var cueGiven = false
             val outcome: Any = try {
-                client.agentTurn(text, newConversation, source, delivery) { event ->
+                client.agentTurn(text, newConversation, source, delivery, access, context) { event ->
                     main.post {
                         if (mine != turn) return@post
                         when (event) {
@@ -346,9 +366,26 @@ class AgentConversation(
                             is AgentEvent.Delta -> {
                                 streamed = true
                                 shown.append(event.text)
+                                if (!decided) {
+                                    when (FieldMarker.state(shown.toString())) {
+                                        FieldMarker.State.UNDECIDED -> return@post
+                                        FieldMarker.State.MARKED -> {
+                                            decided = true
+                                            markedReply = true
+                                        }
+                                        FieldMarker.State.PLAIN -> {
+                                            decided = true
+                                            show(AgentUi.Replying(name, shown.toString(), speechProblem))
+                                            sentences.push(shown.toString()).forEach(::say)
+                                            return@post
+                                        }
+                                    }
+                                }
                                 // Text for the field is shown as it arrives, never spoken.
-                                if (writing) {
-                                    show(AgentUi.Writing(name, shown.toString()))
+                                if (writing || markedReply) {
+                                    val body = (FieldMarker.marked(shown.toString()) as? FieldMarker.Marked.Type)?.text
+                                        ?: if (markedReply) "" else shown.toString()
+                                    show(AgentUi.Writing(name, body))
                                     return@post
                                 }
                                 show(AgentUi.Replying(name, shown.toString(), speechProblem))
@@ -378,6 +415,20 @@ class AgentConversation(
                 approval = null
                 when {
                     outcome is AgentEvent.Done && outcome.status == "completed" && writing -> putInField(outcome.text)
+                    outcome is AgentEvent.Done && outcome.status == "completed" && access.isNotEmpty() &&
+                        FieldMarker.marked(outcome.text) !is FieldMarker.Marked.Plain ->
+                        when (val marked = FieldMarker.marked(outcome.text)) {
+                            is FieldMarker.Marked.Type -> putInField(marked.text)
+                            is FieldMarker.Marked.Rewrite -> {
+                                val contents = textField?.read()
+                                if (contents == null) {
+                                    problem(app.getString(R.string.agent_no_field))
+                                } else if (serverDelivers("rewrite")) {
+                                    rewrite(FieldCommand.Rewrite(text, whole = !marked.last), contents)
+                                }
+                            }
+                            FieldMarker.Marked.Plain -> Unit
+                        }
                     outcome is AgentEvent.Done && outcome.status == "completed" && delivery is TurnDelivery.Rewrite -> {
                         if (streamed) sentences.finish()?.let(::say) else say(Speakable.of(outcome.text))
                         val rewritten = FieldText.typeable(outcome.text)
@@ -393,7 +444,8 @@ class AgentConversation(
                     }
                     outcome is AgentEvent.Done && outcome.status == "completed" -> {
                         lastReply = outcome.text
-                        if (streamed) sentences.finish()?.let(::say) else say(Speakable.of(outcome.text))
+                        // A reply too short to tell before it ended has not been spoken at all yet.
+                        if (streamed && decided) sentences.finish()?.let(::say) else say(Speakable.of(outcome.text))
                         replyText = outcome.text
                         show(AgentUi.Replying(name, outcome.text, speechProblem))
                         // The reply window opens when the speech ends; with

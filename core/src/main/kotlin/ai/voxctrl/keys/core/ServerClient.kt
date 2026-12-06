@@ -106,6 +106,9 @@ data class AgentStatus(
     val deliver: Set<String> = emptySet(),
 )
 
+/** The text already in the field and where the cursor is (characters), sent so the agent can finish it. */
+data class FieldContext(val text: String, val cursor: Int)
+
 /** What a turn's reply is for. A [Rewrite] carries the field's text. */
 sealed class TurnDelivery {
     object Speak : TurnDelivery()
@@ -335,6 +338,10 @@ class ServerClient(
         newConversation: Boolean,
         source: String,
         delivery: TurnDelivery = TurnDelivery.Speak,
+        /** What this keyboard can do with the field (`type`, `rewrite`): the agent is told, VoxCtrl 1.0.4. */
+        fieldAccess: Set<String> = emptySet(),
+        /** On a spoken or type turn, the field's text: context for "finish this for me" (VoxCtrl 1.0.4). */
+        context: FieldContext? = null,
         onEvent: (AgentEvent) -> Boolean,
     ): AgentEvent.Done {
         requireUsable()
@@ -344,7 +351,11 @@ class ServerClient(
             is TurnDelivery.Rewrite ->
                 ",\"deliver\":\"rewrite\",\"field\":{\"text\":${Json.quote(delivery.field)},\"target\":${Json.quote(delivery.target)}}"
         }
-        val body = "{\"input\":${Json.quote(input)},\"new_conversation\":$newConversation,\"source\":${Json.quote(source)}$extra}"
+        val field = if (context == null || context.text.isBlank() || delivery is TurnDelivery.Rewrite) "" else
+            ",\"field\":{\"text\":${Json.quote(context.text)},\"cursor\":${context.cursor.coerceAtLeast(0)}}"
+        val access = if (fieldAccess.isEmpty()) "" else
+            ",\"field_access\":[" + listOf("type", "rewrite").filter { it in fieldAccess }.joinToString(",") { Json.quote(it) } + "]"
+        val body = "{\"input\":${Json.quote(input)},\"new_conversation\":$newConversation,\"source\":${Json.quote(source)}$extra$access$field}"
         var done: AgentEvent.Done? = null
         val status = stream(
             Endpoint.apiUrl(config.endpoint, "agent/turns"),

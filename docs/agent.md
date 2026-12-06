@@ -65,6 +65,25 @@ window, or after "Hey Vox, tell Hermes …"):
 
 "Hey Vox, type that" also works from typing mode, right after an answer.
 
+**In any other words, the agent decides.** Every spoken turn tells the agent
+(through the server, VoxCtrl 1.0.4) that this keyboard can type into the
+field and, unless it is a password field, rewrite it. So "write Sam a reply
+saying I'm running late", "draft a two-line bio for this box" or "put my
+address in here" work too: the agent starts its reply with `[[type]]`, and
+the keyboard types the rest instead of speaking it. Nothing is spoken until
+the reply's first characters show which kind it is. Asked to change text
+already in the field in words the table misses, the agent answers
+`[[rewrite]]` (everything in it) or `[[rewrite last]]` (what it typed last),
+and the keyboard sends the field's text with your request, as a rewrite that
+waits for your yes. With a server before 1.0.4 only the phrases in the table
+work.
+
+**Finishing what you started.** When the field already has text, the keyboard
+sends it along with each request to the agent, with where the cursor is. So
+"finish this for me" or "add a closing line" gets a completion that carries on
+from your words, typed at the cursor; with an empty field the agent writes
+from your request alone.
+
 **After text is typed, the mic goes back to typing**, so you can carry on
 dictating the sentence. The panel shows **TYPED FROM HERMES** with the text
 and a draining line for the reply-window time (at least 5 seconds):
@@ -80,8 +99,9 @@ window then opens to ask for something else. Silence for about half a minute,
 would replace has changed meanwhile, nothing is replaced and the panel says
 so.
 
-The field's text goes to your server only for a rewrite you asked for, and
-never from a password field. "Type a shorter version" and rewrites need a
+The field's text goes to your server, and on to the agent, with what you say
+to the agent while the field has text in it, and for a rewrite; never from a
+password field, and it is not kept on the phone. "Type a shorter version" and rewrites need a
 VoxCtrl server 1.0.3 or newer; "type that" works with any. The phone-assistant
 sheet has no text field, so there these are ordinary messages.
 
