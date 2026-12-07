@@ -307,6 +307,14 @@ class ServerClientTest {
     }
 
     @Test
+    fun aSilentRecordingTranscribesToNothingNotBlankAudio() {
+        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        install(http, transcript = "[BLANK_AUDIO]")
+        val client = ServerClient(ServerConfig("http://127.0.0.1:${http.address.port}/v1", key, null))
+        assertEquals("", client.transcribe(wav()))
+    }
+
+    @Test
     fun aServerThatTakesTooLongIsSlowNotUnreachable() {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         http.createContext("/v1/audio/transcriptions") {

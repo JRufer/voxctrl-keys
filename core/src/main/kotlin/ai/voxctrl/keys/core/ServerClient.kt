@@ -265,7 +265,9 @@ class ServerClient(
     }
 
     /**
-     * Transcribes a WAV file (16 kHz mono 16-bit PCM) and returns the text.
+     * Transcribes a WAV file (16 kHz mono 16-bit PCM) and returns the text,
+     * without the tags engines write for what is not speech ([SoundTags]): a
+     * silent recording comes back as an empty string, never `[BLANK_AUDIO]`.
      * [prompt] biases recognition toward the words in it; [language] is a
      * language code, honoured by whisper.cpp models only.
      *
@@ -303,7 +305,7 @@ class ServerClient(
         if (response.status != 200) throw errorFor(response)
         val text = Json.parseObject(response.body)?.get("text") as? String
             ?: throw ServerException(Failure.SERVER_ERROR, "The server's answer was not a transcript.")
-        return text.trim()
+        return SoundTags.strip(text)
     }
 
     // ── The AI agent (docs/protocol.md, "Agent conversations") ────────────────
