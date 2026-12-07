@@ -140,7 +140,7 @@ class VoxKeyboardService : InputMethodService() {
             onBackspace = ::backspace,
             onEnter = ::enter,
             onAgentStop = { conversation.stop() },
-            onAgentClose = { conversation.closeReplyWindow() },
+            onAgentClose = { conversation.dismiss() },
         )
         bar = created
         created.attach(typist)
@@ -694,7 +694,7 @@ class VoxKeyboardService : InputMethodService() {
     /** In the floating bubble when the user chose it and Android allows it; otherwise above the bar. */
     private fun showAgent(ui: AgentUi) {
         if (ReplyBubble.available(this, prefs)) {
-            val floating = bubble ?: ReplyBubble(this, { conversation.stop() }, { conversation.closeReplyWindow() })
+            val floating = bubble ?: ReplyBubble(this, { conversation.stop() }, { conversation.dismiss() })
                 .also { bubble = it }
             floating.render(ui)
             bar?.agentPanel?.render(AgentUi.Hidden)

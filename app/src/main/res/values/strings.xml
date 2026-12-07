@@ -58,6 +58,7 @@
     <string name="agent_not_spoken_format">Not spoken: the server\'s audio could not be played here</string>
     <string name="agent_not_spoken_playback">Not spoken: Android would not play the audio</string>
     <string name="agent_close">Close</string>
+    <string name="agent_dismiss">Close and stop talking</string>
     <string name="agent_approved">Approved</string>
     <string name="agent_denied">Denied</string>
     <string name="agent_working_on_it">Working on it.</string>

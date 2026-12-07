@@ -106,6 +106,12 @@ class AgentConversation(
     private var replyText: String? = null
     private var stops = 0
     private var closing: Runnable? = null
+
+    /** The turn told to stop talking: nothing more of it is spoken. */
+    private var quietTurn = -1
+
+    /** The turn whose panel was closed: it runs on out of sight, so the conversation keeps its reply. */
+    private var hiddenTurn = -1
     private var denial: Runnable? = null
 
     /** The agent's last reply, or the last text put into the field for it: what "type that" types. */
@@ -141,6 +147,9 @@ class AgentConversation(
     private val name: String get() = prefs.agentName.ifBlank { "Hermes" }
 
     private fun show(next: AgentUi) {
+        // A closed panel stays closed while its turn finishes; an approval
+        // or a problem still shows, because those need the user.
+        if (hiddenTurn == turn && (next is AgentUi.Sent || next is AgentUi.Working || next is AgentUi.Replying)) return
         ui = next
         onState(next)
     }
@@ -393,6 +402,9 @@ class AgentConversation(
                             }
                             is AgentEvent.Approval -> {
                                 approval = event
+                                // The agent needs a yes or no: heard and seen, even after the panel was closed.
+                                quietTurn = -1
+                                hiddenTurn = -1
                                 show(AgentUi.Approval(name, event.command, event.description))
                                 val what = Speakable.of(event.description.ifBlank { event.command })
                                 say(app.getString(R.string.agent_wants_to_run, name, what))
@@ -466,7 +478,7 @@ class AgentConversation(
     }
 
     private fun say(sentence: String) {
-        if (prefs.speakReplies) player.say(sentence)
+        if (prefs.speakReplies && quietTurn != turn) player.say(sentence)
     }
 
     private fun problem(message: String) {
@@ -571,6 +583,28 @@ class AgentConversation(
         show(AgentUi.Hidden)
     }
 
+    /**
+     * The panel's close button (or the assistant sheet put away). Speech stops
+     * at once. A turn still running is not stopped: it finishes out of sight
+     * and unspoken, so its reply stays in the conversation on the server and
+     * "type that" still has it. Otherwise this closes whatever is shown.
+     */
+    fun dismiss() {
+        player.stop()
+        if (busy) {
+            quietTurn = turn
+            replyText = null
+            show(AgentUi.Hidden)
+            hiddenTurn = turn
+            return
+        }
+        if (ui is AgentUi.Problem) {
+            show(AgentUi.Hidden)
+            return
+        }
+        closeReplyWindow()
+    }
+
     private fun answerApproval(approve: Boolean) {
         val pending = approval ?: return
         val run = runId ?: return
@@ -587,9 +621,13 @@ class AgentConversation(
         }
     }
 
-    /** Stops the speech; asked again, or with nothing being spoken, stops the agent's run. */
+    /**
+     * Stops the speech, and the rest of this turn's reply is not spoken
+     * either; asked again, or with nothing being spoken, stops the agent's run.
+     */
     fun stop() {
         val wasSpeaking = player.speaking
+        if (busy) quietTurn = turn
         player.stop()
         stops++
         val run = runId
