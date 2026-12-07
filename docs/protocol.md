@@ -156,8 +156,14 @@ the server's default `max_upload_mb` of 256.
 {"text":"Hello from the server.","language":"en","duration":2.4}
 ```
 
-The keyboard uses `text` only, trimmed of surrounding whitespace. An empty
-`text` is a valid answer meaning nothing was recognised.
+The keyboard uses `text` only, trimmed of surrounding whitespace, with the
+tags some engines write for what is not speech taken out (`SoundTags`):
+anything in square brackets, such as whisper.cpp's `[BLANK_AUDIO]` or
+`[MUSIC]`, `♪`, and round brackets or asterisks around a short description of
+a sound, such as `(silence)` or `*coughs*`. Other round brackets are kept. An
+empty `text`, or one with nothing left once tags are out, is a valid answer
+meaning nothing was recognised: nothing is typed and the bar says "Didn't
+catch that".
 
 **Timeouts.** 4 s to connect. 90 s for the answer to a finished dictation
 (`ServerClient.DICTATION_READ_TIMEOUT_MS`): a server isolating a long
