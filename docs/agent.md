@@ -30,7 +30,7 @@ starts with the wake word and names the agent is sent to it and **not typed**.
 | "Hey Vox, reply to Hermes …" | A reply to the last conversation, at any time |
 | "Hey Vox, new Hermes conversation …" | Starts fresh with the rest of the phrase |
 | "Yes" / "no" | Answers when the agent asks to approve a command |
-| "Hey Vox, stop" | Stops the speech; said again, stops the agent's run |
+| "Hey Vox, stop" | Stops the speech, the rest of the reply included; said again, stops the agent's run |
 | "Hey Vox, done with Hermes" | Closes the reply window and ends the conversation |
 
 Common mishearings of "Vox" and of "Hermes" ("hey box", "her mess",
@@ -153,6 +153,16 @@ A panel appears above the bar:
 
 The panel's button is **Stop** while the agent works or speaks, **Type
 normally** while the reply window is open, and **Close** otherwise.
+
+While the agent works or speaks there is also a **×** beside **Stop**. It
+silences the reply at once and puts the panel (or the floating bubble) away,
+but does not stop the turn: the agent finishes out of sight and unspoken, so
+the reply is in the conversation, "type that" can type it, and your next
+message carries on from it. An approval the agent asks for after that still
+shows and is spoken. Putting the phone-assistant sheet away does the same.
+
+**Stop** silences the rest of the reply too, not only the sentence being
+spoken, and keeps the panel; the reply window opens when the reply is in.
 
 While a turn is running the microphone button reads "Hermes is replying" with
 `Stop`; tapping it stops the speech, and a second tap stops the run.
