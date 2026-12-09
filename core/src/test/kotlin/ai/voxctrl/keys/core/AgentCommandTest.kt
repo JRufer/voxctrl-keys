@@ -82,6 +82,14 @@ class AgentCommandTest {
     }
 
     @Test
+    fun theNameTheUserGaveAHostedAgentIsTheOneToSay() {
+        assertEquals(send("what time it is"), AgentCommand.parse("Hey Vox, tell Bob what time it is", "Bob"))
+        assertEquals(send("what time it is"), AgentCommand.parse("Hey Vox, ask the agent what time it is", "Agent"))
+        // Another name is not the agent's, and is typed.
+        assertNull(AgentCommand.parse("Hey Vox, tell Hermes what time it is", "Bob"))
+    }
+
+    @Test
     fun yesAndNoForApprovals() {
         for (yes in listOf("Yes.", "yeah", "Approve", "Go ahead.", "Okay", "yes, go ahead")) {
             assertEquals(yes, true, AgentCommand.parseYesNo(yes))
