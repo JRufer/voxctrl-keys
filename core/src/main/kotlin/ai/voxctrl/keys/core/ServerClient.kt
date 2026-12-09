@@ -66,6 +66,9 @@ enum class Failure {
 
     /** The server speaks a newer client contract than this keyboard: update the keyboard. */
     INCOMPATIBLE,
+
+    /** An `http://` address for a server that only answers `https://` (its proxy said 400). */
+    WRONG_SCHEME,
 }
 
 class ServerException(val failure: Failure, message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -628,7 +631,7 @@ class ServerClient(
             val url = Endpoint.serviceRoot(config.endpoint) + path
             val payload = json.toByteArray(Charsets.UTF_8)
             val accept = if (onData == null) "application/json" else "text/event-stream, application/json"
-            return exchange(url, "POST", false, "application/json", payload, emptyMap(), accept) { status, body, type ->
+            val reply = exchange(url, "POST", false, "application/json", payload, emptyMap(), accept) { status, body, type ->
                 val reply = SealedHttp.Reply(status, type, "")
                 if (onData != null && reply.isStream) {
                     readEvents(body, onData)
@@ -637,6 +640,8 @@ class ServerClient(
                     SealedHttp.Reply(status, type, String(body.readBytes(), Charsets.UTF_8))
                 }
             }
+            wrongScheme(reply.status, reply.body)?.let { throw it }
+            return reply
         }
     }
 
@@ -807,8 +812,20 @@ class ServerClient(
         }
     }
 
+    /**
+     * An `http://` address that reached an HTTPS port: the proxy in front
+     * (Tailscale, Caddy, nginx) answers 400 in plain text, not the service's
+     * JSON. Said plainly, since nothing else in that answer helps.
+     */
+    private fun wrongScheme(status: Int, body: String): ServerException? {
+        if (status != 400 || Endpoint.isHttps(config.endpoint)) return null
+        if (Json.parseObject(body)?.get("error") is Map<*, *>) return null
+        return ServerException(Failure.WRONG_SCHEME, WRONG_SCHEME_HELP)
+    }
+
     /** The server's own message when it sent one in OpenAI's error envelope. */
     private fun errorFor(response: Response): ServerException {
+        wrongScheme(response.status, response.body)?.let { return it }
         val error = Json.parseObject(response.body)?.get("error") as? Map<*, *>
         val message = error?.get("message") as? String
         return when (response.status) {
@@ -856,6 +873,8 @@ class ServerClient(
         const val CLIENT_HEADER = "X-VoxCtrl-Client"
 
         const val CERTIFICATE_MISMATCH = "the server's certificate is not the one this app was paired with"
+        const val WRONG_SCHEME_HELP =
+            "The address starts with http://, but the server only speaks https://. Change the address to start with https://."
         const val CERTIFICATE_MISMATCH_HELP =
             "The server's certificate is not the one this keyboard was paired with. If the server was " +
                 "reinstalled or its certificate replaced, paste its new pairing code. Otherwise something " +

@@ -216,6 +216,10 @@
     <string name="hosted_address_hint">agent.example.com</string>
     <string name="hosted_key">Key</string>
     <string name="hosted_name">What you call it</string>
+    <string name="hosted_testing">Testing…</string>
+    <string name="hosted_check_ok">✓ Working. %1$s</string>
+    <string name="hosted_check_bad">✕ Not working. %1$s</string>
+    <string name="hosted_check_failed">The test could not be finished.</string>
     <string name="hosted_trust_test">Trust test attestation</string>
     <string name="hosted_trust_test_note">Only for a test service you run or trust. A test service cannot prove with hardware what it runs, so anyone between your phone and it could pretend to be it. Leave this off for VoxCtrl\'s hosted agent.</string>
     <string name="hosted_name_note">The name you say after “Hey Vox, tell …”, and the name the panel shows.</string>

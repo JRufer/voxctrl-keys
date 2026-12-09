@@ -351,6 +351,26 @@ class SealedSessionTest {
     }
 
     @Test
+    fun `an http address for an https server says to use https`() {
+        // What Caddy, nginx or Tailscale answer when plain HTTP reaches their TLS port.
+        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        http.createContext("/") { it.reply(400, "Client sent an HTTP request to an HTTPS server.\n", "text/plain") }
+        http.start()
+        server = http
+        val base = "http://127.0.0.1:${http.address.port}/v1"
+        for (sealed in listOf(SealedSession(key, trustTestQuote = true), null)) {
+            val agent = HostedAgent(ServerClient(ServerConfig(base, key, null), sealed = sealed), HostedSessions(), "Vox agent")
+            try {
+                agent.status()
+                fail()
+            } catch (e: ServerException) {
+                assertEquals(Failure.WRONG_SCHEME, e.failure)
+                assertEquals(ServerClient.WRONG_SCHEME_HELP, HostedCheck.ofFailure(e, base).message)
+            }
+        }
+    }
+
+    @Test
     fun `one session per service and key`() {
         val sessions = SealedSessions()
         val a = sessions.forService("https://a.example/v1", "k1")

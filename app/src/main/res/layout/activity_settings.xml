@@ -222,6 +222,13 @@
             <LinearLayout style="@style/SettingsButtonRow">
                 <Button android:id="@+id/btn_hosted_check" style="@style/SettingsButton" android:text="@string/save_and_test" />
             </LinearLayout>
+            <!-- Save and test's answer: green when the settings work, red with the reason when not. -->
+            <TextView
+                android:id="@+id/hosted_result"
+                style="@style/SettingsBody"
+                android:accessibilityLiveRegion="polite"
+                android:textStyle="bold"
+                android:visibility="gone" />
             <TextView android:id="@+id/hosted_usage" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" android:visibility="gone" />
         </LinearLayout>
         <Switch

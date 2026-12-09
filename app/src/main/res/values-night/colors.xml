@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="warn_on_surface">#FFB454</color>
+    <color name="good_on_surface">#6AD48A</color>
+    <color name="bad_on_surface">#FF7A7A</color>
+    <color name="txt_2_on_surface">#7E8896</color>
 </resources>
