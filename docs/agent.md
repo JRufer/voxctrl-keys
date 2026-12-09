@@ -1,14 +1,20 @@
 # Talking to the agent
 
-If your VoxCtrl server has an AI agent set up (Hermes is the first kind it
-supports), the keyboard can send it what you say instead of typing it, read
-its reply aloud and show it, and let you answer by voice.
+The keyboard can send what you say to an AI agent instead of typing it, read
+its reply aloud and show it, and let you answer by voice. The agent can be
+either of two kinds (Settings → AI agent → **Agent**):
 
-The agent belongs to the server. Its address and key are entered there, never
-on the phone, and the conversation lives there too: the phone, the desktop app
-and the phone-assistant sheet all continue the same one. Server setup is in
-the VoxCtrl repository:
-[Talking to an AI agent](https://github.com/JRufer/VoxCtrl/blob/master/docs/agents.md).
+- **The agent on your VoxCtrl server.** Any agent harness your server is set
+  up with (Hermes was the first). Its address and key are entered on the
+  server, never on the phone, and the conversation lives there too: the
+  phone, the desktop app and the phone-assistant sheet all continue the same
+  one. Server setup is in the VoxCtrl repository:
+  [Talking to an AI agent](https://github.com/JRufer/VoxCtrl/blob/master/docs/agents.md).
+- **A hosted agent.** A hosted agent service the phone talks to directly,
+  such as VoxCtrl's hosted agent: see [Hosted agents](#hosted-agents).
+
+Everything below works the same with either. The examples say "Hermes"; say
+whatever your agent is called.
 
 - [What to say](#what-to-say)
 - [Putting answers in your text](#putting-answers-in-your-text)
@@ -16,6 +22,7 @@ the VoxCtrl repository:
 - [Replying](#replying)
 - [Approvals](#approvals)
 - [Settings](#settings)
+- [Hosted agents](#hosted-agents)
 - [How it works](#how-it-works)
 
 ## What to say
@@ -221,13 +228,59 @@ Settings → **AI agent**:
 
 | Setting | Default | |
 |---|---|---|
-| Agent commands | On | Only matters when the server has an agent. Off, "Hey Vox, send this to Hermes" is typed like anything else |
+| Agent | The agent on my VoxCtrl server | Or **A hosted agent**, with its address, key and the name you call it: see [Hosted agents](#hosted-agents) |
+| Agent commands | On | Only matters when there is an agent. Off, "Hey Vox, send this to Hermes" is typed like anything else |
 | Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
 | Reply window (seconds) | 15 | 0 turns the reply window off |
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
 
-The status line above them says whether the server has an agent and what it
-is called.
+The status line above them says whether there is an agent and what it is
+called.
+
+## Hosted agents
+
+Choose **A hosted agent** and enter:
+
+| Field | |
+|---|---|
+| Address | The service's address. `https://` is added when no scheme is typed, and `/v1` when there is no path |
+| Key | Your key for the service. Kept encrypted on the phone, like the server's API key |
+| What you call it | The name you say ("Hey Vox, tell …") and the panel shows. Default **Agent**, so "Hey Vox, ask the agent …" works |
+
+**Save and test** asks the service about itself and shows what it found: ready,
+the key refused, or why it can't be used. Below it is the **usage meter**: the
+plan, and this month's turns, web searches and pages read against the plan's
+allowance, with the renewal date. Nothing of this is shown for the agent on a
+VoxCtrl server, which has no plan.
+
+What changes with a hosted agent:
+
+- **Turns go straight to the service**, not through your VoxCtrl server.
+  Dictation and the spoken replies still use the VoxCtrl server, so it still
+  needs to be set up.
+- **The conversation is the phone's own.** The keyboard and the
+  phone-assistant sheet continue the same one; the desktop app has its own.
+  It starts afresh after 30 minutes without a turn, on "new … conversation",
+  "done with …", and when the app restarts.
+- **Typing into the field works as before.** The keyboard tells the agent
+  what the VoxCtrl server would have told it, in the same words.
+- **Limits.** When the plan's turns are used up, the service's own message is
+  shown and spoken (for example when the allowance renews). Near the limit,
+  the panel shows how many turns are left under each reply, and the grace
+  turns left in the conversation once it is reached.
+- **Test services.** A service that says it is a test service shows "Test
+  service: not end-to-end encrypted" on the panel at the start of every turn,
+  and says so in the settings.
+- **End-to-end encryption.** A service in production mode only takes requests
+  sealed for its attested enclave. This version cannot make those yet, so the
+  settings say a newer VoxCtrl Keys is needed and nothing is sent to it.
+- **Local actions.** A hosted agent may ask to do something on the phone. The
+  one thing it can ask for is **copy text to the clipboard**. It is asked like
+  any approval (the panel shows it, it is read out, and you say yes or no),
+  runs once after a yes, and the agent is told it worked. A no, or silence,
+  does nothing.
+
+The wire details are in [Server Protocol](./protocol.md#hosted-agents).
 
 ## How it works
 
@@ -247,7 +300,10 @@ is called.
 
 - `AgentConversation` (app) owns a conversation's state: the turn in
   progress, the approval waiting, the reply window. The keyboard has one and
-  the assistant sheet has one; the conversation itself is the server's.
+  the assistant sheet has one; the conversation itself is the agent's.
+- `AgentBackend` (core) is where turns go: `ServerAgent` for the agent behind
+  the VoxCtrl server, `HostedAgent` for a hosted one (`POST /v1/runs` and its
+  event stream, with `HostedPrompt` composing what the agent is told).
 - `ServerClient` (core) makes every call. The turn's answer is a stream of
   server-sent events, read line by line as they arrive.
 - `Speakable` (core) cuts the reply into sentences and leaves markdown, code

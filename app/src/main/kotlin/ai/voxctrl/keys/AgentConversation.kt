@@ -6,10 +6,10 @@ import ai.voxctrl.keys.core.FieldContext
 import ai.voxctrl.keys.core.FieldCommand
 import ai.voxctrl.keys.core.FieldMarker
 import ai.voxctrl.keys.core.FieldText
-import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.Speakable
 import ai.voxctrl.keys.core.TurnDelivery
+import ai.voxctrl.keys.core.UsageUpdate
 import android.content.Context
 import android.media.AudioManager
 import android.os.Handler
@@ -64,13 +64,15 @@ interface FieldAccess {
 }
 
 /**
- * A voice conversation with the AI agent behind the user's VoxCtrl server
- * (Hermes): deciding which dictations are meant for it, running the turn,
- * speaking the reply and holding the reply window open afterwards.
+ * A voice conversation with the AI agent, the one behind the user's VoxCtrl
+ * server or a hosted agent service ([Prefs.agentBackend]): deciding which
+ * dictations are meant for it, running the turn, speaking the reply and
+ * holding the reply window open afterwards.
  *
  * The keyboard and the phone-assistant sheet each hold one. The conversation
- * itself lives on the server, so both, and the desktop app, continue the same
- * one. Nothing said to the agent or by it is kept here beyond the turn.
+ * itself lives with the agent, so both continue the same one (and, through a
+ * VoxCtrl server, the desktop app too). Nothing said to the agent or by it is
+ * kept here beyond the turn.
  *
  * Every method is called on the main thread, and [onState] is called on it.
  */
@@ -144,7 +146,16 @@ class AgentConversation(
     /** True from a turn being sent until its reply has been spoken. */
     val busy: Boolean get() = ui is AgentUi.Sent || ui is AgentUi.Working || ui is AgentUi.Replying || ui is AgentUi.Writing
 
-    private val name: String get() = prefs.agentName.ifBlank { "Hermes" }
+    private val name: String get() = prefs.agentName.ifBlank { Prefs.DEFAULT_AGENT_NAME }
+
+    /** The local action the agent asked for with the approval now waiting (same request id). */
+    private var localAction: AgentEvent.LocalAction? = null
+
+    /** What a hosted agent last said about the allowance, shown under replies; blank while there is nothing to say. */
+    private var usageNote = ""
+
+    /** Under a reply: why it is not heard, or else how much of the allowance is left. */
+    private fun note() = speechProblem.ifBlank { usageNote }
 
     private fun show(next: AgentUi) {
         // A closed panel stays closed while its turn finishes; an approval
@@ -349,21 +360,26 @@ class AgentConversation(
         replyOpen = false
         stops = 0
         show(AgentUi.Sent(name))
-        val client = ServerClient(prefs.agentConfig(), readTimeoutMs = TURN_READ_TIMEOUT_MS)
+        localAction = null
+        val backend = prefs.agentBackend(source, TURN_READ_TIMEOUT_MS)
         val sentences = Speakable.Sentences()
         val shown = StringBuilder()
         turns.execute {
             var streamed = false
             var cueGiven = false
             val outcome: Any = try {
-                client.agentTurn(text, newConversation, source, delivery, access, context) { event ->
+                backend.turn(text, newConversation, delivery, access, context) { event ->
                     main.post {
                         if (mine != turn) return@post
                         when (event) {
                             is AgentEvent.Started -> {
                                 runId = event.runId
-                                show(AgentUi.Working(name, "", ""))
+                                // A test service says so on every turn: what is said to it is not end-to-end encrypted.
+                                val detail = if (event.devMode) app.getString(R.string.agent_dev_mode_short) else ""
+                                show(AgentUi.Working(name, detail, ""))
                             }
+                            is AgentEvent.LocalAction -> localAction = event
+                            is AgentEvent.Usage -> usageNote = describeUsage(event.update)
                             is AgentEvent.Tool -> {
                                 val detail = if (event.preview.isEmpty()) event.tool else "${event.tool}: ${event.preview}"
                                 show(AgentUi.Working(name, detail, shown.toString()))
@@ -384,7 +400,7 @@ class AgentConversation(
                                         }
                                         FieldMarker.State.PLAIN -> {
                                             decided = true
-                                            show(AgentUi.Replying(name, shown.toString(), speechProblem))
+                                            show(AgentUi.Replying(name, shown.toString(), note()))
                                             sentences.push(shown.toString()).forEach(::say)
                                             return@post
                                         }
@@ -397,7 +413,7 @@ class AgentConversation(
                                     show(AgentUi.Writing(name, body))
                                     return@post
                                 }
-                                show(AgentUi.Replying(name, shown.toString(), speechProblem))
+                                show(AgentUi.Replying(name, shown.toString(), note()))
                                 sentences.push(event.text).forEach(::say)
                             }
                             is AgentEvent.Approval -> {
@@ -459,7 +475,7 @@ class AgentConversation(
                         // A reply too short to tell before it ended has not been spoken at all yet.
                         if (streamed && decided) sentences.finish()?.let(::say) else say(Speakable.of(outcome.text))
                         replyText = outcome.text
-                        show(AgentUi.Replying(name, outcome.text, speechProblem))
+                        show(AgentUi.Replying(name, outcome.text, note()))
                         // The reply window opens when the speech ends; with
                         // nothing to speak, that is now.
                         if (!player.speaking) onSpeechIdle()
@@ -474,6 +490,17 @@ class AgentConversation(
                     )
                 }
             }
+        }
+    }
+
+    /** A line about the allowance for a hosted agent's `usage.updated`. */
+    private fun describeUsage(update: UsageUpdate): String {
+        val grace = update.graceTurnsLeft
+        val left = update.turnsLeft
+        return when {
+            grace != null -> app.resources.getQuantityString(R.plurals.agent_usage_grace, grace.toInt(), grace.toInt())
+            left != null -> app.resources.getQuantityString(R.plurals.agent_usage_left, left.toInt(), left.toInt())
+            else -> ""
         }
     }
 
@@ -516,7 +543,7 @@ class AgentConversation(
             return
         }
         replyOpen = true
-        show(AgentUi.ReplyWindow(name, reply, seconds, speechProblem))
+        show(AgentUi.ReplyWindow(name, reply, seconds, note()))
         scheduleClosing(seconds * 1000L)
     }
 
@@ -564,7 +591,7 @@ class AgentConversation(
         if (approval != null || pendingRewrite != null) scheduleDenial(RESUME_MS * 2)
     }
 
-    /** "Type normally": the next dictation is typed. The conversation stays for "reply to Hermes". */
+    /** "Type normally": the next dictation is typed. The conversation stays for "reply to …". */
     fun closeReplyWindow() {
         cancelClosing()
         // Closing a rewrite that waits for a yes keeps the field as it was.
@@ -611,12 +638,32 @@ class AgentConversation(
         cancelDenial()
         approval = null
         show(AgentUi.Working(name, app.getString(if (approve) R.string.agent_approved else R.string.agent_denied), ""))
-        val client = ServerClient(prefs.agentConfig())
+        // A local action shares its approval's request id. It runs only after
+        // the yes has reached the agent, and only once; a no runs nothing and
+        // sends no result.
+        val action = localAction?.takeIf { it.requestId == pending.requestId }
+        if (action != null) localAction = null
+        val backend = prefs.agentBackend(source)
+        val mine = turn
         controls.execute {
-            try {
-                client.agentApproval(run, pending.requestId, pending.generation, approve)
+            val answered = try {
+                backend.approval(run, pending.requestId, pending.generation, approve)
+                true
             } catch (_: Exception) {
                 // The turn's own stream reports what happens next.
+                false
+            }
+            if (approve && answered && action != null) {
+                main.post {
+                    if (mine != turn) return@post
+                    val (ok, output) = LocalActions.run(app, action)
+                    controls.execute {
+                        try {
+                            backend.toolResult(run, action.requestId, ok, output)
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
             }
         }
     }
@@ -632,17 +679,17 @@ class AgentConversation(
         stops++
         val run = runId
         if (run != null && (!wasSpeaking || stops >= 2)) {
-            val client = ServerClient(prefs.agentConfig())
+            val backend = prefs.agentBackend(source)
             controls.execute {
                 try {
-                    client.agentStop(run)
+                    backend.stop(run)
                 } catch (_: Exception) {
                 }
             }
         }
     }
 
-    /** "Done with Hermes": close everything and end the conversation on the server. */
+    /** "Done with …": close everything and end the conversation with the agent. */
     fun end() {
         turn++
         player.stop()
@@ -656,11 +703,13 @@ class AgentConversation(
         lastTyped = null
         replyText = null
         replyOpen = false
+        localAction = null
+        usageNote = ""
         show(AgentUi.Hidden)
-        val client = ServerClient(prefs.agentConfig())
+        val backend = prefs.agentBackend(source)
         controls.execute {
             try {
-                client.agentEnd()
+                backend.end()
             } catch (_: Exception) {
             }
         }

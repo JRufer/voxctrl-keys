@@ -72,9 +72,9 @@ server" or "The server is not answering" with the button's name.
 | **Needs microphone** | Greyed icon, "Allow microphone", `Open` | Opens the settings and asks for the permission | Backspace |
 | **Idle** | Icon, "Tap to speak", `●` | Starts recording | Backspace |
 | **Listening** | Stop square, moving waveform, timer; cyan outline. Green instead of cyan when the recording is a reply to the agent | Stops and sends the recording | **Discard** |
-| **Agent busy** | Stop square on a green disc, "Hermes is replying", `Stop`; green outline | Stops the speech; again, stops the agent's run | Backspace |
-| **Agent reply** | Microphone on a green disc, "Reply to Hermes" in green, `●`; green outline. "Tap, then say yes or no" while an approval waits | Starts recording a reply, which is sent to the agent and not typed | Backspace |
-| **Agent mode** | Speech bubble on a green disc, "Talk to Hermes" in green, `●`; green outline | Starts recording; what is said goes to the agent and is not typed | Backspace |
+| **Agent busy** | Stop square on a green disc, "Hermes is replying" (the agent's name), `Stop`; green outline | Stops the speech; again, stops the agent's run | Backspace |
+| **Agent reply** | Microphone on a green disc, "Reply to Hermes" (the agent's name) in green, `●`; green outline. "Tap, then say yes or no" while an approval waits | Starts recording a reply, which is sent to the agent and not typed | Backspace |
+| **Agent mode** | Speech bubble on a green disc, "Talk to Hermes" (the agent's name) in green, `●`; green outline | Starts recording; what is said goes to the agent and is not typed | Backspace |
 | **Finishing** | Spinner, "Finishing up" | Nothing (disabled) | Backspace |
 | **Unreachable** | Offline glyph, "Can't reach *server*", `Retry`; dashed outline. "Server busy" instead when the server was up but had too many dictations waiting (HTTP 503); "Server too slow" when it took the dictation and did not answer within 90 s | Sends the held recording again, or re-checks the server if none is held | **Discard** if a recording is held, otherwise backspace |
 | **Problem** | Greyed icon, "Check server settings", `Open`. "Update VoxCtrl Keys" when the server speaks a newer client contract | Opens the settings | Backspace |

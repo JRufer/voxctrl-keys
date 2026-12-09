@@ -32,6 +32,9 @@ voxctrl-keys/
 │       ├── FieldText.kt        # The agent's text as typed, and where a rewrite goes in the field
 │       ├── FieldMarker.kt      # The agent's [[type]] / [[rewrite]] markers on a reply
 │       ├── Speakable.kt        # A reply as speech: sentences as they complete, no markdown or code
+│       ├── AgentBackend.kt     # Where agent turns go: ServerAgent (the VoxCtrl server's agent) or HostedAgent
+│       ├── HostedAgent.kt      # A hosted agent over the Runs API: runs, events, local actions, usage, sessions
+│       ├── HostedPrompt.kt     # What a hosted agent is told: the desktop app's instructions, word for word
 │       └── UpdateCheck.kt      # GitHub releases: the check, versions, checksums (the only non-server requests)
 │
 └── app/                                    # Android application
@@ -52,7 +55,8 @@ voxctrl-keys/
         │   ├── AgentPanel.kt           # The agent's panel, shared by the bar, the bubble and the assistant sheet
         │   ├── ReplyBubble.kt          # The same panel floating over other apps
         │   ├── ReplyPlayer.kt          # Speech for a reply: fetched per sentence, played in order
-        │   ├── AgentSection.kt         # Settings → AI agent and Phone assistant
+        │   ├── AgentSection.kt         # Settings → AI agent (server or hosted agent, usage meter) and Phone assistant
+        │   ├── LocalActions.kt         # What a hosted agent may do on the phone after a yes: copy to the clipboard
         │   ├── AssistantService.kt     # The three services that make the app selectable as the assistant
         │   ├── AssistantSession.kt     # The assistant sheet: listen, send to the agent, speak, listen again
         │   ├── Updater.kt              # Download, verify and hand an update to Android

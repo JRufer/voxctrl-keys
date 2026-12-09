@@ -1,0 +1,74 @@
+package ai.voxctrl.keys.core
+
+/**
+ * Where the keyboard's agent turns go. Two kinds, with the same steps coming
+ * back from both:
+ *
+ * - [ServerAgent]: the agent behind the user's own VoxCtrl server
+ *   (`/v1/agent/...`). The server holds the agent's address, key and
+ *   conversation, and composes what the agent is told.
+ * - [HostedAgent]: a hosted agent service the phone talks to directly with
+ *   the Runs API (`/v1/runs`), such as VoxCtrl's hosted agent. The keyboard
+ *   holds the key and the conversation id, and composes the instructions
+ *   itself, with the same words the VoxCtrl desktop app uses.
+ *
+ * Calls block: run them off the main thread.
+ */
+interface AgentBackend {
+    /** Whether there is an agent to talk to, and what it is called. */
+    fun status(): AgentStatus
+
+    /**
+     * Runs one turn. Each step goes to [onEvent] as it arrives; the last is
+     * always an [AgentEvent.Done], which is also returned. See
+     * [ServerClient.agentTurn] for [delivery], [fieldAccess] and [context].
+     */
+    fun turn(
+        input: String,
+        newConversation: Boolean,
+        delivery: TurnDelivery,
+        fieldAccess: Set<String>,
+        context: FieldContext?,
+        onEvent: (AgentEvent) -> Boolean,
+    ): AgentEvent.Done
+
+    fun stop(runId: String)
+
+    /** Answers an approval: [approve] runs it once, otherwise it is denied. */
+    fun approval(runId: String, requestId: String?, generation: Long?, approve: Boolean)
+
+    /** Reports what a local action did on this phone. Only a hosted agent asks for local actions. */
+    fun toolResult(runId: String, requestId: String, ok: Boolean, output: String)
+
+    /** Ends the conversation: the next turn starts a new one. */
+    fun end()
+
+    /** The plan's allowance, for the usage meter; null when this kind of agent has none. */
+    fun usage(): UsageMeter?
+}
+
+/** The agent behind the user's VoxCtrl server. [source] is `keys` or `assistant`. */
+class ServerAgent(private val client: ServerClient, private val source: String) : AgentBackend {
+    override fun status(): AgentStatus = client.agentStatus()
+
+    override fun turn(
+        input: String,
+        newConversation: Boolean,
+        delivery: TurnDelivery,
+        fieldAccess: Set<String>,
+        context: FieldContext?,
+        onEvent: (AgentEvent) -> Boolean,
+    ): AgentEvent.Done = client.agentTurn(input, newConversation, source, delivery, fieldAccess, context, onEvent)
+
+    override fun stop(runId: String) = client.agentStop(runId)
+
+    override fun approval(runId: String, requestId: String?, generation: Long?, approve: Boolean) =
+        client.agentApproval(runId, requestId, generation, approve)
+
+    // The VoxCtrl server never asks this phone for a local action.
+    override fun toolResult(runId: String, requestId: String, ok: Boolean, output: String) = Unit
+
+    override fun end() = client.agentEnd()
+
+    override fun usage(): UsageMeter? = null
+}

@@ -34,7 +34,16 @@ a change to the other.
 | 19 | Typing the agent's words: `deliver` (`type`, `rewrite`) and `field` on `POST /v1/agent/turns`, `deliver` in `GET /v1/agent` (VoxCtrl 1.0.3) | `http.rs` (`agent_turn`, `deliver_of`); `voxctrl-agent` (`Deliver`, `TYPE_INSTRUCTIONS`, `REWRITE_INSTRUCTIONS`); `docs/agents.md` "Server API" | `ServerClient.agentTurn(delivery)`, `TurnDelivery`, `AgentStatus.deliver` | `ServerClientTest` |
 | 20 | "Type that" and "type …": which requests put the agent's words in the field, and how they are cleaned (wrapping quotes dropped) | `crates/voxctrl-routing/src/field_command.rs`; `src-tauri/src/agent.rs` (`typeable`) | `core/.../FieldCommand.kt`, `FieldText.typeable` | `FieldCommandTest`, `FieldTextTest` (the same cases; rewrites are the keyboard's only, as the desktop cannot read the field) |
 | 21 | The agent's own markers: `field_access` on a spoken turn (VoxCtrl 1.0.4), and a reply starting `[[type]]`, or being `[[rewrite]]` / `[[rewrite last]]` | `voxctrl-agent` (`FieldAccess`, `marker_state`, `marked`); `http.rs` (`TurnBody.field_access`) | `core/.../FieldMarker.kt`; `ServerClient.agentTurn(fieldAccess)` | `FieldMarkerTest` (the same cases), `ServerClientTest` |
+| 22 | What a hosted agent is told: the default, type and rewrite instructions, the field-access instructions, how the field's text and cursor are shown, and how a rewrite's input is laid out | `voxctrl-agent` (`DEFAULT_INSTRUCTIONS`, `TYPE_INSTRUCTIONS`, `REWRITE_INSTRUCTIONS`, `FieldAccess::instructions`, `FieldContext::describe`, `Deliver::compose`) | `core/.../HostedPrompt.kt` | `HostedAgentTest` (the same texts, copied word for word) |
+| 23 | The Runs API as a client uses it: `POST /v1/runs` with `Idempotency-Key`, its events and their translation, approvals as `once`/`deny`, a `voxctrl-<hex>` session id and the 30-minute idle rule | `voxctrl-agent` (`Agent::submit`, `translate`, `conversation_for_turn`) | `core/.../HostedAgent.kt` (`RunsApi`, `HostedSessions`) | `HostedAgentTest` |
 | 18 | The opening sentence of the recognition prompt (the wake phrases) and the 600 character cap on vocabulary | `crates/voxctrl-inference/src/finalize.rs` (`BASE_PROMPT`, `VOCAB_PROMPT_BUDGET`) | `core/.../RecognitionPrompt.kt` | `RecognitionPromptTest` |
+
+Rows 22 and 23 also have a third side: the hosted agent service (voxagent, in
+the private `JRufer/voxctrl-cloud` repository), which owns the Runs API's
+additions the keyboard uses (`local_targets`, `local_action.request`,
+`tool_result`, `usage.updated`, `GET /v1/me/usage`, `privacy_mode`). Its design
+doc, Sections 6.2, 8.7 and 10, is the reference; the desktop app's hosted
+provider uses the same shapes.
 
 Rows 15, 16 and 18 are rules kept twice, in Rust and in Kotlin, because the phone
 decides for itself what a dictation means. A phrase added to one side is added
