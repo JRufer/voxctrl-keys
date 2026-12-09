@@ -156,6 +156,8 @@ class AgentSection(
         prefs.hostedEndpoint = hostedAddress.text.toString()
         prefs.hostedKey = hostedKey.text.toString()
         prefs.hostedName = hostedName.text.toString()
+        // A renamed hosted agent answers to its new name at once, not after the next check.
+        if (prefs.agentHosted && prefs.agentName.isNotEmpty()) prefs.agentName = prefs.hostedName
         hostedAddress.setText(prefs.hostedEndpoint)
         hostedName.setText(prefs.hostedName)
     }
