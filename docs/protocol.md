@@ -576,14 +576,16 @@ preview that fetches the page never sends it to a web server.
 |---|---|---|
 | `v` | number | Format version, `1`. A higher version asks the user to update the app |
 | `agent` | object, optional | `{"url", "token", "name"?}`: the hosted agent's address, its key, and the name to call it |
-| `server` | string, optional | A VoxCtrl server [pairing code](#pairing-codes), which must include its address (`h`) |
+| `server` | object or string, optional | The VoxCtrl server for dictation and speech: `{"url", "key"?, "fingerprint"?}`, or its [pairing code](#pairing-codes) with an address (`h`). `url` is read like the Endpoint URL setting (`https://` when a fingerprint is given); without a fingerprint an `https://` address is checked against the phone's trusted certificates, as behind Tailscale or Caddy |
 | `trust_test_attestation` | boolean, optional | Turns on "Trust test attestation" ([Sealed transport](#sealed-transport)), for a test service. Default false |
 | `label` | string, optional | What the link is for, shown when asking (at most 80 characters are shown) |
 
 At least one of `agent` and `server` is present. Unknown keys are ignored. The
 keyboard refuses a link whose agent address or key Save and test would refuse,
 an agent reached over plain `http://` to a public address, a key over 4 KB, a
-name over 40 characters, and a server code without an address.
+name over 40 characters, a server without an address, a fingerprint that is
+not 64 hex digits or comes with an `http://` address, and a server key that
+would cross the internet over plain `http://`.
 
 Opening a link never changes anything by itself. Settings shows what it would
 set up (the label, the agent's name and host, the server's host, whether it
