@@ -78,6 +78,7 @@
     <string name="agent_field_empty">The text field is empty: there is nothing to rewrite.</string>
     <string name="agent_could_not_change_field">The text changed since, so the rewrite was not put in.</string>
     <string name="agent_dev_mode_short">Test service: not end-to-end encrypted</string>
+    <string name="agent_dev_mode_sealed_short">Test service: encrypted, not attested</string>
     <plurals name="agent_usage_left">
         <item quantity="one">%d turn left this month</item>
         <item quantity="other">%d turns left this month</item>
@@ -220,6 +221,7 @@
     <string name="hosted_unreachable">The hosted agent did not answer: %1$s</string>
     <string name="hosted_not_usable">%1$s can\'t be used: %2$s</string>
     <string name="hosted_dev_mode">This is a test service: what you say to it is not end-to-end encrypted.</string>
+    <string name="hosted_dev_mode_sealed">This is a test service. What you say to it is end-to-end encrypted, but it has not proved with hardware attestation what it runs, so whoever runs it could still read it.</string>
     <string name="hosted_in_the_clear">This address is not https://, so what you say to the agent would cross the internet unencrypted.</string>
     <string name="hosted_plan">Plan: %1$s</string>
     <string name="hosted_allowance">%1$s: %2$s of %3$s used this month</string>

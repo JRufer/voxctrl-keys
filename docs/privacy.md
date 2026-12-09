@@ -89,11 +89,23 @@ address entered there instead of to your server. The requests are listed in
 
 The key is stored encrypted with a key held in the Android Keystore, like the
 server's API key, and is not backed up. The service keeps the conversation
-under its own policy. The plain requests are protected only by HTTPS: a
-service that says it is a test service is shown as **not end-to-end
-encrypted**, and one in production mode, which only takes requests sealed for
-its attested enclave, is not sent anything by this version. An address
-without `https://` on the public internet is warned about in the settings.
+under its own policy.
+
+When the service offers an end-to-end encrypted session (from 0.9.0; see
+[Server Protocol](./protocol.md#sealed-transport)), the requests above, the
+key included, are sealed on the phone for the service's enclave: whoever
+carries or terminates the connection sees only ciphertext and the size and
+timing of requests. Until the service's hardware attestation can be checked
+(its next milestone), the phone cannot prove that the enclave is what it
+claims, so a test service is shown as **encrypted, not attested**. A service
+that offers no session gets plain requests protected only by HTTPS, and is
+shown as **not end-to-end encrypted** when it says it is a test service; one
+in production mode that offers none is not sent anything. An address without
+`https://` on the public internet is warned about in the settings unless the
+requests go sealed.
+
+No content keys leave the phone: the session releases none, because the phone
+does not hold any yet.
 
 **GitHub** hears from the app only for updates: one request to
 `api.github.com` per check, and the download when you press Install. See
@@ -175,7 +187,9 @@ phone (see [Talking to the agent](./agent.md#putting-answers-in-your-text)).
 ## How to verify
 
 - **Read the code.** Network access is in two classes in `core`:
-  `ServerClient.kt` (your server) and `UpdateCheck.kt` (GitHub, for updates).
+  `ServerClient.kt` (your server, and a hosted agent you entered; a
+  hosted agent's sealed session, `SealedSession.kt`, posts through it too)
+  and `UpdateCheck.kt` (GitHub, for updates).
   Search the repository for `openConnection` to confirm there is no other. The manifest (`app/src/main/AndroidManifest.xml`)
   lists the permissions.
 - **Watch the traffic.** With the phone on your tailnet, the server's log shows

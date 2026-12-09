@@ -268,12 +268,22 @@ What changes with a hosted agent:
   shown and spoken (for example when the allowance renews). Near the limit,
   the panel shows how many turns are left under each reply, and the grace
   turns left in the conversation once it is reached.
-- **Test services.** A service that says it is a test service shows "Test
-  service: not end-to-end encrypted" on the panel at the start of every turn,
-  and says so in the settings.
-- **End-to-end encryption.** A service in production mode only takes requests
-  sealed for its attested enclave. This version cannot make those yet, so the
-  settings say a newer VoxCtrl Keys is needed and nothing is sent to it.
+- **End-to-end encryption.** From 0.9.0, when the service offers an
+  encrypted session (VoxCtrl's hosted agent does), everything said to it,
+  and the key, is sealed for the service's enclave on the phone and opened
+  only there: the network and anything in front of the service see
+  ciphertext. The session is set up on the first turn or settings check and
+  kept while the app runs.
+- **Attestation.** The enclave is meant to prove with its hardware what code
+  it runs (TDX, coming in the service's next milestone). This version can
+  check only the service's test proof, so a test service shows "Test service:
+  encrypted, not attested" on the panel at the start of every turn, and the
+  settings say whoever runs it could still read what is said. A service that
+  proves itself with hardware this version cannot check yet is shown as
+  needing a newer VoxCtrl Keys, and nothing is sent to it.
+- **Test services without encryption.** A test service that offers no
+  encrypted session shows "Test service: not end-to-end encrypted" instead.
+  A service in production mode that offers none is not sent anything.
 - **Local actions.** A hosted agent may ask to do something on the phone. The
   one thing it can ask for is **copy text to the clipboard**. It is asked like
   any approval (the panel shows it, it is read out, and you say yes or no),

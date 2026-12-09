@@ -7,6 +7,9 @@ kotlin {
 }
 
 dependencies {
+    // HPKE with the X-Wing KEM and ChaCha20-Poly1305, for a hosted agent's
+    // sealed transport (VoxagentCrypto). The lightweight API only; no JCA provider.
+    implementation(libs.bouncycastle)
     testImplementation(libs.junit)
 }
 

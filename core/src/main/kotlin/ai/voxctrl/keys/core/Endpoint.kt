@@ -74,6 +74,12 @@ object Endpoint {
         }
     }
 
+    /**
+     * The address a hosted agent's `/v1` sits under, without it: where its
+     * `/v2` routes are (`https://agent.example.com/v1` → `https://agent.example.com`).
+     */
+    fun serviceRoot(endpoint: String): String = apiUrl(endpoint, "x").removeSuffix("/v1/x")
+
     /** Any other `/v1` route: `apiUrl(endpoint, "agent/turns")`. */
     fun apiUrl(endpoint: String, path: String): String {
         val trimmed = endpoint.trim().trimEnd('/')

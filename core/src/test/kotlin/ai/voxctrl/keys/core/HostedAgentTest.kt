@@ -112,7 +112,7 @@ class HostedAgentTest {
     }
 
     @Test
-    fun `a production service that wants sealed requests needs a newer app`() {
+    fun `a production service is not sent anything without an encrypted session`() {
         val status = start(capabilities = CAPS_DEV.replace("\"dev\"", "\"prod\"").replace("\"sealed_transport\":false", "\"sealed_transport\":true")).status()
         assertFalse(status.available)
         assertEquals(HostedAgent.SEALED_NEEDED, status.problem)

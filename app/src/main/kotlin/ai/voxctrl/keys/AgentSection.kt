@@ -209,10 +209,14 @@ class AgentSection(
                     else -> activity.getString(R.string.agent_ready, name)
                 },
             )
-            if (prefs.agentConfigured && Endpoint.sendsInTheClear(prefs.hostedEndpoint)) {
+            val sealed = name.isNotEmpty() && prefs.hostedSealed
+            // Sealed requests are encrypted end to end whatever the address.
+            if (prefs.agentConfigured && !sealed && Endpoint.sendsInTheClear(prefs.hostedEndpoint)) {
                 notes.add(activity.getString(R.string.hosted_in_the_clear))
             }
-            if (name.isNotEmpty() && prefs.hostedDevMode) notes.add(activity.getString(R.string.hosted_dev_mode))
+            if (name.isNotEmpty() && prefs.hostedDevMode) {
+                notes.add(activity.getString(if (sealed) R.string.hosted_dev_mode_sealed else R.string.hosted_dev_mode))
+            }
             notes.joinToString("\n\n")
         } else {
             when {

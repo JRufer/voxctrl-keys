@@ -45,6 +45,16 @@ additions the keyboard uses (`local_targets`, `local_action.request`,
 doc, Sections 6.2, 8.7 and 10, is the reference; the desktop app's hosted
 provider uses the same shapes.
 
+The sealed transport (0.9.0, `core/.../SealedSession.kt` and
+`VoxagentCrypto.kt`) has no desktop side yet. Its reference is the public
+`JRufer/voxagent-client` repository (the `voxagent-crypto` formats and the
+Rust `SealedClient`), pinned at commit `ec5c042`, and voxagent's `/v2` routes.
+`VoxagentCryptoTest` runs that crate's `vectors/v1.json`, copied to
+`core/src/test/resources/voxagent/v1.json`: when the crate's formats change,
+copy the new vectors, and the test says what no longer matches.
+`SealedSessionTest` runs the handshake and sealed requests against a stand-in
+enclave written from voxagent's `sealed.rs`.
+
 Rows 15, 16 and 18 are rules kept twice, in Rust and in Kotlin, because the phone
 decides for itself what a dictation means. A phrase added to one side is added
 to the other in the same week, with the same test case.

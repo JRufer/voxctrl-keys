@@ -61,6 +61,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    packaging {
+        resources {
+            // Bouncy Castle's classes for newer Java (a multi-release jar):
+            // Android uses the base classes, so these would only add size.
+            excludes += "META-INF/versions/**"
+        }
+    }
+
     sourceSets {
         getByName("main").java.srcDirs("src/main/kotlin")
         getByName("androidTest").java.srcDirs("src/androidTest/kotlin")
