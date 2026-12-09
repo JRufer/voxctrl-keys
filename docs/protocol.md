@@ -576,7 +576,7 @@ preview that fetches the page never sends it to a web server.
 |---|---|---|
 | `v` | number | Format version, `1`. A higher version asks the user to update the app |
 | `agent` | object, optional | `{"url", "token", "name"?}`: the hosted agent's address, its key, and the name to call it |
-| `server` | object or string, optional | The VoxCtrl server for dictation and speech: `{"url", "key"?, "fingerprint"?}`, or its [pairing code](#pairing-codes) with an address (`h`). `url` is read like the Endpoint URL setting (`https://` when a fingerprint is given); without a fingerprint an `https://` address is checked against the phone's trusted certificates, as behind Tailscale or Caddy |
+| `server` | object or string, optional | The VoxCtrl server for dictation and speech (the object form from 0.10.1; 0.10.0 reads only a pairing code): `{"url", "key"?, "fingerprint"?}`, or its [pairing code](#pairing-codes) with an address (`h`). `url` is read like the Endpoint URL setting (`https://` when a fingerprint is given); without a fingerprint an `https://` address is checked against the phone's trusted certificates, as behind Tailscale or Caddy |
 | `trust_test_attestation` | boolean, optional | Turns on "Trust test attestation" ([Sealed transport](#sealed-transport)), for a test service. Default false |
 | `label` | string, optional | What the link is for, shown when asking (at most 80 characters are shown) |
 
