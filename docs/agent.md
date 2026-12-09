@@ -244,11 +244,18 @@ Choose **A hosted agent** and enter:
 | Field | |
 |---|---|
 | Address | The service's address. `https://` is added when no scheme is typed, and `/v1` when there is no path |
-| Key | Your key for the service. Kept encrypted on the phone, like the server's API key |
+| Key | Your key for the service: a static key, or an access token such as a tester's from the VoxCtrl dashboard. Kept encrypted on the phone, like the server's API key |
 | What you call it | The name you say ("Hey Vox, tell …") and the panel shows. Default **Agent**, so "Hey Vox, ask the agent …" works |
 
-**Save and test** asks the service about itself and shows what it found: ready,
-the key refused, or why it can't be used. Below it is the **usage meter**: the
+**Save and test** first checks what can be checked on the phone (an address
+and a key are there, the address is a web address, the key has no spaces),
+then asks the service about itself. Under the button it shows a green
+**✓ Working** with the agent's name (and "Requests are end-to-end encrypted"
+when they are), or a red **✕ Not working** with one plain reason: the
+address could not be reached, the key was refused (with the service's own
+message), an `http://` address for a server that only speaks `https://`, a
+test attestation not trusted, or the service's own error. The result is
+announced to screen readers. Below it is the **usage meter**: the
 plan, and this month's turns, web searches and pages read against the plan's
 allowance, with the renewal date. Nothing of this is shown for the agent on a
 VoxCtrl server, which has no plan.

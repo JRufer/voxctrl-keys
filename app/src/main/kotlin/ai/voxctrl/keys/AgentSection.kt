@@ -2,6 +2,7 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.AgentStatus
 import ai.voxctrl.keys.core.Endpoint
+import ai.voxctrl.keys.core.HostedCheck
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.UsageMeter
 import android.app.Activity
@@ -49,6 +50,7 @@ class AgentSection(
     private val hostedName: EditText = activity.findViewById(R.id.edit_hosted_name)
     private val hostedCheck: Button = activity.findViewById(R.id.btn_hosted_check)
     private val hostedUsage: TextView = activity.findViewById(R.id.hosted_usage)
+    private val hostedResult: TextView = activity.findViewById(R.id.hosted_result)
     private val hostedTrustTest: Switch = activity.findViewById(R.id.switch_hosted_trust_test)
 
     /** What the last check found: why the agent can't be used, when it can't. */
@@ -69,6 +71,7 @@ class AgentSection(
             prefs.agentName = ""
             lastProblem = null
             hostedUsage.visibility = View.GONE
+            hostedResult.visibility = View.GONE
             refresh()
         }
         hostedAddress.setText(prefs.hostedEndpoint)
@@ -82,7 +85,15 @@ class AgentSection(
         }
         hostedCheck.setOnClickListener {
             saveHosted()
-            refresh()
+            val wrong = HostedCheck.ofInput(prefs.hostedEndpoint, prefs.hostedKey.orEmpty())
+            if (wrong != null) {
+                showResult(wrong)
+                return@setOnClickListener
+            }
+            hostedResult.setTextColor(activity.getColor(R.color.txt_2_on_surface))
+            hostedResult.setText(R.string.hosted_testing)
+            hostedResult.visibility = View.VISIBLE
+            refresh(test = true)
         }
         speak.isChecked = prefs.speakReplies
         speak.setOnCheckedChangeListener { _, checked -> prefs.speakReplies = checked }
@@ -115,21 +126,25 @@ class AgentSection(
      * Asks the chosen agent whether it is there (and a hosted one for its
      * usage). Called when the screen is shown and after the server changes.
      */
-    fun refresh() {
+    fun refresh(test: Boolean = false) {
         render()
         if (!prefs.agentConfigured) return
         val backend = prefs.agentBackend(AgentConversation.SOURCE_KEYS, readTimeoutMs = 6_000)
         val hosted = prefs.agentHosted
+        val address = prefs.hostedEndpoint
         try {
             network.execute {
                 var problem: String? = null
+                var check: HostedCheck? = null
                 val agent: AgentStatus? = try {
-                    backend.status()
+                    backend.status().also { check = HostedCheck.ofStatus(it) }
                 } catch (e: ServerException) {
                     problem = e.message
+                    check = HostedCheck.ofFailure(e, address)
                     null
                 } catch (e: Exception) {
                     problem = e.message
+                    check = HostedCheck(false, e.message ?: activity.getString(R.string.hosted_check_failed))
                     null
                 }
                 val usage: UsageMeter? = if (agent?.available == true) {
@@ -147,6 +162,7 @@ class AgentSection(
                     lastProblem = agent?.problem ?: problem
                     showUsage(usage)
                     render(reached = agent != null)
+                    if (test && hosted) check?.let { showResult(it) }
                 }
             }
         } catch (_: Exception) {
@@ -167,6 +183,13 @@ class AgentSection(
         if (prefs.agentHosted && prefs.agentName.isNotEmpty()) prefs.agentName = prefs.hostedName
         hostedAddress.setText(prefs.hostedEndpoint)
         hostedName.setText(prefs.hostedName)
+    }
+
+    /** Save and test's answer: a green tick or a red cross, and one plain reason. */
+    private fun showResult(check: HostedCheck) {
+        hostedResult.text = activity.getString(if (check.ok) R.string.hosted_check_ok else R.string.hosted_check_bad, check.message)
+        hostedResult.setTextColor(activity.getColor(if (check.ok) R.color.good_on_surface else R.color.bad_on_surface))
+        hostedResult.visibility = View.VISIBLE
     }
 
     private fun showUsage(usage: UsageMeter?) {

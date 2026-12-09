@@ -19,6 +19,10 @@
     <color name="good">#6AD48A</color>
     <!-- Amber that reads on both the light and the dark settings background. -->
     <color name="warn_on_surface">#B26A00</color>
+    <!-- Save and test's result, readable on both the light and the dark settings background. -->
+    <color name="good_on_surface">#1B7F3B</color>
+    <color name="bad_on_surface">#C62828</color>
+    <color name="txt_2_on_surface">#5F6B7A</color>
     <color name="pressed">#1FFFFFFF</color>
     <!-- The AI agent: its panel's title, and the pill while a reply goes to it. -->
     <color name="agent">#5CC8F5</color>

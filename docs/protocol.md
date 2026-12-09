@@ -192,6 +192,7 @@ its errors:
 | — (no answer in time) | `TIMEOUT` | On the final upload, **Server too slow** with Retry: the recording is kept. On a live clip, ignored |
 | 503 | `BUSY` | On the final upload, **Server busy** with Retry: the recording is kept and nothing was run. On a live clip, ignored |
 | 426 | `SERVER_ERROR` | `error.message`: an encrypted server asked over plain HTTP says to paste its pairing code |
+| 400 without the error envelope, to an `http://` address | `WRONG_SCHEME` | Change the address to start with `https://`. This is what a TLS proxy (Tailscale, Caddy, nginx) answers to plain HTTP; used for hosted agents, where it is the first thing a mistyped address hits |
 | Any other non-200 | `SERVER_ERROR` | `error.message`, or "The server answered with an error (HTTP *n*)" |
 | No answer, refused connection, timeout | `UNREACHABLE` | "Can't reach *server*" with Retry |
 | TLS failure caused by a certificate other than the pinned one | `CERTIFICATE_MISMATCH` | An explanation and a request to pair again |
