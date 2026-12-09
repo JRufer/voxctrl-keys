@@ -1,0 +1,408 @@
+package ai.voxctrl.keys.core
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.net.InetSocketAddress
+import java.util.Collections
+
+/**
+ * The hosted agent client against a stand-in that answers the way voxagent
+ * does (design doc Section 6.2 and 8.7, `crates/voxagent-api` in
+ * JRufer/voxctrl-cloud). If the service changes what it sends or expects,
+ * these are the expectations to revisit.
+ */
+class HostedAgentTest {
+    private val key = "dev-key"
+    private var server: HttpServer? = null
+    private val seen = Collections.synchronizedList(mutableListOf<Seen>())
+
+    private data class Seen(val method: String, val path: String, val headers: Map<String, String?>, val body: String)
+
+    @After
+    fun stop() {
+        server?.stop(0)
+    }
+
+    private fun HttpExchange.reply(status: Int, body: String, type: String = "application/json") {
+        val bytes = body.toByteArray()
+        responseHeaders.add("Content-Type", type)
+        sendResponseHeaders(status, bytes.size.toLong())
+        responseBody.use { it.write(bytes) }
+    }
+
+    private fun HttpExchange.record(): Boolean {
+        seen.add(
+            Seen(
+                requestMethod,
+                requestURI.path,
+                listOf("Authorization", "Idempotency-Key", "Last-Event-ID", "Accept").associateWith { requestHeaders.getFirst(it) },
+                String(requestBody.readBytes()),
+            ),
+        )
+        if (requestHeaders.getFirst("Authorization") == "Bearer $key") return true
+        reply(401, """{"error":{"message":"The key was not accepted.","type":"unauthorized"}}""")
+        return false
+    }
+
+    private fun sse(vararg events: String) = events.mapIndexed { i, e ->
+        "id: ${i + 1}\ndata: ${e.replace("{", "{\"seq\":${i + 1},")}\n\n"
+    }.joinToString("") + ": keepalive\n\n"
+
+    private fun start(
+        capabilities: String = CAPS_DEV,
+        create: (HttpExchange) -> Unit = { it.reply(202, """{"run_id":"r_abc-1","status":"queued"}""") },
+        events: (HttpExchange, Int) -> Unit = { ex, _ -> ex.reply(200, sse(*STANDARD), "text/event-stream") },
+        status: String = """{"object":"voxctrl.run","run_id":"r_abc-1","status":"completed","output":"From status."}""",
+    ): HostedAgent {
+        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        var streams = 0
+        http.createContext("/v1/capabilities") { if (it.record()) it.reply(200, capabilities) }
+        http.createContext("/v1/runs") { ex ->
+            if (!ex.record()) return@createContext
+            val path = ex.requestURI.path
+            when {
+                path == "/v1/runs" -> create(ex)
+                path.endsWith("/events") -> events(ex, streams++)
+                path.endsWith("/stop") -> ex.reply(200, """{"run_id":"r_abc-1","status":"stopping"}""")
+                path.endsWith("/approval") -> ex.reply(200, """{"ok":true}""")
+                path.endsWith("/tool_result") -> ex.reply(200, """{"ok":true}""")
+                else -> ex.reply(200, status)
+            }
+        }
+        http.createContext("/v1/me/usage") {
+            if (it.record()) {
+                it.reply(
+                    200,
+                    """{"plan":"plus","period_start":"2026-12-01","period_end":"2027-01-01",
+                       "turns":{"used":4100,"limit":5000,"remaining":900},"searches":{"used":10,"limit":1000},
+                       "skills_max":100}""",
+                )
+            }
+        }
+        http.start()
+        server = http
+        val config = ServerConfig("http://127.0.0.1:${http.address.port}/v1", key, null)
+        return HostedAgent(
+            ServerClient(config, readTimeoutMs = 5_000),
+            HostedSessions(newId = { "voxctrl-session1" }),
+            "Vox agent",
+            LocalTarget.PHONE,
+            localActions = true,
+            pollIntervalMs = 10,
+            pollLimit = 5,
+        )
+    }
+
+    @Test
+    fun `a test service is usable and says it is not encrypted`() {
+        val status = start().status()
+        assertTrue(status.available)
+        assertEquals("Vox agent", status.name)
+        assertEquals(setOf("type", "rewrite"), status.deliver)
+        assertTrue(status.hosted!!.devMode)
+        assertTrue(status.hosted!!.localActions)
+        assertNull(status.problem)
+    }
+
+    @Test
+    fun `a production service that wants sealed requests needs a newer app`() {
+        val status = start(capabilities = CAPS_DEV.replace("\"dev\"", "\"prod\"").replace("\"sealed_transport\":false", "\"sealed_transport\":true")).status()
+        assertFalse(status.available)
+        assertEquals(HostedAgent.SEALED_NEEDED, status.problem)
+    }
+
+    @Test
+    fun `a service without the Runs API is not usable`() {
+        val status = start(capabilities = """{"features":{"run_submission":true}}""").status()
+        assertFalse(status.available)
+    }
+
+    @Test
+    fun `a refused key says so`() {
+        val agent = start()
+        val client = HostedAgent(
+            ServerClient(ServerConfig("http://127.0.0.1:${server!!.address.port}/v1", "wrong", null)),
+            HostedSessions(),
+            "Vox agent",
+        )
+        try {
+            client.status()
+            fail()
+        } catch (e: ServerException) {
+            assertEquals(Failure.UNAUTHORIZED, e.failure)
+            assertTrue(e.message!!.startsWith("Vox agent did not accept the key"))
+        }
+        assertTrue(agent.status().available)
+    }
+
+    @Test
+    fun `a turn starts a run and follows its events`() {
+        val agent = start()
+        val events = mutableListOf<AgentEvent>()
+        val done = agent.turn("What's the weather?", false, TurnDelivery.Speak, emptySet(), null) { events.add(it); true }
+        assertEquals("completed", done.status)
+        assertEquals("Tomorrow looks sunny, with a high of 61.", done.text)
+
+        val create = seen.first { it.path == "/v1/runs" }
+        assertEquals("POST", create.method)
+        assertTrue(Regex("voxctrl-[0-9a-f]{32}").matches(create.headers["Idempotency-Key"]!!))
+        val body = Json.parseObject(create.body)!!
+        assertEquals("What's the weather?", body["input"])
+        assertEquals("voxctrl-session1", body["session_id"])
+        assertEquals(HostedPrompt.DEFAULT_INSTRUCTIONS, body["instructions"])
+        // Local targets go only to a service that takes local actions; this one does.
+        assertEquals(listOf(mapOf("name" to "clipboard", "description" to LocalTarget.PHONE[0].description)), body["local_targets"])
+
+        val stream = seen.first { it.path.endsWith("/events") }
+        assertEquals("GET", stream.method)
+        assertEquals("/v1/runs/r_abc-1/events", stream.path)
+        assertEquals("text/event-stream", stream.headers["Accept"])
+
+        assertEquals(AgentEvent.Started("r_abc-1", true), events[0])
+        assertEquals(AgentEvent.Started("r_abc-1", false, devMode = true), events[1])
+        assertEquals(AgentEvent.Tool("web_search", "weather Huntsville tomorrow"), events[2])
+        assertEquals(AgentEvent.Delta("Tomorrow looks sunny, "), events[3])
+        assertEquals(done, events.last())
+    }
+
+    @Test
+    fun `the conversation carries on until it is ended`() {
+        var made = 0
+        val sessions = HostedSessions(newId = { "voxctrl-s${++made}" })
+        assertEquals("voxctrl-s1" to true, sessions.forTurn(false))
+        assertEquals("voxctrl-s1" to false, sessions.forTurn(false))
+        assertEquals("voxctrl-s2" to true, sessions.forTurn(true))
+        sessions.end()
+        assertEquals("voxctrl-s3" to true, sessions.forTurn(false))
+    }
+
+    @Test
+    fun `an idle conversation is not continued`() {
+        var now = 0L
+        var made = 0
+        val sessions = HostedSessions(idleMs = 1_000, clock = { now }, newId = { "s${++made}" })
+        assertEquals("s1", sessions.forTurn(false).first)
+        now = 999
+        assertEquals("s1", sessions.forTurn(false).first)
+        now = 2_000
+        assertEquals("s2" to true, sessions.forTurn(false))
+    }
+
+    @Test
+    fun `a dropped stream is resumed from the last event`() {
+        val agent = start(events = { ex, n ->
+            if (n == 0) {
+                ex.reply(200, sse(STANDARD[0], STANDARD[1]), "text/event-stream")
+            } else {
+                ex.reply(200, "id: 3\ndata: {\"event\":\"run.completed\",\"seq\":3,\"output\":\"Done.\"}\n\n", "text/event-stream")
+            }
+        })
+        val done = agent.turn("hi", false, TurnDelivery.Speak, emptySet(), null) { true }
+        assertEquals("completed", done.status)
+        assertEquals("Done.", done.text)
+        val streams = seen.filter { it.path.endsWith("/events") }
+        assertNull(streams[0].headers["Last-Event-ID"])
+        assertEquals("2", streams[1].headers["Last-Event-ID"])
+    }
+
+    @Test
+    fun `when the stream keeps closing the run's status ends the turn`() {
+        val agent = start(events = { ex, _ -> ex.reply(200, ": keepalive\n\n", "text/event-stream") })
+        val done = agent.turn("hi", false, TurnDelivery.Speak, emptySet(), null) { true }
+        assertEquals(AgentEvent.Done("completed", "From status.", null), done)
+    }
+
+    @Test
+    fun `a failed run status carries its error`() {
+        val agent = start(
+            events = { ex, _ -> ex.reply(200, "", "text/event-stream") },
+            status = """{"status":"failed","error":{"message":"The model is unavailable."}}""",
+        )
+        val done = agent.turn("hi", false, TurnDelivery.Speak, emptySet(), null) { true }
+        assertEquals("failed", done.status)
+        assertEquals("The model is unavailable.", done.error)
+    }
+
+    @Test
+    fun `a plan limit shows the service's message`() {
+        val message = "You've used this month's 2,000 turns. They renew on 1 January, or upgrade for more."
+        val agent = start(create = { it.reply(429, """{"error":{"message":"$message","type":"rate_limited"}}""") })
+        try {
+            agent.turn("hi", false, TurnDelivery.Speak, emptySet(), null) { true }
+            fail()
+        } catch (e: ServerException) {
+            assertEquals(Failure.BUSY, e.failure)
+            assertEquals(message, e.message)
+        }
+    }
+
+    @Test
+    fun `a 429 without a message is busy`() {
+        val agent = start(create = { it.reply(429, "") })
+        try {
+            agent.turn("hi", false, TurnDelivery.Speak, emptySet(), null) { true }
+            fail()
+        } catch (e: ServerException) {
+            assertEquals(Failure.BUSY, e.failure)
+            assertTrue(e.message!!.contains("busy"))
+        }
+    }
+
+    @Test
+    fun `approvals stop and tool results use the Runs API`() {
+        val agent = start()
+        agent.approval("r_abc-1", "la_1", 1, approve = true)
+        agent.approval("r_abc-1", null, null, approve = false)
+        agent.toolResult("r_abc-1", "la_1", true, "copied")
+        agent.stop("r_abc-1")
+        val approvals = seen.filter { it.path.endsWith("/approval") }.map { Json.parseObject(it.body) }
+        assertEquals(mapOf("request_id" to "la_1", "execution_generation" to 1.0, "choice" to "once"), approvals[0])
+        assertEquals(mapOf("choice" to "deny"), approvals[1])
+        val result = Json.parseObject(seen.first { it.path.endsWith("/tool_result") }.body)
+        assertEquals(mapOf("request_id" to "la_1", "ok" to true, "output" to "copied"), result)
+        assertEquals("/v1/runs/r_abc-1/stop", seen.first { it.path.endsWith("/stop") }.path)
+    }
+
+    @Test
+    fun `a run id that cannot go into a path is refused`() {
+        val agent = start(create = { it.reply(202, """{"run_id":"../me","status":"queued"}""") })
+        try {
+            agent.turn("hi", false, TurnDelivery.Speak, emptySet(), null) { true }
+            fail()
+        } catch (e: ServerException) {
+            assertEquals(Failure.SERVER_ERROR, e.failure)
+        }
+    }
+
+    @Test
+    fun `the usage meter reads what is there`() {
+        val usage = start().usage()!!
+        assertEquals("plus", usage.plan)
+        assertEquals(Allowance(4100, 5000, 900), usage.turns)
+        assertEquals(Allowance(10, 1000, 990), usage.searches)
+        assertNull(usage.fetches)
+        assertEquals(100L, usage.skillsMax)
+        assertEquals(UsageMeter(null, null, null, null, null, null, null), UsageMeter.parse("{}"))
+    }
+
+    @Test
+    fun `local actions and usage updates are understood`() {
+        val text = StringBuilder()
+        assertEquals(
+            AgentEvent.LocalAction("la_1", "clipboard", "Called the plumber"),
+            RunsApi.translate(Json.parseObject("""{"event":"local_action.request","request_id":"la_1","target":"clipboard","text":"Called the plumber"}""")!!, text),
+        )
+        assertNull(RunsApi.translate(Json.parseObject("""{"event":"local_action.request","target":"x"}""")!!, text))
+        val usage = RunsApi.translate(
+            Json.parseObject("""{"event":"usage.updated","turns_used":2000,"turns_limit":2000,"grace_turns_left":4,"remaining":{"turns":0,"searches":12,"fetches":0}}""")!!,
+            text,
+        )
+        assertEquals(AgentEvent.Usage(UsageUpdate(2000, 2000, 4, 0, 12, 0)), usage)
+        assertEquals(
+            AgentEvent.Approval("la_1", 1, "clipboard: hi", "Copy this?"),
+            RunsApi.translate(Json.parseObject("""{"event":"approval.request","request_id":"la_1","execution_generation":1,"command":"clipboard: hi","description":"Copy this?"}""")!!, text),
+        )
+        assertNull(RunsApi.translate(Json.parseObject("""{"event":"memory.updated","count":1}""")!!, text))
+        assertNull(RunsApi.translate(Json.parseObject("""{"event":"message.delta","delta":""}""")!!, text))
+        assertEquals(
+            AgentEvent.Done("failed", "", "Boom"),
+            RunsApi.translate(Json.parseObject("""{"event":"run.failed","error":"Boom"}""")!!, text),
+        )
+        assertEquals(
+            AgentEvent.Done("cancelled", "", null),
+            RunsApi.translate(Json.parseObject("""{"event":"run.interrupted"}""")!!, text),
+        )
+    }
+
+    @Test
+    fun `a tool result is cut to 4 KB without splitting a character`() {
+        val long = "é".repeat(3000)
+        val cut = RunsApi.cutBytes(long, RunsApi.MAX_TOOL_OUTPUT_BYTES)
+        assertEquals(2048, cut.length)
+        assertEquals("abc", RunsApi.cutBytes("abc", 4096))
+        val body = Json.parseObject(RunsApi.toolResultBody("x", false, long))!!
+        assertTrue((body["output"] as String).toByteArray().size <= 4096)
+    }
+
+    @Test
+    fun `local targets are sent only to a service that takes local actions`() {
+        val body = Json.parseObject(RunsApi.runBody("hi", "s", "i", emptyList()))!!
+        assertFalse(body.containsKey("local_targets"))
+    }
+
+    @Test
+    fun `a hosted address is https with a v1 path unless it says otherwise`() {
+        assertEquals("https://agent.example.com/v1", Endpoint.normalizeHosted(" agent.example.com/ "))
+        assertEquals("http://10.0.0.5:8080/v1", Endpoint.normalizeHosted("http://10.0.0.5:8080"))
+        assertEquals("https://agent.example.com/api/v1", Endpoint.normalizeHosted("https://agent.example.com/api/v1"))
+        assertEquals("", Endpoint.normalizeHosted("  "))
+        assertEquals("https://agent.example.com/v1/runs", Endpoint.apiUrl(Endpoint.normalizeHosted("agent.example.com"), "runs"))
+    }
+
+    // ── What the agent is told: the desktop app's words ──────────────────────
+
+    @Test
+    fun `a spoken turn from the keyboard says it can type and rewrite`() {
+        val (input, instructions) = HostedPrompt.compose("write Sam a reply", TurnDelivery.Speak, setOf("type", "rewrite"), null)
+        assertEquals("write Sam a reply", input)
+        assertTrue(instructions.startsWith(HostedPrompt.DEFAULT_INSTRUCTIONS + "\n\n"))
+        assertTrue(instructions.contains("start your reply with [[type]]"))
+        assertTrue(instructions.contains("reply with exactly [[rewrite]]"))
+        val typeOnly = HostedPrompt.compose("hi", TurnDelivery.Speak, setOf("type"), null).second
+        assertFalse(typeOnly.contains("[[rewrite]]"))
+        assertEquals(HostedPrompt.DEFAULT_INSTRUCTIONS, HostedPrompt.compose("hi", TurnDelivery.Speak, emptySet(), null).second)
+    }
+
+    @Test
+    fun `the field's text is shown with the cursor`() {
+        val (input, _) = HostedPrompt.compose("finish this", TurnDelivery.Speak, setOf("type"), FieldContext("Dear Sam, 👋 thanks", 11))
+        assertTrue(input.startsWith("finish this\n\nTEXT ALREADY IN THE FIELD"))
+        assertTrue(input.contains("<<<\nDear Sam, 👋[CURSOR] thanks\n>>>"))
+        val atEnd = HostedPrompt.compose("go on", TurnDelivery.Type, emptySet(), FieldContext("Hi", 99))
+        assertTrue(atEnd.first.contains("<<<\nHi[CURSOR]\n>>>"))
+        assertEquals(HostedPrompt.DEFAULT_INSTRUCTIONS + "\n\n" + HostedPrompt.TYPE_INSTRUCTIONS, atEnd.second)
+        assertEquals("hi", HostedPrompt.compose("hi", TurnDelivery.Speak, setOf("type"), FieldContext("  ", 0)).first)
+    }
+
+    @Test
+    fun `a rewrite carries the text to change and its field`() {
+        val (input, instructions) = HostedPrompt.compose(
+            "make it formal",
+            TurnDelivery.Rewrite("hey sam", "Note: hey sam"),
+            emptySet(),
+            FieldContext("ignored", 0),
+        )
+        assertEquals(
+            "make it formal\n\nTEXT TO CHANGE:\n<<<\nhey sam\n>>>\n\nIt is part of everything in the text field, " +
+                "shown here for context only:\n<<<\nNote: hey sam\n>>>",
+            input,
+        )
+        assertTrue(instructions.endsWith(HostedPrompt.REWRITE_INSTRUCTIONS))
+        val whole = HostedPrompt.compose("fix it", TurnDelivery.Rewrite("teh", "teh"), emptySet(), null).first
+        assertEquals("fix it\n\nTEXT TO CHANGE:\n<<<\nteh\n>>>", whole)
+    }
+
+    private companion object {
+        const val CAPS_DEV = """{"object":"voxctrl.agent.capabilities","platform":"voxagent","model":"gemma-4-26b-a4b",
+            "auth":{"type":"bearer","required":true},"privacy_mode":"dev",
+            "features":{"run_submission":true,"run_events_sse":true,"run_status":true,"run_stop":true,
+            "run_approval":true,"tool_progress_events":true,"approval_events":true,"local_actions":true,
+            "skills_api":true,"sealed_transport":false}}"""
+
+        val STANDARD = arrayOf(
+            """{"event":"run.started","run_id":"r_abc-1","conversation_new":false,"dev_mode":true}""",
+            """{"event":"tool.started","tool":"web_search","preview":"weather   Huntsville tomorrow"}""",
+            """{"event":"tool.completed","tool":"web_search","ok":true}""",
+            """{"event":"message.delta","delta":"Tomorrow looks sunny, "}""",
+            """{"event":"message.delta","delta":"with a high of 61."}""",
+            """{"event":"run.completed","output":"Tomorrow looks sunny, with a high of 61.","usage":{"input_tokens":3980,"output_tokens":14}}""",
+        )
+    }
+}

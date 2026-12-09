@@ -1,6 +1,9 @@
 package ai.voxctrl.keys
 
-import ai.voxctrl.keys.core.ServerClient
+import ai.voxctrl.keys.core.AgentStatus
+import ai.voxctrl.keys.core.Endpoint
+import ai.voxctrl.keys.core.ServerException
+import ai.voxctrl.keys.core.UsageMeter
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
@@ -10,17 +13,20 @@ import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
+import java.text.NumberFormat
 import java.util.concurrent.ExecutorService
 
 /**
- * Settings → AI agent: talking to the agent behind the VoxCtrl server
- * (Hermes) from the keyboard, how its replies are shown and spoken, and
- * whether this app is offered to Android as the phone's assistant.
+ * Settings → AI agent: which agent to talk to (the one behind the VoxCtrl
+ * server, or a hosted agent reached directly), how its replies are shown and
+ * spoken, and whether this app is offered to Android as the phone's assistant.
  *
- * The agent's address and key are the server's; nothing about them is
- * entered or kept here. See docs/agent.md and docs/assistant.md.
+ * The server's agent keeps its address and key on the server. A hosted
+ * agent's address and key are entered here (the key encrypted, see [Prefs]),
+ * with its usage meter. See docs/agent.md and docs/assistant.md.
  */
 class AgentSection(
     private val activity: Activity,
@@ -36,12 +42,40 @@ class AgentSection(
     private val assistant: Switch = activity.findViewById(R.id.switch_assistant)
     private val assistantNote: TextView = activity.findViewById(R.id.assistant_note)
     private val assistantButton: Button = activity.findViewById(R.id.btn_assistant_settings)
+    private val provider: RadioGroup = activity.findViewById(R.id.agent_provider)
+    private val hostedGroup: View = activity.findViewById(R.id.hosted_group)
+    private val hostedAddress: EditText = activity.findViewById(R.id.edit_hosted_address)
+    private val hostedKey: EditText = activity.findViewById(R.id.edit_hosted_key)
+    private val hostedName: EditText = activity.findViewById(R.id.edit_hosted_name)
+    private val hostedCheck: Button = activity.findViewById(R.id.btn_hosted_check)
+    private val hostedUsage: TextView = activity.findViewById(R.id.hosted_usage)
+
+    /** What the last check found: why the agent can't be used, when it can't. */
+    private var lastProblem: String? = null
 
     init {
         enabled.isChecked = prefs.agentEnabled
         enabled.setOnCheckedChangeListener { _, checked ->
             prefs.agentEnabled = checked
             render()
+        }
+        provider.check(if (prefs.agentHosted) R.id.agent_provider_hosted else R.id.agent_provider_server)
+        provider.setOnCheckedChangeListener { _, id ->
+            val hosted = id == R.id.agent_provider_hosted
+            if (hosted == prefs.agentHosted) return@setOnCheckedChangeListener
+            prefs.agentHosted = hosted
+            // What was known about the other agent no longer applies.
+            prefs.agentName = ""
+            lastProblem = null
+            hostedUsage.visibility = View.GONE
+            refresh()
+        }
+        hostedAddress.setText(prefs.hostedEndpoint)
+        hostedKey.setText(prefs.hostedKey.orEmpty())
+        hostedName.setText(prefs.hostedName)
+        hostedCheck.setOnClickListener {
+            saveHosted()
+            refresh()
         }
         speak.isChecked = prefs.speakReplies
         speak.setOnCheckedChangeListener { _, checked -> prefs.speakReplies = checked }
@@ -70,20 +104,41 @@ class AgentSection(
         render()
     }
 
-    /** Asks the server whether it has an agent. Called when the screen is shown and after the server changes. */
+    /**
+     * Asks the chosen agent whether it is there (and a hosted one for its
+     * usage). Called when the screen is shown and after the server changes.
+     */
     fun refresh() {
         render()
-        val config = prefs.agentConfig()
-        if (!config.configured) return
+        if (!prefs.agentConfigured) return
+        val backend = prefs.agentBackend(AgentConversation.SOURCE_KEYS, readTimeoutMs = 6_000)
+        val hosted = prefs.agentHosted
         try {
             network.execute {
-                val agent = try {
-                    ServerClient(config, readTimeoutMs = 6_000).agentStatus()
-                } catch (_: Exception) {
+                var problem: String? = null
+                val agent: AgentStatus? = try {
+                    backend.status()
+                } catch (e: ServerException) {
+                    problem = e.message
+                    null
+                } catch (e: Exception) {
+                    problem = e.message
+                    null
+                }
+                val usage: UsageMeter? = if (agent?.available == true) {
+                    try {
+                        backend.usage()
+                    } catch (_: Exception) {
+                        null // an older service, or none yet: no meter
+                    }
+                } else {
                     null
                 }
                 activity.runOnUiThread {
-                    if (agent != null) prefs.agentName = if (agent.available) agent.name.ifBlank { "Hermes" } else ""
+                    if (hosted != prefs.agentHosted) return@runOnUiThread
+                    if (agent != null) prefs.rememberAgent(agent)
+                    lastProblem = agent?.problem ?: problem
+                    showUsage(usage)
                     render(reached = agent != null)
                 }
             }
@@ -92,7 +147,46 @@ class AgentSection(
         }
     }
 
-    fun pause() = saveWindow()
+    fun pause() {
+        saveWindow()
+        saveHosted()
+    }
+
+    private fun saveHosted() {
+        prefs.hostedEndpoint = hostedAddress.text.toString()
+        prefs.hostedKey = hostedKey.text.toString()
+        prefs.hostedName = hostedName.text.toString()
+        hostedAddress.setText(prefs.hostedEndpoint)
+        hostedName.setText(prefs.hostedName)
+    }
+
+    private fun showUsage(usage: UsageMeter?) {
+        if (usage == null) {
+            hostedUsage.visibility = View.GONE
+            return
+        }
+        val numbers = NumberFormat.getIntegerInstance()
+        val lines = mutableListOf<String>()
+        usage.plan?.let { lines.add(activity.getString(R.string.hosted_plan, it.replaceFirstChar { c -> c.titlecase() })) }
+        for ((label, allowance) in listOf(
+            R.string.hosted_turns to usage.turns,
+            R.string.hosted_searches to usage.searches,
+            R.string.hosted_fetches to usage.fetches,
+        )) {
+            allowance ?: continue
+            val limit = allowance.limit
+            lines.add(
+                if (limit == null) {
+                    activity.getString(R.string.hosted_allowance_unlimited, activity.getString(label), numbers.format(allowance.used))
+                } else {
+                    activity.getString(R.string.hosted_allowance, activity.getString(label), numbers.format(allowance.used), numbers.format(limit))
+                },
+            )
+        }
+        usage.periodEnd?.let { lines.add(activity.getString(R.string.hosted_renews, it)) }
+        hostedUsage.text = lines.joinToString("\n")
+        hostedUsage.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
+    }
 
     private fun saveWindow() {
         prefs.replyWindowSecs = window.text.toString().trim().toIntOrNull() ?: prefs.replyWindowSecs
@@ -101,12 +195,31 @@ class AgentSection(
 
     private fun render(reached: Boolean = true) {
         val name = prefs.agentName
-        status.text = when {
-            !prefs.agentConfig().configured -> activity.getString(R.string.agent_needs_server)
-            !reached -> activity.getString(R.string.agent_server_unreachable)
-            name.isEmpty() -> activity.getString(R.string.agent_not_on_server)
-            !prefs.agentEnabled -> activity.getString(R.string.agent_off, name)
-            else -> activity.getString(R.string.agent_ready, name)
+        val hosted = prefs.agentHosted
+        hostedGroup.visibility = if (hosted) View.VISIBLE else View.GONE
+        status.text = if (hosted) {
+            val notes = mutableListOf(
+                when {
+                    !prefs.agentConfigured -> activity.getString(R.string.hosted_needs_setup)
+                    !reached -> activity.getString(R.string.hosted_unreachable, lastProblem.orEmpty())
+                    name.isEmpty() -> activity.getString(R.string.hosted_not_usable, prefs.hostedName, lastProblem.orEmpty())
+                    !prefs.agentEnabled -> activity.getString(R.string.hosted_off, name)
+                    else -> activity.getString(R.string.agent_ready, name)
+                },
+            )
+            if (prefs.agentConfigured && Endpoint.sendsInTheClear(prefs.hostedEndpoint)) {
+                notes.add(activity.getString(R.string.hosted_in_the_clear))
+            }
+            if (name.isNotEmpty() && prefs.hostedDevMode) notes.add(activity.getString(R.string.hosted_dev_mode))
+            notes.joinToString("\n\n")
+        } else {
+            when {
+                !prefs.agentConfig().configured -> activity.getString(R.string.agent_needs_server)
+                !reached -> activity.getString(R.string.agent_server_unreachable)
+                name.isEmpty() -> activity.getString(R.string.agent_not_on_server)
+                !prefs.agentEnabled -> activity.getString(R.string.agent_off, name)
+                else -> activity.getString(R.string.agent_ready, name)
+            }
         }
         val wantsBubble = prefs.replyBubble
         bubbleNote.setText(

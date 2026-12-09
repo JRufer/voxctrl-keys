@@ -16,8 +16,12 @@ Rules that are easy to break:
   JRufer/VoxCtrl, not here.
 - **Logic goes in `core/` with a JVM test.** `core` must not import
   `android.*`.
-- **One network destination.** `ServerClient` is the only code that opens a
-  connection. No analytics, no logging of audio or text.
+- **Known network destinations only.** `ServerClient` opens every
+  connection to the VoxCtrl server and to a hosted agent the user entered
+  (`HostedAgent`, docs/protocol.md "Hosted agents"); `UpdateCheck` is the only
+  other, to GitHub. No analytics, no logging of audio or text. Multi-user server logic
+  (accounts, plans, metering) never goes in this public repository: it
+  belongs to the hosted service; the keyboard is only its client.
 - **Releases.** Raise `VERSION_NAME` in `gradle.properties` (the only place
   the version is written) and add `docs/release-notes/<version>.md` for every
   change that is going to be released. The signing key is never in the

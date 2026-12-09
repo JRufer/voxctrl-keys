@@ -1,0 +1,439 @@
+package ai.voxctrl.keys.core
+
+import java.security.SecureRandom
+
+/**
+ * A hosted agent service, reached directly with the Runs API (`/v1/runs`):
+ * VoxCtrl's hosted agent, or any service that speaks the same API. See
+ * docs/protocol.md, "Hosted agents".
+ *
+ * Only the turn goes there. Dictation and the reply's speech still go to the
+ * user's VoxCtrl server. The service's key is the phone's; the conversation
+ * id is [sessions]'s, kept in memory only.
+ *
+ * The plain `/v1` routes are used. A service in production mode wants every
+ * request sealed for its attested enclave (`/v2/sealed`), which this version
+ * cannot do yet: [status] reports such a service as needing a newer app
+ * rather than sending it anything.
+ */
+class HostedAgent(
+    private val client: ServerClient,
+    private val sessions: HostedSessions,
+    /** What the user calls it ("Hey Vox, tell …"): the service has no name of its own for the phone. */
+    private val name: String,
+    /** What this phone can do when asked ([LocalTarget]); names and descriptions only, never commands. */
+    private val localTargets: List<LocalTarget> = emptyList(),
+    /** Whether the service said it takes local actions; targets are declared only then. */
+    private val localActions: Boolean = false,
+    private val pollIntervalMs: Long = POLL_INTERVAL_MS,
+    private val pollLimit: Int = POLL_LIMIT,
+) : AgentBackend {
+
+    override fun status(): AgentStatus {
+        val caps = try {
+            client.capabilities()
+        } catch (e: ServerException) {
+            if (e.failure == Failure.UNAUTHORIZED) throw keyRefused(e)
+            throw e
+        }
+        val problem = when {
+            caps.needsSealedTransport -> SEALED_NEEDED
+            !caps.runs -> "This service does not offer the Runs API that VoxCtrl Keys uses."
+            else -> null
+        }
+        // The keyboard composes the field instructions itself, so typing and
+        // rewrites work with any Runs API agent.
+        return AgentStatus(problem == null, name, setOf("type", "rewrite"), caps, problem)
+    }
+
+    override fun turn(
+        input: String,
+        newConversation: Boolean,
+        delivery: TurnDelivery,
+        fieldAccess: Set<String>,
+        context: FieldContext?,
+        onEvent: (AgentEvent) -> Boolean,
+    ): AgentEvent.Done {
+        val (sessionId, fresh) = sessions.forTurn(newConversation)
+        val (composed, instructions) = HostedPrompt.compose(input, delivery, fieldAccess, context)
+        val targets = if (localActions) localTargets else emptyList()
+        val runId = try {
+            client.runCreate(RunsApi.runBody(composed, sessionId, instructions, targets), RunsApi.newIdempotencyKey())
+        } catch (e: ServerException) {
+            if (e.failure == Failure.UNAUTHORIZED) throw keyRefused(e)
+            throw e
+        }
+        if (!onEvent(AgentEvent.Started(runId, fresh))) return finish(stopped())
+
+        val text = StringBuilder()
+        var lastSeq: Long? = null
+        var done: AgentEvent.Done? = null
+        var listening = true
+        var attempts = 0
+        // A dropped stream is picked up again where it left off; after that
+        // the run's status says how it ended.
+        while (done == null && listening && attempts < STREAM_ATTEMPTS) {
+            attempts++
+            try {
+                client.runEvents(runId, lastSeq) { data ->
+                    val fields = Json.parseObject(data) ?: return@runEvents true
+                    (fields["seq"] as? Double)?.toLong()?.let { lastSeq = it }
+                    when (val event = RunsApi.translate(fields, text)) {
+                        null -> true
+                        is AgentEvent.Done -> {
+                            done = event
+                            false
+                        }
+                        else -> onEvent(event).also { listening = it }
+                    }
+                }
+            } catch (e: ServerException) {
+                if (e.failure != Failure.UNREACHABLE && e.failure != Failure.TIMEOUT) throw e
+            }
+        }
+        if (!listening) return finish(stopped())
+        val ending = done ?: poll(runId, text.toString())
+        sessions.touch()
+        onEvent(ending)
+        return ending
+    }
+
+    private fun stopped() = AgentEvent.Done("failed", "", "Stopped listening to the agent.")
+
+    private fun finish(done: AgentEvent.Done): AgentEvent.Done {
+        sessions.touch()
+        return done
+    }
+
+    /** The run's own status, asked until it has ended. */
+    private fun poll(runId: String, text: String): AgentEvent.Done {
+        repeat(pollLimit) {
+            val status = try {
+                client.runStatus(runId)
+            } catch (e: ServerException) {
+                if (e.failure != Failure.UNREACHABLE && e.failure != Failure.TIMEOUT) throw e
+                null
+            }
+            when (status?.status) {
+                "completed" -> return AgentEvent.Done("completed", status.output ?: text, null)
+                "failed" -> return AgentEvent.Done("failed", text, status.error ?: "$name could not finish the turn.")
+                "cancelled", "interrupted" -> return AgentEvent.Done("cancelled", text, null)
+            }
+            Thread.sleep(pollIntervalMs)
+        }
+        return AgentEvent.Done("timeout", text, "$name did not finish the turn in time.")
+    }
+
+    override fun stop(runId: String) = client.runStop(runId)
+
+    override fun approval(runId: String, requestId: String?, generation: Long?, approve: Boolean) =
+        client.runApproval(runId, requestId, generation, approve)
+
+    override fun toolResult(runId: String, requestId: String, ok: Boolean, output: String) =
+        client.runToolResult(runId, requestId, ok, output)
+
+    override fun end() = sessions.end()
+
+    override fun usage(): UsageMeter? = client.usage()
+
+    private fun keyRefused(e: ServerException) = ServerException(
+        Failure.UNAUTHORIZED,
+        "$name did not accept the key" + (e.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "."),
+        e,
+    )
+
+    companion object {
+        const val SEALED_NEEDED =
+            "This service only takes end-to-end encrypted requests, which need a newer VoxCtrl Keys."
+        private const val STREAM_ATTEMPTS = 3
+        private const val POLL_INTERVAL_MS = 1_000L
+        private const val POLL_LIMIT = 120
+    }
+}
+
+/** Something this phone can do for a hosted agent, after the user says yes (design doc 8.7). */
+data class LocalTarget(val name: String, val description: String) {
+    companion object {
+        const val CLIPBOARD = "clipboard"
+
+        /** The targets VoxCtrl Keys offers. */
+        val PHONE = listOf(LocalTarget(CLIPBOARD, "Copy text to the clipboard on the user's phone"))
+    }
+}
+
+/**
+ * The conversation with a hosted agent: a `session_id` that the keyboard and
+ * the assistant sheet share. A new one is made when asked for and after
+ * [idleMs] without a turn, as the VoxCtrl desktop app does. Kept in memory
+ * only.
+ */
+class HostedSessions(
+    private val idleMs: Long = IDLE_MS,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val newId: () -> String = { "voxctrl-" + RunsApi.randomHex(16) },
+) {
+    private var id: String? = null
+    private var lastUsed = 0L
+
+    /** The conversation for the next turn, and whether it is a new one. */
+    @Synchronized
+    fun forTurn(startNew: Boolean): Pair<String, Boolean> {
+        val now = clock()
+        val current = id
+        if (!startNew && current != null && now - lastUsed < idleMs) {
+            lastUsed = now
+            return current to false
+        }
+        return newId().also {
+            id = it
+            lastUsed = now
+        } to true
+    }
+
+    @Synchronized
+    fun touch() {
+        if (id != null) lastUsed = clock()
+    }
+
+    @Synchronized
+    fun end() {
+        id = null
+    }
+
+    companion object {
+        const val IDLE_MS = 30 * 60 * 1000L
+    }
+}
+
+/** What a hosted agent says about itself: `GET /v1/capabilities`. */
+data class HostedCapabilities(
+    val platform: String,
+    /** It takes runs, streams their events, and can stop and approve them. */
+    val runs: Boolean,
+    /** `dev` (a test service, not end-to-end encrypted) or `prod`; null when not said. */
+    val privacyMode: String?,
+    val sealedTransport: Boolean,
+    val localActions: Boolean,
+) {
+    val devMode: Boolean get() = privacyMode == "dev"
+
+    /** A production service wants sealed requests (voxagent M6), which this version cannot make. */
+    val needsSealedTransport: Boolean get() = privacyMode == "prod" && sealedTransport
+
+    companion object {
+        fun parse(body: String): HostedCapabilities? {
+            val fields = Json.parseObject(body) ?: return null
+            val features = fields["features"] as? Map<*, *> ?: emptyMap<String, Any?>()
+            fun on(key: String) = features[key] == true
+            return HostedCapabilities(
+                platform = fields["platform"] as? String ?: "",
+                runs = on("run_submission") && on("run_events_sse") && on("run_stop") && on("run_approval"),
+                privacyMode = fields["privacy_mode"] as? String,
+                sealedTransport = on("sealed_transport"),
+                localActions = on("local_actions"),
+            )
+        }
+    }
+}
+
+/** `GET /v1/runs/{run}`: only what the keyboard reads. */
+data class RunStatus(val status: String, val output: String?, val error: String?) {
+    companion object {
+        fun parse(body: String): RunStatus? {
+            val fields = Json.parseObject(body) ?: return null
+            val status = fields["status"] as? String ?: return null
+            return RunStatus(status, (fields["output"] as? String)?.takeIf { it.isNotEmpty() }, RunsApi.errorText(fields))
+        }
+    }
+}
+
+/** One allowance: used this period, the plan's limit, and what is left. */
+data class Allowance(val used: Long, val limit: Long?, val remaining: Long?) {
+    companion object {
+        fun parse(value: Any?): Allowance? {
+            val fields = value as? Map<*, *> ?: return null
+            val used = (fields["used"] as? Double)?.toLong() ?: 0L
+            val limit = (fields["limit"] as? Double)?.toLong()
+            val remaining = (fields["remaining"] as? Double)?.toLong()
+                ?: limit?.let { (it - used).coerceAtLeast(0) }
+            return Allowance(used, limit, remaining)
+        }
+    }
+}
+
+/** `GET /v1/me/usage`: the plan and its allowances this period. Any part may be missing. */
+data class UsageMeter(
+    val plan: String?,
+    val periodStart: String?,
+    val periodEnd: String?,
+    val turns: Allowance?,
+    val searches: Allowance?,
+    val fetches: Allowance?,
+    val skillsMax: Long?,
+) {
+    companion object {
+        fun parse(body: String): UsageMeter? {
+            val fields = Json.parseObject(body) ?: return null
+            return UsageMeter(
+                plan = fields["plan"] as? String,
+                periodStart = fields["period_start"] as? String,
+                periodEnd = fields["period_end"] as? String,
+                turns = Allowance.parse(fields["turns"]),
+                searches = Allowance.parse(fields["searches"]),
+                fetches = Allowance.parse(fields["fetches"]),
+                skillsMax = (fields["skills_max"] as? Double)?.toLong(),
+            )
+        }
+    }
+}
+
+/**
+ * `usage.updated`: sent once 80% of the month's turns are used, and during
+ * the grace turns after that.
+ */
+data class UsageUpdate(
+    val turnsUsed: Long?,
+    val turnsLimit: Long?,
+    /** Turns still allowed in this conversation after the allowance ran out; null while it has not. */
+    val graceTurnsLeft: Long?,
+    val turnsLeft: Long?,
+    val searchesLeft: Long?,
+    val fetchesLeft: Long?,
+) {
+    companion object {
+        fun parse(fields: Map<String, Any?>): UsageUpdate {
+            fun long(map: Map<*, *>?, key: String) = (map?.get(key) as? Double)?.toLong()
+            val remaining = fields["remaining"] as? Map<*, *>
+            return UsageUpdate(
+                turnsUsed = long(fields, "turns_used"),
+                turnsLimit = long(fields, "turns_limit"),
+                graceTurnsLeft = long(fields, "grace_turns_left"),
+                // An older shape sent the turns left as a bare number.
+                turnsLeft = long(remaining, "turns") ?: long(fields, "remaining"),
+                searchesLeft = long(remaining, "searches"),
+                fetchesLeft = long(remaining, "fetches"),
+            )
+        }
+    }
+}
+
+/** The Runs API's wire format: request bodies and events. */
+object RunsApi {
+    /** VoxCtrl's `MAX_INPUT_CHARS`, which the hosted agent also enforces. */
+    const val MAX_INPUT_CHARS = 20_000
+
+    /** The most a tool result's `output` may carry, in UTF-8 bytes. */
+    const val MAX_TOOL_OUTPUT_BYTES = 4096
+
+    /** Shown for a tool's preview, as in the desktop app. */
+    const val PREVIEW_CHARS = 160
+
+    private val random = SecureRandom()
+
+    fun randomHex(bytes: Int): String {
+        val buf = ByteArray(bytes)
+        random.nextBytes(buf)
+        return buf.joinToString("") { "%02x".format(it) }
+    }
+
+    /** `voxctrl-<32 hex>`, as the desktop app sends. */
+    fun newIdempotencyKey(): String = "voxctrl-" + randomHex(16)
+
+    fun runBody(input: String, sessionId: String, instructions: String, targets: List<LocalTarget>): String {
+        val body = StringBuilder()
+        body.append("{\"input\":").append(Json.quote(input))
+        body.append(",\"session_id\":").append(Json.quote(sessionId))
+        body.append(",\"instructions\":").append(Json.quote(instructions))
+        if (targets.isNotEmpty()) {
+            body.append(",\"local_targets\":[")
+            targets.forEachIndexed { i, t ->
+                if (i > 0) body.append(',')
+                body.append("{\"name\":").append(Json.quote(t.name))
+                body.append(",\"description\":").append(Json.quote(t.description)).append('}')
+            }
+            body.append(']')
+        }
+        return body.append('}').toString()
+    }
+
+    /** `once` or `deny`: never anything broader. */
+    fun approvalBody(requestId: String?, generation: Long?, approve: Boolean): String {
+        val body = StringBuilder("{")
+        if (requestId != null) body.append("\"request_id\":").append(Json.quote(requestId)).append(',')
+        if (generation != null) body.append("\"execution_generation\":").append(generation).append(',')
+        return body.append("\"choice\":\"").append(if (approve) "once" else "deny").append("\"}").toString()
+    }
+
+    fun toolResultBody(requestId: String, ok: Boolean, output: String): String =
+        "{\"request_id\":${Json.quote(requestId)},\"ok\":$ok,\"output\":${Json.quote(cutBytes(output, MAX_TOOL_OUTPUT_BYTES))}}"
+
+    /** [text] cut to at most [max] UTF-8 bytes, never inside a character. */
+    fun cutBytes(text: String, max: Int): String {
+        if (text.toByteArray(Charsets.UTF_8).size <= max) return text
+        var bytes = 0
+        var end = 0
+        while (end < text.length) {
+            val cp = text.codePointAt(end)
+            val size = String(Character.toChars(cp)).toByteArray(Charsets.UTF_8).size
+            if (bytes + size > max) break
+            bytes += size
+            end += Character.charCount(cp)
+        }
+        return text.substring(0, end)
+    }
+
+    /**
+     * One Runs API event as a step the keyboard acts on; null for the ones it
+     * has no use for. Reply text is collected into [text] as it arrives.
+     * These are the desktop app's rules (`translate` in `voxctrl-agent`).
+     */
+    fun translate(event: Map<String, Any?>, text: StringBuilder): AgentEvent? {
+        fun field(key: String) = event[key] as? String ?: ""
+        return when (event["event"]) {
+            "run.started" -> AgentEvent.Started(
+                field("run_id"),
+                event["conversation_new"] == true,
+                devMode = event["dev_mode"] == true,
+            )
+            "message.delta" -> {
+                val delta = field("delta")
+                if (delta.isEmpty()) return null
+                text.append(delta)
+                AgentEvent.Delta(delta)
+            }
+            "tool.started" -> AgentEvent.Tool(field("tool"), cut(field("preview"), PREVIEW_CHARS))
+            "approval.request" -> AgentEvent.Approval(
+                listOf("prompt_id", "request_id", "id").firstNotNullOfOrNull { (event[it] as? String)?.takeIf(String::isNotEmpty) },
+                listOf("execution_generation", "generation").firstNotNullOfOrNull { (event[it] as? Double)?.toLong() },
+                field("command"),
+                field("description"),
+            )
+            "local_action.request" -> {
+                val id = field("request_id").takeIf { it.isNotEmpty() } ?: return null
+                AgentEvent.LocalAction(id, field("target"), field("text"))
+            }
+            "usage.updated" -> AgentEvent.Usage(UsageUpdate.parse(event))
+            "run.completed" -> AgentEvent.Done(
+                "completed",
+                (event["output"] as? String)?.takeIf { it.isNotEmpty() } ?: text.toString(),
+                null,
+            )
+            "run.failed" -> AgentEvent.Done("failed", text.toString(), errorText(event) ?: "The agent could not finish the turn.")
+            "run.cancelled", "run.interrupted" -> AgentEvent.Done("cancelled", text.toString(), null)
+            else -> null
+        }
+    }
+
+    /** `error` as a string or as `{message}`. */
+    fun errorText(fields: Map<String, Any?>): String? = when (val e = fields["error"]) {
+        is String -> e.takeIf { it.isNotEmpty() }
+        is Map<*, *> -> (e["message"] as? String)?.takeIf { it.isNotEmpty() }
+        else -> null
+    }
+
+    private fun cut(text: String, max: Int): String {
+        val flat = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        if (flat.codePointCount(0, flat.length) <= max) return flat
+        return flat.substring(0, flat.offsetByCodePoints(0, max - 1)) + "…"
+    }
+}

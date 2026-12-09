@@ -12,9 +12,11 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
   on (they are off by default). That request says the app's name and version
   and nothing else. See [Updates](./updates.md).
 - **What you say to the AI agent goes to your server too**, and from there to
-  the agent your server is set up with. Nothing is sent to an agent unless you
-  say the wake word and its name, reply while the button is green, or use the
-  phone-assistant sheet.
+  the agent your server is set up with. Or, if you choose a hosted agent in
+  the settings, straight to that service (the one other place the app can
+  talk to; see [Hosted agents](#hosted-agents)). Nothing is sent to an agent
+  unless you say the wake word and its name, reply while the button is green,
+  or use the phone-assistant sheet.
 - **Audio is held in memory** while you dictate and sent once you stop (and,
   with live text on, while you speak). It is never written to the phone's
   storage.
@@ -68,6 +70,30 @@ itself, which keeps its own record of every conversation, as it does for any
 chat. On the phone nothing of it is stored: the reply is on screen and in
 memory until the panel closes. Spoken replies are held in memory while they
 play.
+
+## Hosted agents
+
+With **A hosted agent** chosen in Settings → AI agent, agent turns go to the
+address entered there instead of to your server. The requests are listed in
+[Server Protocol](./protocol.md#hosted-agents). What goes to the service:
+
+- your key for it, in `Authorization`, and the `voxctrl-keys` User-Agent; no
+  client id and nothing else that identifies the phone;
+- what you said to the agent, with the instructions the keyboard adds, and,
+  when you ask it to write into or rewrite the field you are in, that field's
+  text (never from a password field), exactly as with the server's agent;
+- a random conversation id, kept in memory only, and the one local action the
+  phone offers (copy to clipboard), by name;
+- your yes or no to its approvals, and whether a local action you approved
+  worked.
+
+The key is stored encrypted with a key held in the Android Keystore, like the
+server's API key, and is not backed up. The service keeps the conversation
+under its own policy. The plain requests are protected only by HTTPS: a
+service that says it is a test service is shown as **not end-to-end
+encrypted**, and one in production mode, which only takes requests sealed for
+its attested enclave, is not sent anything by this version. An address
+without `https://` on the public internet is warned about in the settings.
 
 **GitHub** hears from the app only for updates: one request to
 `api.github.com` per check, and the download when you press Install. See

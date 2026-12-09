@@ -160,6 +160,62 @@
         <TextView style="@style/SettingsHeading" android:text="@string/section_agent" />
         <TextView style="@style/SettingsBody" android:text="@string/agent_intro" />
         <TextView android:id="@+id/agent_status" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+
+        <!-- Which agent: the one behind the VoxCtrl server, or a hosted one reached directly. -->
+        <TextView style="@style/SettingsLabel" android:text="@string/agent_provider" />
+        <RadioGroup
+            android:id="@+id/agent_provider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <RadioButton
+                android:id="@+id/agent_provider_server"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/agent_provider_server"
+                android:textSize="16sp" />
+            <RadioButton
+                android:id="@+id/agent_provider_hosted"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/agent_provider_hosted"
+                android:textSize="16sp" />
+        </RadioGroup>
+        <LinearLayout
+            android:id="@+id/hosted_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <TextView style="@style/SettingsBody" android:text="@string/hosted_intro" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_address" android:text="@string/hosted_address" />
+            <EditText
+                android:id="@+id/edit_hosted_address"
+                style="@style/SettingsField"
+                android:hint="@string/hosted_address_hint"
+                android:importantForAutofill="no"
+                android:inputType="textUri" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_key" android:text="@string/hosted_key" />
+            <EditText
+                android:id="@+id/edit_hosted_key"
+                style="@style/SettingsField"
+                android:importantForAutofill="no"
+                android:inputType="textPassword" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_name" android:text="@string/hosted_name" />
+            <EditText
+                android:id="@+id/edit_hosted_name"
+                style="@style/SettingsField"
+                android:importantForAutofill="no"
+                android:inputType="textCapWords"
+                android:maxLength="40" />
+            <TextView style="@style/SettingsBody" android:text="@string/hosted_name_note" />
+            <LinearLayout style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_hosted_check" style="@style/SettingsButton" android:text="@string/save_and_test" />
+            </LinearLayout>
+            <TextView android:id="@+id/hosted_usage" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+        </LinearLayout>
         <Switch
             android:id="@+id/switch_agent"
             android:layout_width="match_parent"

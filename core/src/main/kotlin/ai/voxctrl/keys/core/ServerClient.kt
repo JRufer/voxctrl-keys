@@ -104,6 +104,10 @@ data class AgentStatus(
      * `rewrite` from VoxCtrl 1.0.3. Empty for an older server.
      */
     val deliver: Set<String> = emptySet(),
+    /** For a hosted agent: what it said about itself. Null for the agent behind a VoxCtrl server. */
+    val hosted: HostedCapabilities? = null,
+    /** Why the agent cannot be used although it answered (a newer app is needed, say); null otherwise. */
+    val problem: String? = null,
 )
 
 /** The text already in the field and where the cursor is (characters), sent so the agent can finish it. */
@@ -123,7 +127,11 @@ sealed class TurnDelivery {
 /** One step of a conversation turn with the agent, as the server streams it. */
 sealed class AgentEvent {
     /** The agent accepted the turn. */
-    data class Started(val runId: String, val newConversation: Boolean) : AgentEvent()
+    /**
+     * The agent accepted the turn. [devMode] is a hosted agent saying it is a
+     * test service whose messages are not end-to-end encrypted.
+     */
+    data class Started(val runId: String, val newConversation: Boolean, val devMode: Boolean = false) : AgentEvent()
 
     /** The agent started using a tool. */
     data class Tool(val tool: String, val preview: String) : AgentEvent()
@@ -138,6 +146,16 @@ sealed class AgentEvent {
         val command: String,
         val description: String,
     ) : AgentEvent()
+
+    /**
+     * A hosted agent asks to run [target], one of the local targets this
+     * phone declared, with [text]. It shares [requestId] with the
+     * [Approval] asked for it: run it only after a yes, then report back.
+     */
+    data class LocalAction(val requestId: String, val target: String, val text: String) : AgentEvent()
+
+    /** A hosted agent's allowance is running low, or used up with grace turns left. */
+    data class Usage(val update: UsageUpdate) : AgentEvent()
 
     /** The turn is over. [status] is `completed`, `failed`, `cancelled` or `timeout`. */
     data class Done(val status: String, val text: String, val error: String?) : AgentEvent()
@@ -167,7 +185,8 @@ sealed class AgentEvent {
 /**
  * The keyboard's side of the VoxCtrl client contract (docs/protocol.md).
  *
- * It talks to exactly one host, the one in [config], and to nothing else. It
+ * Each instance talks to exactly one host, the one in [config], and to
+ * nothing else: the VoxCtrl server, or a hosted agent ([HostedAgent]). It
  * keeps no audio and no text: each call holds its data for the length of the
  * request. Calls block, so run them off the main thread.
  */
@@ -409,6 +428,100 @@ class ServerClient(
         if (response.status != 200 && response.status != 404 && response.status != 501) throw errorFor(response)
     }
 
+    // ── A hosted agent's Runs API (docs/protocol.md, "Hosted agents") ─────────
+
+    /**
+     * What a hosted agent says about itself: `GET /v1/capabilities`. 401 or
+     * 403 means the key was not accepted.
+     */
+    fun capabilities(): HostedCapabilities {
+        requireUsable()
+        val response = get(Endpoint.apiUrl(config.endpoint, "capabilities"), withKey = true)
+        if (response.status != 200) throw errorFor(response)
+        return HostedCapabilities.parse(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about itself could not be read.")
+    }
+
+    /**
+     * Starts a run: `POST /v1/runs` with [body] (built by [HostedAgent]) and
+     * an `Idempotency-Key`, so a retry after a dropped connection never runs
+     * a turn twice. Returns the run's id.
+     */
+    fun runCreate(body: String, idempotencyKey: String): String {
+        requireUsable()
+        val response = send(
+            Endpoint.apiUrl(config.endpoint, "runs"),
+            "POST",
+            true,
+            "application/json",
+            body.toByteArray(Charsets.UTF_8),
+            mapOf("Idempotency-Key" to idempotencyKey),
+        )
+        if (response.status !in 200..299) throw errorFor(response)
+        val id = Json.parseObject(response.body)?.get("run_id") as? String
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent accepted the turn but gave no run id.")
+        return pathPart(id)
+    }
+
+    /**
+     * Follows a run's events: `GET /v1/runs/{run}/events`, server-sent events.
+     * [afterSeq] resumes after that event (`Last-Event-ID`). Each event's JSON
+     * goes to [onData] until it answers false or the stream ends.
+     */
+    fun runEvents(runId: String, afterSeq: Long?, onData: (String) -> Boolean) {
+        requireUsable()
+        val headers = if (afterSeq == null) emptyMap() else mapOf("Last-Event-ID" to afterSeq.toString())
+        val response = stream(Endpoint.apiUrl(config.endpoint, "runs/${pathPart(runId)}/events"), null, headers, onData)
+        if (response.status != 200) throw errorFor(response)
+    }
+
+    /** Where a run is: `GET /v1/runs/{run}`, for when its event stream closed early. */
+    fun runStatus(runId: String): RunStatus {
+        requireUsable()
+        val response = get(Endpoint.apiUrl(config.endpoint, "runs/${pathPart(runId)}"), withKey = true)
+        if (response.status != 200) throw errorFor(response)
+        return RunStatus.parse(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about the turn could not be read.")
+    }
+
+    /** `POST /v1/runs/{run}/stop`. */
+    fun runStop(runId: String) {
+        requireUsable()
+        val response = postJson(Endpoint.apiUrl(config.endpoint, "runs/${pathPart(runId)}/stop"), "{}")
+        if (response.status !in 200..299) throw errorFor(response)
+    }
+
+    /**
+     * `POST /v1/runs/{run}/approval`: `once` or `deny`, never anything broader.
+     */
+    fun runApproval(runId: String, requestId: String?, generation: Long?, approve: Boolean) {
+        requireUsable()
+        val response = postJson(
+            Endpoint.apiUrl(config.endpoint, "runs/${pathPart(runId)}/approval"),
+            RunsApi.approvalBody(requestId, generation, approve),
+        )
+        if (response.status !in 200..299) throw errorFor(response)
+    }
+
+    /** `POST /v1/runs/{run}/tool_result`: what a local action did on this phone. */
+    fun runToolResult(runId: String, requestId: String, ok: Boolean, output: String) {
+        requireUsable()
+        val response = postJson(
+            Endpoint.apiUrl(config.endpoint, "runs/${pathPart(runId)}/tool_result"),
+            RunsApi.toolResultBody(requestId, ok, output),
+        )
+        if (response.status !in 200..299) throw errorFor(response)
+    }
+
+    /** The plan's allowance, used and left: `GET /v1/me/usage`. */
+    fun usage(): UsageMeter {
+        requireUsable()
+        val response = get(Endpoint.apiUrl(config.endpoint, "me/usage"), withKey = true)
+        if (response.status != 200) throw errorFor(response)
+        return UsageMeter.parse(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about usage could not be read.")
+    }
+
     /**
      * The server's text-to-speech for [text]: `POST /v1/audio/speech`, a WAV
      * file back. With [agentVoice], in the voice the VoxCtrl desktop app
@@ -482,8 +595,21 @@ class ServerClient(
      * `data` of each to [onData] until it answers false or the stream ends.
      * An error answer is returned with its body, as [send] would.
      */
-    private fun stream(url: String, payload: ByteArray, onData: (String) -> Boolean): Response =
-        exchange(url, "POST", true, "application/json", payload, emptyMap(), "text/event-stream") { status, body ->
+    private fun stream(
+        url: String,
+        payload: ByteArray?,
+        headers: Map<String, String> = emptyMap(),
+        onData: (String) -> Boolean,
+    ): Response =
+        exchange(
+            url,
+            if (payload == null) "GET" else "POST",
+            true,
+            if (payload == null) null else "application/json",
+            payload,
+            headers,
+            "text/event-stream",
+        ) { status, body ->
             if (status != 200) return@exchange Response(status, String(body.readBytes(), Charsets.UTF_8))
             val data = StringBuilder()
             val reader = body.bufferedReader(Charsets.UTF_8)
@@ -585,6 +711,9 @@ class ServerClient(
                 message ?: "The API key was not accepted. Paste the server's pairing code again.",
             )
             503 -> ServerException(Failure.BUSY, message ?: "The server is busy. Try again in a moment.")
+            // A hosted agent answers 429 both when it is busy and when the plan's
+            // allowance is used up; its message says which (voxagent, D-13).
+            429 -> ServerException(Failure.BUSY, message ?: "The agent is busy. Try again in a moment.")
             else -> ServerException(Failure.SERVER_ERROR, message ?: "The server answered with an error (HTTP ${response.status}).")
         }
     }

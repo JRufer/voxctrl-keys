@@ -82,7 +82,7 @@ class VoxKeyboardService : InputMethodService() {
     private var online: Boolean? = null
     private var lastProbeAt = 0L
 
-    /** The conversation with the server's AI agent (Hermes), when it has one. */
+    /** The conversation with the AI agent, when there is one. */
     private lateinit var conversation: AgentConversation
     private var bubble: ReplyBubble? = null
 
@@ -666,7 +666,7 @@ class VoxKeyboardService : InputMethodService() {
 
     // ── The AI agent ──────────────────────────────────────────────────────────
 
-    private fun agentName() = prefs.agentName.ifBlank { "Hermes" }
+    private fun agentName() = prefs.agentName.ifBlank { Prefs.DEFAULT_AGENT_NAME }
 
     /** A dictation that was going to the agent came to nothing: the reply window gets a little longer. */
     private fun endReplyDictation() {
@@ -739,9 +739,14 @@ class VoxKeyboardService : InputMethodService() {
                 ServerException(Failure.UNREACHABLE, e.message ?: "", e)
             }
             // While there, ask whether the server has an AI agent and what it is called.
-            val agent = if (failure == null) {
+            // A hosted agent is asked directly, the server's agent only once the server answered.
+            val agent = if (failure == null || prefs.agentHosted) {
                 try {
-                    ServerClient(prefs.agentConfig(), readTimeoutMs = PROBE_READ_TIMEOUT_MS).agentStatus()
+                    if (prefs.agentConfigured) {
+                        prefs.agentBackend(AgentConversation.SOURCE_KEYS, PROBE_READ_TIMEOUT_MS).status()
+                    } else {
+                        ai.voxctrl.keys.core.AgentStatus(false, "")
+                    }
                 } catch (_: Exception) {
                     null // keep what was known; the next probe asks again
                 }
@@ -749,10 +754,7 @@ class VoxKeyboardService : InputMethodService() {
                 null
             }
             main.post {
-                if (agent != null) {
-                    prefs.agentName = if (agent.available) agent.name.ifBlank { "Hermes" } else ""
-                    prefs.agentDeliver = agent.deliver
-                }
+                if (agent != null) prefs.rememberAgent(agent)
                 online = failure == null
                 // Only a bar at rest is updated; a dictation in progress finds out for itself.
                 val atRest = state is BarState.Idle || state is BarState.Problem ||

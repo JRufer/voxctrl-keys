@@ -1,6 +1,12 @@
 package ai.voxctrl.keys
 
+import ai.voxctrl.keys.core.AgentBackend
 import ai.voxctrl.keys.core.BarLayout
+import ai.voxctrl.keys.core.Endpoint
+import ai.voxctrl.keys.core.HostedAgent
+import ai.voxctrl.keys.core.LocalTarget
+import ai.voxctrl.keys.core.ServerAgent
+import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.KeyboardPlacement
 import ai.voxctrl.keys.core.RecognitionPrompt
 import ai.voxctrl.keys.core.ServerConfig
@@ -106,7 +112,81 @@ class Prefs(context: Context) {
      */
     fun agentConfig() = ServerConfig(endpoint, apiKey, fingerprint, clientId = clientId)
 
-    /** Send "Hey Vox, send this to Hermes" to the server's agent. Only matters when the server has one. */
+    /**
+     * Where agent turns go: false for the agent behind the VoxCtrl server,
+     * true for a hosted agent service the phone talks to directly.
+     */
+    var agentHosted: Boolean
+        get() = prefs.getString(AGENT_PROVIDER, PROVIDER_SERVER) == PROVIDER_HOSTED
+        set(value) = prefs.edit().putString(AGENT_PROVIDER, if (value) PROVIDER_HOSTED else PROVIDER_SERVER).apply()
+
+    /** The hosted agent's `/v1` address, or empty. */
+    var hostedEndpoint: String
+        get() = prefs.getString(HOSTED_ENDPOINT, "") ?: ""
+        set(value) = prefs.edit().putString(HOSTED_ENDPOINT, Endpoint.normalizeHosted(value)).apply()
+
+    /** The hosted agent's key (an access token), encrypted like [apiKey]. */
+    var hostedKey: String?
+        get() = prefs.getString(HOSTED_KEY, null)?.let { decrypt(it) }
+        set(value) {
+            val stored = value?.trim()?.takeIf { it.isNotEmpty() }?.let { encrypt(it) }
+            prefs.edit().putString(HOSTED_KEY, stored).apply()
+        }
+
+    /** What the user calls the hosted agent ("Hey Vox, tell …"). */
+    var hostedName: String
+        get() = prefs.getString(HOSTED_NAME, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_HOSTED_NAME
+        set(value) = prefs.edit().putString(HOSTED_NAME, value.trim()).apply()
+
+    /** Whether the hosted agent last said it takes local actions; targets are declared only then. */
+    var hostedLocalActions: Boolean
+        get() = prefs.getBoolean(HOSTED_LOCAL_ACTIONS, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_LOCAL_ACTIONS, value).apply()
+
+    /** Whether the hosted agent last said it is a test service (not end-to-end encrypted). */
+    var hostedDevMode: Boolean
+        get() = prefs.getBoolean(HOSTED_DEV_MODE, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_DEV_MODE, value).apply()
+
+    /** The hosted agent's address and key: a [ServerClient] config, with no pin and no client id. */
+    fun hostedConfig() = ServerConfig(hostedEndpoint, hostedKey, null)
+
+    /** True when the chosen kind of agent has somewhere to send turns. */
+    val agentConfigured: Boolean
+        get() = if (agentHosted) hostedEndpoint.isNotBlank() else agentConfig().configured
+
+    /**
+     * Where agent turns go, as chosen in Settings → AI agent. [source] is
+     * `keys` or `assistant`. Speech for the replies comes from the VoxCtrl
+     * server either way ([agentConfig]).
+     */
+    fun agentBackend(source: String, readTimeoutMs: Int = ServerClient.READ_TIMEOUT_MS): AgentBackend =
+        if (agentHosted) {
+            HostedAgent(
+                ServerClient(hostedConfig(), readTimeoutMs = readTimeoutMs),
+                HostedConversation.sessions,
+                hostedName,
+                LocalTarget.PHONE,
+                hostedLocalActions,
+            )
+        } else {
+            ServerAgent(ServerClient(agentConfig(), readTimeoutMs = readTimeoutMs), source)
+        }
+
+    /**
+     * Saves what an agent said about itself: its name (empty when there is
+     * none to talk to) and what its replies may be for.
+     */
+    fun rememberAgent(status: ai.voxctrl.keys.core.AgentStatus) {
+        agentName = if (status.available) status.name.ifBlank { DEFAULT_AGENT_NAME } else ""
+        agentDeliver = status.deliver
+        status.hosted?.let {
+            hostedLocalActions = it.localActions
+            hostedDevMode = it.devMode
+        }
+    }
+
+    /** Send "Hey Vox, send this to …" to the agent. Only matters when there is one. */
     var agentEnabled: Boolean
         get() = prefs.getBoolean(AGENT_ENABLED, true)
         set(value) = prefs.edit().putBoolean(AGENT_ENABLED, value).apply()
@@ -197,32 +277,54 @@ class Prefs(context: Context) {
             null
         }
 
-    private companion object {
-        const val ENDPOINT = "endpoint"
-        const val FINGERPRINT = "fingerprint"
-        const val API_KEY = "api_key_sealed"
-        const val LIVE_TEXT = "live_text"
-        const val LANGUAGE = "language"
-        const val VOCABULARY = "vocabulary"
-        const val PILL_POSITION = "pill_position"
-        const val HAND = "keyboard_hand"
-        const val CLICK_STRENGTH = "key_click_strength"
-        const val VOICE_ISOLATION = "voice_isolation"
-        const val CLIENT_ID = "client_id"
-        const val AGENT_ENABLED = "agent_enabled"
-        const val AGENT_NAME = "agent_name"
-        const val AGENT_DELIVER = "agent_deliver"
-        const val REPLY_WINDOW = "agent_reply_window_secs"
-        const val SPEAK_REPLIES = "agent_speak_replies"
-        const val REPLY_BUBBLE = "agent_reply_bubble"
-        const val ASSISTANT = "assistant_enabled"
-        const val AUTO_UPDATE = "update_check_automatically"
-        const val LAST_UPDATE_CHECK = "update_last_check"
-        const val UPDATE_AVAILABLE = "update_available"
+    companion object {
+        /** The name used when an agent gives none: never a product's name. */
+        const val DEFAULT_AGENT_NAME = "Agent"
+        const val DEFAULT_HOSTED_NAME = "Agent"
 
-        const val KEYSTORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "voxctrl_keys_api_key"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val IV_BYTES = 12
+        private const val ENDPOINT = "endpoint"
+        private const val FINGERPRINT = "fingerprint"
+        private const val API_KEY = "api_key_sealed"
+        private const val LIVE_TEXT = "live_text"
+        private const val LANGUAGE = "language"
+        private const val VOCABULARY = "vocabulary"
+        private const val PILL_POSITION = "pill_position"
+        private const val HAND = "keyboard_hand"
+        private const val CLICK_STRENGTH = "key_click_strength"
+        private const val VOICE_ISOLATION = "voice_isolation"
+        private const val CLIENT_ID = "client_id"
+        private const val AGENT_ENABLED = "agent_enabled"
+        private const val AGENT_NAME = "agent_name"
+        private const val AGENT_DELIVER = "agent_deliver"
+        private const val REPLY_WINDOW = "agent_reply_window_secs"
+        private const val SPEAK_REPLIES = "agent_speak_replies"
+        private const val REPLY_BUBBLE = "agent_reply_bubble"
+        private const val ASSISTANT = "assistant_enabled"
+        private const val AUTO_UPDATE = "update_check_automatically"
+        private const val LAST_UPDATE_CHECK = "update_last_check"
+        private const val UPDATE_AVAILABLE = "update_available"
+
+        private const val AGENT_PROVIDER = "agent_provider"
+        private const val PROVIDER_SERVER = "server"
+        private const val PROVIDER_HOSTED = "hosted"
+        private const val HOSTED_ENDPOINT = "hosted_endpoint"
+        private const val HOSTED_KEY = "hosted_key_sealed"
+        private const val HOSTED_NAME = "hosted_name"
+        private const val HOSTED_LOCAL_ACTIONS = "hosted_local_actions"
+        private const val HOSTED_DEV_MODE = "hosted_dev_mode"
+
+        private const val KEYSTORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "voxctrl_keys_api_key"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val IV_BYTES = 12
     }
+}
+
+/**
+ * The conversation with a hosted agent, shared by the keyboard and the
+ * assistant sheet for as long as the app's process lives. Never written to
+ * storage: a restarted app starts a new conversation.
+ */
+object HostedConversation {
+    val sessions = ai.voxctrl.keys.core.HostedSessions()
 }

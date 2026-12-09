@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 /**
  * The phone-assistant sheet. Called up with the phone's assistant shortcut,
  * it listens straight away and sends everything said to the AI agent behind
- * the user's VoxCtrl server: no "Hey Vox", no "tell Hermes". The reply is
+ * the user's VoxCtrl server: no "Hey Vox", no "tell the agent". The reply is
  * spoken and shown, and the sheet listens again for an answer.
  *
  * As everywhere in this app, the microphone is open only while the sheet
@@ -115,22 +115,26 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
             return
         }
         say(R.string.assistant_checking)
-        val config = prefs.agentConfig()
+        if (!prefs.agentConfigured) {
+            say(R.string.assistant_no_hosted_agent)
+            return
+        }
+        val backend = prefs.agentBackend(AgentConversation.SOURCE_ASSISTANT, readTimeoutMs = 6_000)
         network.execute {
             val agent = try {
-                ServerClient(config, readTimeoutMs = 6_000).agentStatus()
+                backend.status()
             } catch (_: Exception) {
                 null
             }
             main.post {
                 when {
-                    agent == null -> say(R.string.cant_reach_server)
+                    agent == null -> say(if (prefs.agentHosted) R.string.cant_reach_hosted_agent else R.string.cant_reach_server)
                     !agent.available -> {
-                        prefs.agentName = ""
-                        say(R.string.assistant_no_agent)
+                        prefs.rememberAgent(agent)
+                        say(if (prefs.agentHosted) R.string.assistant_no_hosted_agent else R.string.assistant_no_agent)
                     }
                     else -> {
-                        prefs.agentName = agent.name.ifBlank { "Hermes" }
+                        prefs.rememberAgent(agent)
                         startListening()
                     }
                 }
@@ -250,7 +254,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
     private fun onAgentState(ui: AgentUi) {
         panel?.render(ui)
-        val agent = prefs.agentName.ifBlank { "Hermes" }
+        val agent = prefs.agentName.ifBlank { Prefs.DEFAULT_AGENT_NAME }
         mic?.backgroundTintList = null
         when (ui) {
             is AgentUi.Hidden -> if (recorder == null && !busy) say(R.string.assistant_tap_to_speak)

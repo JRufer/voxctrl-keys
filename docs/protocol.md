@@ -29,9 +29,10 @@ this page (and probably the code) has a bug. See
 9. [Pairing codes](#pairing-codes)
 10. [Encryption and pinning](#encryption-and-pinning)
 11. [Agent conversations](#agent-conversations)
-12. [What the keyboard does not use](#what-the-keyboard-does-not-use)
-13. [Differences from the desktop client](#differences-from-the-desktop-client)
-14. [Not the server: GitHub](#not-the-server-github)
+12. [Hosted agents](#hosted-agents)
+13. [What the keyboard does not use](#what-the-keyboard-does-not-use)
+14. [Differences from the desktop client](#differences-from-the-desktop-client)
+15. [Not the server: GitHub](#not-the-server-github)
 
 ---
 
@@ -49,8 +50,12 @@ this page (and probably the code) has a bug. See
 | `POST /v1/agent/turns` | Yes, plus client id | One turn with the agent | A server-sent event stream; see [Agent conversations](#agent-conversations) |
 | `POST /v1/agent/turns/{run}/stop` | Yes, plus client id | Stopping a run | 200 |
 | `POST /v1/agent/turns/{run}/approval` | Yes, plus client id | Answering an approval | 200 |
-| `DELETE /v1/agent/conversation` | Yes, plus client id | "Done with Hermes" | 200; 404 or 501 are not errors |
+| `DELETE /v1/agent/conversation` | Yes, plus client id | "Done with" the agent | 200; 404 or 501 are not errors |
 | `POST /v1/audio/speech` | Yes | Reading a reply aloud | 200 with a 16-bit PCM WAV file |
+
+With a hosted agent chosen, agent turns go to that service instead, and the
+`/v1/agent/*` routes are not used; see [Hosted agents](#hosted-agents).
+Dictation and speech stay on the VoxCtrl server.
 
 Minimum server version: **0.9.0** (`Compatibility.MIN_SERVER_VERSION`), the
 first release with `voxctrl-server`. A server whose `/health` reports an older
@@ -376,6 +381,98 @@ with none shared, or on an older server that ignores the field, they are the
 server's defaults. The keyboard names no engine or voice itself. Only 16-bit PCM, mono or stereo, is
 played; anything else is skipped and the reply stays on screen.
 
+## Hosted agents
+
+From 0.8.0, Settings → AI agent can send agent turns straight to a hosted
+agent service instead of the agent behind the VoxCtrl server: VoxCtrl's hosted
+agent (voxagent, in the private `JRufer/voxctrl-cloud` repository, design doc
+Sections 6.2, 8.7 and 10), or any service that speaks the same **Runs API**
+that Hermes and the desktop app's direct agent connection use. This is a
+second host, entered in the settings with its own key; nothing about it goes
+through or to the VoxCtrl server. All multi-user logic (accounts, plans,
+metering, isolation) is the service's; the keyboard is only a client.
+
+`HostedAgent` (core) makes these calls through `ServerClient`, with
+`Authorization: Bearer <key>` and no client id. The address is tidied by
+`Endpoint.normalizeHosted`: `https://` unless a scheme is typed, and `/v1`
+when there is no path.
+
+| Request | Used for | Relies on |
+|---|---|---|
+| `GET /v1/capabilities` | Settings check, and each status check | `features.run_submission`, `run_events_sse`, `run_stop`, `run_approval` all true. `privacy_mode` (`dev` or `prod`), `features.sealed_transport`, `features.local_actions`. 401/403 means the key was refused (also when the plan cannot be read: `error.type` `entitlement`) |
+| `POST /v1/runs` | Starting a turn | `202 {"run_id"}`; the id must be letters, digits, `-` and `_` |
+| `GET /v1/runs/{run}/events` | Following it | Server-sent events, below |
+| `GET /v1/runs/{run}` | When the stream closed without an end | `status`, `output`, `error` |
+| `POST /v1/runs/{run}/stop` | Stopping it | 2xx |
+| `POST /v1/runs/{run}/approval` | Answering an approval | 2xx |
+| `POST /v1/runs/{run}/tool_result` | Reporting a local action | 2xx |
+| `GET /v1/me/usage` | The usage meter in the settings | Any of `plan`, `period_start`, `period_end`, `turns`/`searches`/`fetches` as `{used, limit, remaining}`, `skills_max`; missing parts are left out |
+
+"Done with …" does not call the service: the next turn simply starts a new
+`session_id`.
+
+**Starting a turn.** `POST /v1/runs` with an `Idempotency-Key: voxctrl-<32 hex>`
+header (a retry never runs a turn twice) and
+
+```json
+{"input": "…", "session_id": "voxctrl-<32 hex>", "instructions": "…",
+ "local_targets": [{"name": "clipboard", "description": "Copy text to the clipboard on the user's phone"}]}
+```
+
+- `session_id` is the conversation (`HostedSessions`): made by the phone,
+  shared by the keyboard and the assistant sheet, kept in memory only, and
+  replaced on "new conversation", "done with …", or after 30 minutes without
+  a turn, as the desktop app does.
+- `input` and `instructions` are composed by `HostedPrompt` in the desktop
+  app's words (`voxctrl-agent`'s `DEFAULT_INSTRUCTIONS`, `TYPE_INSTRUCTIONS`,
+  `REWRITE_INSTRUCTIONS`, field-access instructions and field context), so
+  typing into the field, `[[type]]`, `[[rewrite]]` and "finish this for me"
+  work exactly as through a VoxCtrl server.
+- `local_targets` (names and descriptions, never commands) is sent only when
+  the service lists `local_actions`.
+
+**Events.** Each `data:` line is a JSON object with `event` and `seq`. The
+keyboard keeps the last `seq` and, if the stream drops, reconnects up to twice
+with `Last-Event-ID`; after that it asks `GET /v1/runs/{run}` once a second
+(for up to two minutes) until the run has ended. The read timeout is 35
+seconds (voxagent sends a keep-alive every 15).
+
+| `event` | Becomes |
+|---|---|
+| `run.started` | `Started`; `dev_mode: true` shows "Test service: not end-to-end encrypted" on the panel |
+| `message.delta` | `Delta` (`delta`; empty ones are skipped) |
+| `tool.started` | `Tool` (`tool`, `preview` cut to 160 characters) |
+| `approval.request` | `Approval` (`request_id`, `execution_generation`, `command`, `description`) |
+| `local_action.request` | `LocalAction` (`request_id`, `target`, `text`); see below |
+| `usage.updated` | `Usage`: `turns_used`, `turns_limit`, `grace_turns_left`, `remaining.{turns,searches,fetches}` |
+| `run.completed` | `Done` completed, with `output` (or the deltas) |
+| `run.failed` | `Done` failed, with `error` (string or `{message}`) |
+| `run.cancelled`, `run.interrupted` | `Done` cancelled |
+
+Anything else (`tool.completed`, `memory.updated`, `task.updated`) is skipped.
+
+**Approvals and local actions.** Approvals send
+`{"request_id", "execution_generation", "choice": "once" | "deny"}`, never
+anything broader. A local action shares its `request_id` with the approval
+asked for it. The keyboard answers the approval first; only after a yes has
+been accepted does it run the action, once, then sends
+`{"request_id", "ok", "output"}` to `…/tool_result` (`output` at most 4,096
+UTF-8 bytes). A no sends no tool result. The phone's one target is
+`clipboard`: the text is copied to the clipboard.
+
+**Limits and errors.** `429` with `error.message` (a used-up plan, or too many
+runs) shows that message; without one, "The agent is busy". `503` is the
+service being busy. `usage.updated` puts "N turns left this month", or the
+grace turns left, under the reply.
+
+**Encryption.** These are the plain `/v1` routes. A service reporting
+`privacy_mode: "prod"` with `sealed_transport` wants every request sealed for
+its attested enclave (`POST /v2/session`, `POST /v2/sealed`, design doc
+Sections 6.4 and 11.5). This version cannot do that yet: the settings say a
+newer VoxCtrl Keys is needed, and no turn is sent. The sealed transport waits
+for the service's shared test vectors (voxagent milestone M6). A `dev` service
+is accepted, and the settings and panel say it is not end-to-end encrypted.
+
 ## What the keyboard does not use
 
 `/v1/cleanup`, `/v1/chat/completions`, `/v1/voices` and `/v1/agent/history`.
@@ -394,7 +491,7 @@ Deliberate, and the reason for each:
 | Vocabulary | Sent as `prompt` after the wake phrases, always; corrections applied to the result | Sent as `prompt` only, with the wake phrases in front only while the agent is in use | Post-processing lives in the desktop app; without an agent the keyboard has no voice commands for the wake phrases to start |
 | Cleanup, AI processing, voices | Used when enabled | Not used | Out of scope for a dictation bar |
 | Speech | Its own TTS engine, or the server's with a chosen engine and voice | The server's default engine and voice, for agent replies only | No speech model on the phone, and no voice picker yet |
-| Agent | Through the server, or straight to the agent | Through the server only | The agent's key never goes on the phone |
+| Agent | Through the server, or straight to the agent | Through the server, or straight to a hosted agent | A self-hosted agent's key stays on the server; a hosted agent's key is the user's own, kept encrypted on the phone |
 | Client id | A hash of the machine id and user name, sent on every request | Random, sent while voice isolation is on, and on agent requests | A phone has no stable machine id to hash, and the keyboard sends as little as it can |
 | Voice sample | Kept on the computer as well as on the server | Kept on the server only; recorded again to turn isolation back on | The keyboard never writes audio to storage |
 

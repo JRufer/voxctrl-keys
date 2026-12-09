@@ -33,6 +33,18 @@ object Endpoint {
         return address
     }
 
+    /**
+     * A hosted agent's address as typed: `https://` unless a scheme is given,
+     * no default port, and `/v1` when there is no path.
+     */
+    fun normalizeHosted(typed: String): String {
+        var address = typed.trim().trimEnd('/')
+        if (address.isEmpty()) return ""
+        if (!SCHEME.containsMatchIn(address)) address = "https://$address"
+        if (address.replace(SCHEME_AND_AUTHORITY, "").isEmpty()) address = "$address/v1"
+        return address
+    }
+
     fun transcriptionUrl(endpoint: String): String {
         val trimmed = endpoint.trim().trimEnd('/')
         return when {
