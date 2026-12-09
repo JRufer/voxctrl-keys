@@ -30,9 +30,10 @@ this page (and probably the code) has a bug. See
 10. [Encryption and pinning](#encryption-and-pinning)
 11. [Agent conversations](#agent-conversations)
 12. [Hosted agents](#hosted-agents)
-13. [What the keyboard does not use](#what-the-keyboard-does-not-use)
-14. [Differences from the desktop client](#differences-from-the-desktop-client)
-15. [Not the server: GitHub](#not-the-server-github)
+13. [Setup links](#setup-links)
+14. [What the keyboard does not use](#what-the-keyboard-does-not-use)
+15. [Differences from the desktop client](#differences-from-the-desktop-client)
+16. [Not the server: GitHub](#not-the-server-github)
 
 ---
 
@@ -552,6 +553,46 @@ proves what that process is, so the settings say so. Device keys and wrapped
 content keys (`wrapped_keys_api`): the formats are implemented and pass the
 vectors (`VoxagentCrypto.wrap`/`unwrap`, `contentSeal`/`contentOpen`), but the
 phone does not register a device key or release content keys yet.
+
+## Setup links
+
+From 0.10.0, one link can set up the keyboard: the hosted agent's address and
+key, and optionally a VoxCtrl server. The VoxCtrl dashboard (voxops, in the
+private `JRufer/voxctrl-cloud` repository) makes one for each tester or
+subscriber, as a link and a QR code, so nobody has to type addresses or keys.
+`SetupLink` (core) reads it. It is not part of the server contract and does
+not change `Compatibility.PROTOCOL_REVISION`.
+
+```
+voxkeys://setup#vxsetup_<unpadded URL-safe base64 of a JSON object>
+```
+
+The app also takes any link whose fragment is `vxsetup_…`, and the bare
+`vxsetup_…` code pasted into the pairing box or the hosted agent's address
+box. The code is always in the fragment (after `#`), so a browser or link
+preview that fetches the page never sends it to a web server.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `v` | number | Format version, `1`. A higher version asks the user to update the app |
+| `agent` | object, optional | `{"url", "token", "name"?}`: the hosted agent's address, its key, and the name to call it |
+| `server` | string, optional | A VoxCtrl server [pairing code](#pairing-codes), which must include its address (`h`) |
+| `trust_test_attestation` | boolean, optional | Turns on "Trust test attestation" ([Sealed transport](#sealed-transport)), for a test service. Default false |
+| `label` | string, optional | What the link is for, shown when asking (at most 80 characters are shown) |
+
+At least one of `agent` and `server` is present. Unknown keys are ignored. The
+keyboard refuses a link whose agent address or key Save and test would refuse,
+an agent reached over plain `http://` to a public address, a key over 4 KB, a
+name over 40 characters, and a server code without an address.
+
+Opening a link never changes anything by itself. Settings shows what it would
+set up (the label, the agent's name and host, the server's host, whether it
+trusts test attestation, a note when dictation still needs a VoxCtrl server)
+and applies it only after **Set up**: a link from someone else could otherwise
+point the keyboard at their agent. Then it fills in the fields, switches the
+agent on and to the hosted agent, and runs Save and test, so the green or red
+result shows at once. The link is cleared from the activity's intent after
+reading, and neither the link nor the key is logged.
 
 ## What the keyboard does not use
 

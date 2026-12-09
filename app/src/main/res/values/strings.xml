@@ -216,6 +216,13 @@
     <string name="hosted_address_hint">agent.example.com</string>
     <string name="hosted_key">Key</string>
     <string name="hosted_name">What you call it</string>
+    <string name="setup_title">Set up VoxCtrl Keys?</string>
+    <string name="setup_agent">Hosted agent: %1$s at %2$s</string>
+    <string name="setup_server">VoxCtrl server: %1$s</string>
+    <string name="setup_trust_test">Turns on Trust test attestation: this is a test service, and whoever runs it can read what you say to it.</string>
+    <string name="setup_no_server">Dictation still needs a VoxCtrl server, which this link does not set up.</string>
+    <string name="setup_warning">This replaces those settings, including their keys. Only continue if this link came from someone you trust.</string>
+    <string name="setup_apply">Set up</string>
     <string name="hosted_testing">Testing…</string>
     <string name="hosted_check_ok">✓ Working. %1$s</string>
     <string name="hosted_check_bad">✕ Not working. %1$s</string>

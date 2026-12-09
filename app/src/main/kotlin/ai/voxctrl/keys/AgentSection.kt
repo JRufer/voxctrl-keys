@@ -4,6 +4,7 @@ import ai.voxctrl.keys.core.AgentStatus
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.HostedCheck
 import ai.voxctrl.keys.core.ServerException
+import ai.voxctrl.keys.core.SetupLink
 import ai.voxctrl.keys.core.UsageMeter
 import android.app.Activity
 import android.content.ComponentName
@@ -33,6 +34,8 @@ class AgentSection(
     private val activity: Activity,
     private val prefs: Prefs,
     private val network: ExecutorService,
+    /** A setup link pasted where an address goes: the activity asks and applies it. */
+    private val onSetupLink: (String) -> Unit,
 ) {
     private val status: TextView = activity.findViewById(R.id.agent_status)
     private val enabled: Switch = activity.findViewById(R.id.switch_agent)
@@ -84,16 +87,14 @@ class AgentSection(
             refresh()
         }
         hostedCheck.setOnClickListener {
-            saveHosted()
-            val wrong = HostedCheck.ofInput(prefs.hostedEndpoint, prefs.hostedKey.orEmpty())
-            if (wrong != null) {
-                showResult(wrong)
+            // A setup link pasted into the address box is still a setup link.
+            if (SetupLink.looksLikeOne(hostedAddress.text.toString())) {
+                val pasted = hostedAddress.text.toString()
+                hostedAddress.setText(prefs.hostedEndpoint)
+                onSetupLink(pasted)
                 return@setOnClickListener
             }
-            hostedResult.setTextColor(activity.getColor(R.color.txt_2_on_surface))
-            hostedResult.setText(R.string.hosted_testing)
-            hostedResult.visibility = View.VISIBLE
-            refresh(test = true)
+            saveAndTest()
         }
         speak.isChecked = prefs.speakReplies
         speak.setOnCheckedChangeListener { _, checked -> prefs.speakReplies = checked }
@@ -183,6 +184,37 @@ class AgentSection(
         if (prefs.agentHosted && prefs.agentName.isNotEmpty()) prefs.agentName = prefs.hostedName
         hostedAddress.setText(prefs.hostedEndpoint)
         hostedName.setText(prefs.hostedName)
+    }
+
+    /** Saves the hosted agent's fields, checks what can be checked here, then asks the agent. */
+    private fun saveAndTest() {
+        saveHosted()
+        val wrong = HostedCheck.ofInput(prefs.hostedEndpoint, prefs.hostedKey.orEmpty())
+        if (wrong != null) {
+            showResult(wrong)
+            return
+        }
+        hostedResult.setTextColor(activity.getColor(R.color.txt_2_on_surface))
+        hostedResult.setText(R.string.hosted_testing)
+        hostedResult.visibility = View.VISIBLE
+        refresh(test = true)
+    }
+
+    /**
+     * A setup link's agent, after the user said yes: the hosted agent with
+     * this address, key and name, then Save and test, so the result shows.
+     */
+    fun applySetup(agent: SetupLink.Agent, trustTestAttestation: Boolean) {
+        hostedAddress.setText(agent.url)
+        hostedKey.setText(agent.token)
+        agent.name?.let { hostedName.setText(it) }
+        prefs.hostedTrustTestQuote = trustTestAttestation
+        hostedTrustTest.isChecked = trustTestAttestation
+        // A link that sets up an agent means the user wants the agent on.
+        enabled.isChecked = true
+        // Switching the provider refreshes once; the test below is the one that counts.
+        provider.check(R.id.agent_provider_hosted)
+        saveAndTest()
     }
 
     /** Save and test's answer: a green tick or a red cross, and one plain reason. */

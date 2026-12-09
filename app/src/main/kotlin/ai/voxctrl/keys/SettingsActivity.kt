@@ -8,8 +8,11 @@ import ai.voxctrl.keys.core.PairingCode
 import ai.voxctrl.keys.core.PairingException
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
+import ai.voxctrl.keys.core.SetupException
+import ai.voxctrl.keys.core.SetupLink
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -131,11 +134,77 @@ class SettingsActivity : Activity() {
         )
 
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
-        agent = AgentSection(this, prefs, network)
+        agent = AgentSection(this, prefs, network, ::offerSetup)
         UpdateSection(this, prefs, network)
 
         showNetworkNote()
         if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true && !hasMicrophone()) askForMicrophone()
+        // Opened from a setup link; not again when the screen is recreated.
+        if (savedInstanceState == null) takeSetupLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeSetupLink(intent)
+    }
+
+    // ── Setup links ───────────────────────────────────────────────────────────
+
+    private fun takeSetupLink(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (intent.action != Intent.ACTION_VIEW || !data.scheme.equals(SetupLink.SCHEME, ignoreCase = true)) return
+        // Read once: the link holds a key, so it is not left on the intent.
+        intent.data = null
+        offerSetup(data.toString())
+    }
+
+    /**
+     * Shows what a setup link would change and applies it only after a yes
+     * (docs/protocol.md, "Setup links"). Nothing is changed or sent before.
+     */
+    private fun offerSetup(text: String) {
+        val link = try {
+            SetupLink.parse(text)
+        } catch (e: SetupException) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.setup_title)
+                .setMessage(e.message)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        val lines = mutableListOf<String>()
+        link.label?.let { lines.add(it) }
+        link.agent?.let {
+            lines.add(getString(R.string.setup_agent, it.name ?: prefs.hostedName, Endpoint.hostOf(it.url) ?: it.url))
+        }
+        link.serverEndpoint?.let { lines.add(getString(R.string.setup_server, Endpoint.displayName(it))) }
+        if (link.trustTestAttestation) lines.add(getString(R.string.setup_trust_test))
+        if (link.agent != null && link.server == null && prefs.endpoint.isEmpty()) {
+            lines.add(getString(R.string.setup_no_server))
+        }
+        lines.add(getString(R.string.setup_warning))
+        AlertDialog.Builder(this)
+            .setTitle(R.string.setup_title)
+            .setMessage(lines.joinToString("\n\n"))
+            .setPositiveButton(R.string.setup_apply) { _, _ -> applySetup(link) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun applySetup(link: SetupLink) {
+        link.server?.let { code ->
+            val endpoint = code.endpoint("")
+            prefs.endpoint = endpoint
+            prefs.fingerprint = code.fingerprint
+            prefs.apiKey = code.apiKey
+            address.setText(endpoint)
+            apiKey.setText(code.apiKey.orEmpty())
+            serverStatus.setText(R.string.paired)
+            showNetworkNote()
+            test()
+        }
+        link.agent?.let { agent.applySetup(it, link.trustTestAttestation) }
     }
 
     override fun onResume() {
@@ -221,6 +290,13 @@ class SettingsActivity : Activity() {
 
     /** Reads a pairing code into the address, key and certificate, then tests the result. */
     private fun pair() {
+        // A setup link pasted into the pairing box sets up everything it carries.
+        if (SetupLink.looksLikeOne(pairing.text.toString())) {
+            val pasted = pairing.text.toString()
+            pairing.setText("")
+            offerSetup(pasted)
+            return
+        }
         val code = try {
             PairingCode.decode(pairing.text.toString())
         } catch (e: PairingException) {
