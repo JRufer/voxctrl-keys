@@ -11,10 +11,9 @@ import java.security.SecureRandom
  * user's VoxCtrl server. The service's key is the phone's; the conversation
  * id is [sessions]'s, kept in memory only.
  *
- * The plain `/v1` routes are used. A service in production mode wants every
- * request sealed for its attested enclave (`/v2/sealed`), which this version
- * cannot do yet: [status] reports such a service as needing a newer app
- * rather than sending it anything.
+ * When the service offers an end-to-end encrypted session (voxagent M6),
+ * every call goes through it ([SealedSession], `/v2/sealed`); otherwise the
+ * plain `/v1` routes are used. [ServerClient] decides, on the first call.
  */
 class HostedAgent(
     private val client: ServerClient,
@@ -34,11 +33,13 @@ class HostedAgent(
             client.capabilities()
         } catch (e: ServerException) {
             if (e.failure == Failure.UNAUTHORIZED) throw keyRefused(e)
+            // Reached, but proved itself in a way this version cannot check.
+            if (e.failure == Failure.INCOMPATIBLE) return AgentStatus(false, name, emptySet(), null, e.message)
             throw e
         }
         val problem = when {
-            caps.needsSealedTransport -> SEALED_NEEDED
             !caps.runs -> "This service does not offer the Runs API that VoxCtrl Keys uses."
+            caps.privacyMode == "prod" && !caps.sealed -> SEALED_NEEDED
             else -> null
         }
         // The keyboard composes the field instructions itself, so typing and
@@ -143,8 +144,9 @@ class HostedAgent(
     )
 
     companion object {
+        /** A production service that did not offer an encrypted session, so nothing is sent to it. */
         const val SEALED_NEEDED =
-            "This service only takes end-to-end encrypted requests, which need a newer VoxCtrl Keys."
+            "This service says it is in production but offered no end-to-end encrypted session, so nothing is sent to it."
         private const val STREAM_ATTEMPTS = 3
         private const val POLL_INTERVAL_MS = 1_000L
         private const val POLL_LIMIT = 120
@@ -212,13 +214,15 @@ data class HostedCapabilities(
     val runs: Boolean,
     /** `dev` (a test service, not end-to-end encrypted) or `prod`; null when not said. */
     val privacyMode: String?,
+    /** It offers end-to-end encrypted sessions (`/v2`). */
     val sealedTransport: Boolean,
     val localActions: Boolean,
+    /** This phone's calls to it go through an encrypted session ([SealedSession]). */
+    val sealed: Boolean = false,
+    /** Its hardware attestation was checked. False until voxagent M7: test quotes prove the session, not the machine. */
+    val attested: Boolean = false,
 ) {
     val devMode: Boolean get() = privacyMode == "dev"
-
-    /** A production service wants sealed requests (voxagent M6), which this version cannot make. */
-    val needsSealedTransport: Boolean get() = privacyMode == "prod" && sealedTransport
 
     companion object {
         fun parse(body: String): HostedCapabilities? {

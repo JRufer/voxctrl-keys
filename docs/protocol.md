@@ -393,7 +393,8 @@ through or to the VoxCtrl server. All multi-user logic (accounts, plans,
 metering, isolation) is the service's; the keyboard is only a client.
 
 `HostedAgent` (core) makes these calls through `ServerClient`, with
-`Authorization: Bearer <key>` and no client id. The address is tidied by
+`Authorization: Bearer <key>` and no client id, or inside an end-to-end
+encrypted session when the service offers one ("Sealed transport", below). The address is tidied by
 `Endpoint.normalizeHosted`: `https://` unless a scheme is typed, and `/v1`
 when there is no path.
 
@@ -439,7 +440,7 @@ seconds (voxagent sends a keep-alive every 15).
 
 | `event` | Becomes |
 |---|---|
-| `run.started` | `Started`; `dev_mode: true` shows "Test service: not end-to-end encrypted" on the panel |
+| `run.started` | `Started`; `dev_mode: true` shows "Test service: not end-to-end encrypted" on the panel, or "Test service: encrypted, not attested" through a sealed session |
 | `message.delta` | `Delta` (`delta`; empty ones are skipped) |
 | `tool.started` | `Tool` (`tool`, `preview` cut to 160 characters) |
 | `approval.request` | `Approval` (`request_id`, `execution_generation`, `command`, `description`) |
@@ -465,13 +466,91 @@ runs) shows that message; without one, "The agent is busy". `503` is the
 service being busy. `usage.updated` puts "N turns left this month", or the
 grace turns left, under the reply.
 
-**Encryption.** These are the plain `/v1` routes. A service reporting
-`privacy_mode: "prod"` with `sealed_transport` wants every request sealed for
-its attested enclave (`POST /v2/session`, `POST /v2/sealed`, design doc
-Sections 6.4 and 11.5). This version cannot do that yet: the settings say a
-newer VoxCtrl Keys is needed, and no turn is sent. The sealed transport waits
-for the service's shared test vectors (voxagent milestone M6). A `dev` service
-is accepted, and the settings and panel say it is not end-to-end encrypted.
+**Encryption.** From 0.9.0, a service that offers end-to-end encrypted
+sessions (voxagent milestone M6, design doc Sections 6.4 and 11.5) gets every
+call above through one; see "Sealed transport" below. A service without them
+gets the plain `/v1` routes. A `dev` service is accepted either way, and the
+settings and panel say it is a test service.
+
+### Sealed transport
+
+`SealedSession` (core) speaks voxagent's `/v2` routes. The formats are
+voxagent-crypto's (the public `JRufer/voxagent-client` repository, pinned at
+commit `ec5c042`), checked byte for byte against its
+`crates/voxagent-crypto/vectors/v1.json` by `VoxagentCryptoTest`; a copy of
+the vectors is in `core/src/test/resources/voxagent/`. Public-key encryption
+is HPKE (RFC 9180, base mode) with the X-Wing KEM (ML-KEM-768 + X25519),
+HKDF-SHA256 and ChaCha20-Poly1305, from Bouncy Castle (`bcprov-jdk18on`,
+lightweight API, no JCA provider). Frames are XChaCha20-Poly1305.
+
+**Which transport.** The first call to a service (per app process) tries a
+session first, so a service that offers one never sees the key outside it:
+
+1. `POST /v2/session`. A 404 means the service has none: the plain routes are
+   used from then on, as before 0.9.0.
+2. Otherwise the session is opened (below) and `GET /v1/capabilities` is asked
+   inside it. Every later call goes sealed.
+
+**Handshake.**
+
+1. `POST /v2/session` `{"nonce": base64(32 random bytes)}` →
+   `{"sid", "enclave_public_key", "build_id", "measurement", "quote": {"type", "quote"}, "expires_in"}`.
+2. The quote must bind the session: report data =
+   SHA-256(nonce ‖ enclave public key ‖ build id). This version checks only
+   the development quote, `type: "test"`: the bytes `VOXAGENT-TEST-QUOTE-V1`
+   followed by the report data and 32 zero bytes. Anyone in the middle could
+   make one, so it is refused, before the key is sent, unless Settings → AI
+   agent → **Trust test attestation** is on (off by default, as in the
+   desktop app). The service's own `dev`/`prod` claim is not used to decide
+   this: whoever faked the quote could fake that too. Any other type (a hardware
+   TDX quote, voxagent M7) is reported as needing a newer VoxCtrl Keys, and
+   nothing more is sent. A quote that does not match is refused before the
+   key is sent.
+3. `POST /v2/session/{sid}/open` `{"msg": base64(enc ‖ ct)}`: HPKE-sealed to
+   the enclave key with info =
+   `"voxagent/v1/session" ‖ u16 len(sid) ‖ sid ‖ nonce ‖ report data`, the
+   plaintext `{"access_token": "<the key>", "keys": []}`. No content keys are
+   released: the phone holds none yet.
+4. The session keys are HPKE exports `voxagent/v1/c2s` and `voxagent/v1/s2c`
+   (32 bytes each). The answer is a sealed frame (below) that must open to
+   `{"status": "open", "user_id", "idle_timeout_s", "max_age_s"}`.
+
+**Requests.** Each call is `POST /v2/sealed` with
+`{"sid", "n", "ct": base64}`, `ct` sealing
+`{"method", "path": "/v1/…", "headers": [[name, value]], "body"}` (headers:
+`content-type`, `idempotency-key`, `last-event-id`). The answer is a sealed
+frame of `{"status", "headers", "body"}`, read exactly as the plain answer
+would be: a 429 inside is the same used-up plan message. An event stream
+answers `text/event-stream` whose `data:` lines are `{"n", "ct"}`, each
+opening to `{"id", "event", "data"}`; `data` is the plain event above.
+
+- Nonce (24 bytes): direction (1 = to the service, 2 = to the phone),
+  15 zero bytes, `n` as u64 big-endian. Associated data:
+  `"voxagent/v1/sealed" ‖ direction ‖ u16 len(sid) ‖ sid ‖ n`.
+- Counters start at 0 in each direction. The service's answers and stream
+  events share one counter; the phone opens each `n` at most once, within a
+  window of 1,024 below the highest seen.
+- No `Authorization` header goes on the outside: the key travels only inside
+  the session.
+- `401` with `error.type: "session_unknown"` (the service restarted, or
+  forgot an idle session): a new handshake and one retry. A second one is an
+  error. The phone also starts a new session itself just before
+  `idle_timeout_s` or `max_age_s` runs out.
+- The session is kept in memory for the app's process (`SealedSessions`),
+  shared by the keyboard and the assistant sheet, and replaced when the
+  address or key changes.
+
+**Refused.** A service that says `privacy_mode: "prod"` but proved itself only
+with a test quote is refused (a production voxagent never runs the test
+attester). A service that says `prod` and offers no session is refused too:
+nothing is sent to either.
+
+**Not yet.** Hardware attestation (TDX quotes, voxagent M7): until then a
+session is encrypted to the process that holds the enclave key, but nothing
+proves what that process is, so the settings say so. Device keys and wrapped
+content keys (`wrapped_keys_api`): the formats are implemented and pass the
+vectors (`VoxagentCrypto.wrap`/`unwrap`, `contentSeal`/`contentOpen`), but the
+phone does not register a device key or release content keys yet.
 
 ## What the keyboard does not use
 

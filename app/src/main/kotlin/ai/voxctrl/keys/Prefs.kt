@@ -148,6 +148,22 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(HOSTED_DEV_MODE, false)
         set(value) = prefs.edit().putBoolean(HOSTED_DEV_MODE, value).apply()
 
+    /**
+     * Whether the hosted agent was last reached through its end-to-end
+     * encrypted session ([ai.voxctrl.keys.core.SealedSession]).
+     */
+    var hostedSealed: Boolean
+        get() = prefs.getBoolean(HOSTED_SEALED, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_SEALED, value).apply()
+
+    /**
+     * "Trust test attestation": accept a hosted agent that proves itself only
+     * with the development quote. Off by default, as in the desktop app.
+     */
+    var hostedTrustTestQuote: Boolean
+        get() = prefs.getBoolean(HOSTED_TRUST_TEST_QUOTE, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_TRUST_TEST_QUOTE, value).apply()
+
     /** The hosted agent's address and key: a [ServerClient] config, with no pin and no client id. */
     fun hostedConfig() = ServerConfig(hostedEndpoint, hostedKey, null)
 
@@ -163,7 +179,11 @@ class Prefs(context: Context) {
     fun agentBackend(source: String, readTimeoutMs: Int = ServerClient.READ_TIMEOUT_MS): AgentBackend =
         if (agentHosted) {
             HostedAgent(
-                ServerClient(hostedConfig(), readTimeoutMs = readTimeoutMs),
+                ServerClient(
+                    hostedConfig(),
+                    readTimeoutMs = readTimeoutMs,
+                    sealed = HostedConversation.sealed.forService(hostedEndpoint, hostedKey, hostedTrustTestQuote),
+                ),
                 HostedConversation.sessions,
                 hostedName,
                 LocalTarget.PHONE,
@@ -183,6 +203,7 @@ class Prefs(context: Context) {
         status.hosted?.let {
             hostedLocalActions = it.localActions
             hostedDevMode = it.devMode
+            hostedSealed = it.sealed
         }
     }
 
@@ -312,6 +333,8 @@ class Prefs(context: Context) {
         private const val HOSTED_NAME = "hosted_name"
         private const val HOSTED_LOCAL_ACTIONS = "hosted_local_actions"
         private const val HOSTED_DEV_MODE = "hosted_dev_mode"
+        private const val HOSTED_SEALED = "hosted_sealed"
+        private const val HOSTED_TRUST_TEST_QUOTE = "hosted_trust_test_attestation"
 
         private const val KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "voxctrl_keys_api_key"
@@ -327,4 +350,7 @@ class Prefs(context: Context) {
  */
 object HostedConversation {
     val sessions = ai.voxctrl.keys.core.HostedSessions()
+
+    /** The end-to-end encrypted session with the service, when it offers one. */
+    val sealed = ai.voxctrl.keys.core.SealedSessions()
 }

@@ -374,8 +374,13 @@ class AgentConversation(
                         when (event) {
                             is AgentEvent.Started -> {
                                 runId = event.runId
-                                // A test service says so on every turn: what is said to it is not end-to-end encrypted.
-                                val detail = if (event.devMode) app.getString(R.string.agent_dev_mode_short) else ""
+                                // A test service says so on every turn: what is said to it is
+                                // not end-to-end encrypted, or is but to a machine not attested.
+                                val detail = when {
+                                    !event.devMode -> ""
+                                    prefs.agentHosted && prefs.hostedSealed -> app.getString(R.string.agent_dev_mode_sealed_short)
+                                    else -> app.getString(R.string.agent_dev_mode_short)
+                                }
                                 show(AgentUi.Working(name, detail, ""))
                             }
                             is AgentEvent.LocalAction -> localAction = event

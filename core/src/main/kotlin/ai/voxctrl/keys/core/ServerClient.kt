@@ -194,6 +194,12 @@ class ServerClient(
     private val config: ServerConfig,
     private val connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
     private val readTimeoutMs: Int = READ_TIMEOUT_MS,
+    /**
+     * For a hosted agent: its end-to-end encrypted session, kept between
+     * clients. When the service offers one, every Runs API call below goes
+     * through it (`/v2/sealed`) instead of the plain `/v1` routes.
+     */
+    private val sealed: SealedSession? = null,
 ) {
     /**
      * Checks that the server is there and takes our key: `GET /health`, which
@@ -436,10 +442,39 @@ class ServerClient(
      */
     fun capabilities(): HostedCapabilities {
         requireUsable()
+        val session = sealed
+        // An encrypted session is tried first, so a service that offers one
+        // never sees the key outside it. A service without `/v2` (404) is
+        // spoken to over the plain routes.
+        if (session != null && session.mode != SealedSession.Mode.PLAIN) {
+            try {
+                return sealedCapabilities(session).also { session.mode = SealedSession.Mode.SEALED }
+            } catch (e: NoSealedSessions) {
+                session.mode = SealedSession.Mode.PLAIN
+            }
+        }
         val response = get(Endpoint.apiUrl(config.endpoint, "capabilities"), withKey = true)
         if (response.status != 200) throw errorFor(response)
         return HostedCapabilities.parse(response.body)
             ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about itself could not be read.")
+    }
+
+    /** `GET /v1/capabilities` inside the session. */
+    private fun sealedCapabilities(session: SealedSession): HostedCapabilities {
+        val response = hostedSealed(session, "GET", "capabilities", null, emptyMap())
+        if (response.status != 200) throw errorFor(response)
+        val caps = HostedCapabilities.parse(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about itself could not be read.")
+        // A production service never proves itself with the development quote.
+        if (caps.privacyMode != "dev" && session.quoteType == SealedSession.TEST_QUOTE) {
+            session.close()
+            throw ServerException(
+                Failure.SERVER_ERROR,
+                "This service says it is a production service but proved itself only with a test attestation, " +
+                    "so nothing was sent to it.",
+            )
+        }
+        return caps.copy(sealed = true, attested = session.attested)
     }
 
     /**
@@ -449,14 +484,7 @@ class ServerClient(
      */
     fun runCreate(body: String, idempotencyKey: String): String {
         requireUsable()
-        val response = send(
-            Endpoint.apiUrl(config.endpoint, "runs"),
-            "POST",
-            true,
-            "application/json",
-            body.toByteArray(Charsets.UTF_8),
-            mapOf("Idempotency-Key" to idempotencyKey),
-        )
+        val response = hosted("POST", "runs", body, mapOf("Idempotency-Key" to idempotencyKey))
         if (response.status !in 200..299) throw errorFor(response)
         val id = Json.parseObject(response.body)?.get("run_id") as? String
             ?: throw ServerException(Failure.SERVER_ERROR, "The agent accepted the turn but gave no run id.")
@@ -471,14 +499,22 @@ class ServerClient(
     fun runEvents(runId: String, afterSeq: Long?, onData: (String) -> Boolean) {
         requireUsable()
         val headers = if (afterSeq == null) emptyMap() else mapOf("Last-Event-ID" to afterSeq.toString())
-        val response = stream(Endpoint.apiUrl(config.endpoint, "runs/${pathPart(runId)}/events"), null, headers, onData)
+        val path = "runs/${pathPart(runId)}/events"
+        val session = sealedSession()
+        val response = if (session == null) {
+            stream(Endpoint.apiUrl(config.endpoint, path), null, headers, onData)
+        } else {
+            sealedCall { session.events(sealedHttp, "/v1/$path", headers.toList(), onData) }
+                ?.let { Response(it.status, it.body) }
+                ?: Response(200, "")
+        }
         if (response.status != 200) throw errorFor(response)
     }
 
     /** Where a run is: `GET /v1/runs/{run}`, for when its event stream closed early. */
     fun runStatus(runId: String): RunStatus {
         requireUsable()
-        val response = get(Endpoint.apiUrl(config.endpoint, "runs/${pathPart(runId)}"), withKey = true)
+        val response = hosted("GET", "runs/${pathPart(runId)}")
         if (response.status != 200) throw errorFor(response)
         return RunStatus.parse(response.body)
             ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about the turn could not be read.")
@@ -487,7 +523,7 @@ class ServerClient(
     /** `POST /v1/runs/{run}/stop`. */
     fun runStop(runId: String) {
         requireUsable()
-        val response = postJson(Endpoint.apiUrl(config.endpoint, "runs/${pathPart(runId)}/stop"), "{}")
+        val response = hosted("POST", "runs/${pathPart(runId)}/stop", "{}")
         if (response.status !in 200..299) throw errorFor(response)
     }
 
@@ -496,27 +532,21 @@ class ServerClient(
      */
     fun runApproval(runId: String, requestId: String?, generation: Long?, approve: Boolean) {
         requireUsable()
-        val response = postJson(
-            Endpoint.apiUrl(config.endpoint, "runs/${pathPart(runId)}/approval"),
-            RunsApi.approvalBody(requestId, generation, approve),
-        )
+        val response = hosted("POST", "runs/${pathPart(runId)}/approval", RunsApi.approvalBody(requestId, generation, approve))
         if (response.status !in 200..299) throw errorFor(response)
     }
 
     /** `POST /v1/runs/{run}/tool_result`: what a local action did on this phone. */
     fun runToolResult(runId: String, requestId: String, ok: Boolean, output: String) {
         requireUsable()
-        val response = postJson(
-            Endpoint.apiUrl(config.endpoint, "runs/${pathPart(runId)}/tool_result"),
-            RunsApi.toolResultBody(requestId, ok, output),
-        )
+        val response = hosted("POST", "runs/${pathPart(runId)}/tool_result", RunsApi.toolResultBody(requestId, ok, output))
         if (response.status !in 200..299) throw errorFor(response)
     }
 
     /** The plan's allowance, used and left: `GET /v1/me/usage`. */
     fun usage(): UsageMeter {
         requireUsable()
-        val response = get(Endpoint.apiUrl(config.endpoint, "me/usage"), withKey = true)
+        val response = hosted("GET", "me/usage")
         if (response.status != 200) throw errorFor(response)
         return UsageMeter.parse(response.body)
             ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about usage could not be read.")
@@ -540,6 +570,74 @@ class ServerClient(
         )
         if (response.status != 200) throw errorFor(Response(response.status, String(response.bytes, Charsets.UTF_8)))
         return response.bytes
+    }
+
+    /**
+     * A Runs API call: through the sealed session when the service uses one
+     * (settled by [capabilities] on first use), else the plain `/v1` route.
+     */
+    private fun hosted(method: String, path: String, body: String? = null, headers: Map<String, String> = emptyMap()): Response {
+        val session = sealedSession()
+        if (session != null) return hostedSealed(session, method, path, body, headers)
+        val payload = body?.toByteArray(Charsets.UTF_8)
+        return send(
+            Endpoint.apiUrl(config.endpoint, path),
+            method,
+            true,
+            if (payload == null) null else "application/json",
+            payload,
+            headers,
+        )
+    }
+
+    private fun hostedSealed(
+        session: SealedSession,
+        method: String,
+        path: String,
+        body: String?,
+        headers: Map<String, String>,
+    ): Response {
+        val inner = headers.toList() + if (body == null) emptyList() else listOf("Content-Type" to "application/json")
+        val answer = sealedCall { session.request(sealedHttp, method, "/v1/$path", inner, body ?: "") }
+        return Response(answer.status, answer.body)
+    }
+
+    /** The sealed session when this service's calls go through it. */
+    private fun sealedSession(): SealedSession? {
+        val session = sealed ?: return null
+        if (session.mode == SealedSession.Mode.UNKNOWN) capabilities()
+        return session.takeIf { it.mode == SealedSession.Mode.SEALED }
+    }
+
+    private fun <T> sealedCall(block: () -> T): T =
+        try {
+            block()
+        } catch (e: NoSealedSessions) {
+            throw e
+        } catch (e: SealedException) {
+            sealed?.close()
+            throw ServerException(Failure.SERVER_ERROR, "The encrypted session with the agent failed: ${e.message}", e)
+        }
+
+    /**
+     * The service's `/v2` routes, for [SealedSession]: no key on the outside
+     * (it travels sealed, inside the session), the same TLS as everything else.
+     */
+    private val sealedHttp = object : SealedHttp {
+        override fun post(path: String, json: String, onData: ((String) -> Boolean)?): SealedHttp.Reply {
+            val url = Endpoint.serviceRoot(config.endpoint) + path
+            val payload = json.toByteArray(Charsets.UTF_8)
+            val accept = if (onData == null) "application/json" else "text/event-stream, application/json"
+            return exchange(url, "POST", false, "application/json", payload, emptyMap(), accept) { status, body, type ->
+                val reply = SealedHttp.Reply(status, type, "")
+                if (onData != null && reply.isStream) {
+                    readEvents(body, onData)
+                    reply
+                } else {
+                    SealedHttp.Reply(status, type, String(body.readBytes(), Charsets.UTF_8))
+                }
+            }
+        }
     }
 
     /** Run ids come from the server and go into a path: only plain ones are sent back. */
@@ -581,12 +679,12 @@ class ServerClient(
         contentType: String?,
         payload: ByteArray?,
         headers: Map<String, String> = emptyMap(),
-    ): Response = exchange(url, method, withKey, contentType, payload, headers, "application/json") { status, body ->
+    ): Response = exchange(url, method, withKey, contentType, payload, headers, "application/json") { status, body, _ ->
         Response(status, String(body.readBytes(), Charsets.UTF_8))
     }
 
     private fun sendForBytes(url: String, method: String, contentType: String?, payload: ByteArray?): BytesResponse =
-        exchange(url, method, true, contentType, payload, emptyMap(), "audio/wav") { status, body ->
+        exchange(url, method, true, contentType, payload, emptyMap(), "audio/wav") { status, body, _ ->
             BytesResponse(status, body.readBytes())
         }
 
@@ -609,29 +707,34 @@ class ServerClient(
             payload,
             headers,
             "text/event-stream",
-        ) { status, body ->
+        ) { status, body, _ ->
             if (status != 200) return@exchange Response(status, String(body.readBytes(), Charsets.UTF_8))
-            val data = StringBuilder()
-            val reader = body.bufferedReader(Charsets.UTF_8)
-            while (true) {
-                val line = reader.readLine() ?: break
-                when {
-                    line.isEmpty() -> {
-                        if (data.isNotEmpty()) {
-                            val more = onData(data.toString())
-                            data.setLength(0)
-                            if (!more) break
-                        }
-                    }
-                    line.startsWith("data:") -> {
-                        if (data.isNotEmpty()) data.append('\n')
-                        data.append(line.substring(5).removePrefix(" "))
-                    }
-                    // `event:`, `id:` and `:` comments (keep-alives) are not needed.
-                }
-            }
+            readEvents(body, onData)
             Response(status, "")
         }
+
+    /** Server-sent events: each event's `data` to [onData] until it answers false or the stream ends. */
+    private fun readEvents(body: java.io.InputStream, onData: (String) -> Boolean) {
+        val data = StringBuilder()
+        val reader = body.bufferedReader(Charsets.UTF_8)
+        while (true) {
+            val line = reader.readLine() ?: break
+            when {
+                line.isEmpty() -> {
+                    if (data.isNotEmpty()) {
+                        val more = onData(data.toString())
+                        data.setLength(0)
+                        if (!more) break
+                    }
+                }
+                line.startsWith("data:") -> {
+                    if (data.isNotEmpty()) data.append('\n')
+                    data.append(line.substring(5).removePrefix(" "))
+                }
+                // `event:`, `id:` and `:` comments (keep-alives) are not needed.
+            }
+        }
+    }
 
     private fun <T> exchange(
         url: String,
@@ -641,7 +744,7 @@ class ServerClient(
         payload: ByteArray?,
         headers: Map<String, String>,
         accept: String,
-        read: (Int, java.io.InputStream) -> T,
+        read: (Int, java.io.InputStream, String?) -> T,
     ): T {
         val connection = try {
             URI(url).toURL().openConnection() as HttpURLConnection
@@ -675,7 +778,10 @@ class ServerClient(
             if (payload != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", contentType)
-                connection.setFixedLengthStreamingMode(payload.size)
+                // Audio is streamed. Small JSON bodies are not: a streamed request
+                // that is answered 401 loses its error body on the JVM, and a
+                // hosted agent's `session_unknown` lives in that body.
+                if (payload.size > STREAM_ABOVE_BYTES) connection.setFixedLengthStreamingMode(payload.size)
             }
             connection.connect()
             connected = true
@@ -683,7 +789,7 @@ class ServerClient(
             val status = connection.responseCode
             val stream = (if (status in 200..299) connection.inputStream else connection.errorStream)
                 ?: java.io.ByteArrayInputStream(ByteArray(0))
-            return stream.use { read(status, it) }
+            return stream.use { read(status, it, connection.contentType) }
         } catch (e: SSLException) {
             if (causedByMismatch(e)) {
                 throw ServerException(Failure.CERTIFICATE_MISMATCH, CERTIFICATE_MISMATCH_HELP, e)
@@ -738,6 +844,9 @@ class ServerClient(
          */
         const val DICTATION_READ_TIMEOUT_MS = 90_000
         const val USER_AGENT = "voxctrl-keys"
+
+        /** Request bodies larger than this (audio) are streamed rather than buffered. */
+        private const val STREAM_ABOVE_BYTES = 256 * 1024
 
         /** What a transcription request is for; see [transcribe]. */
         const val PURPOSE_HEADER = "X-VoxCtrl-Purpose"

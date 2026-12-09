@@ -7,7 +7,7 @@ typing keyboard's word list.
 
 ```
 voxctrl-keys/
-├── core/                                   # Kotlin/JVM, no dependencies
+├── core/                                   # Kotlin/JVM; one dependency, Bouncy Castle (sealed transport)
 │   └── src/main/kotlin/ai/voxctrl/keys/core/
 │       ├── ServerClient.kt     # The HTTP client: probe, transcribe, certificate pinning, error mapping
 │       ├── Endpoint.kt         # Tidying addresses, building URLs, tailnet / local / public
@@ -35,6 +35,8 @@ voxctrl-keys/
 │       ├── AgentBackend.kt     # Where agent turns go: ServerAgent (the VoxCtrl server's agent) or HostedAgent
 │       ├── HostedAgent.kt      # A hosted agent over the Runs API: runs, events, local actions, usage, sessions
 │       ├── HostedPrompt.kt     # What a hosted agent is told: the desktop app's instructions, word for word
+│       ├── SealedSession.kt    # A hosted agent's end-to-end encrypted session: handshake, sealed requests and events
+│       ├── VoxagentCrypto.kt   # voxagent-crypto's formats (HPKE X-Wing, XChaCha20-Poly1305), checked against its vectors
 │       └── UpdateCheck.kt      # GitHub releases: the check, versions, checksums (the only non-server requests)
 │
 └── app/                                    # Android application
@@ -81,9 +83,13 @@ The agent ([Talking to the agent](./agent.md)), the phone assistant
 ([The phone assistant](./assistant.md)) and the updater ([Updates](./updates.md))
 each have their own page.
 
-`core` uses only the JDK (`HttpURLConnection`, `javax.net.ssl`,
+`core` uses the JDK (`HttpURLConnection`, `javax.net.ssl`,
 `java.util.Base64`), which behaves the same on Android 10+ and on a desktop
-JVM. It has its own small JSON reader for the same reason: Android's bundled
+JVM, and one library: Bouncy Castle (`bcprov-jdk18on`), for the post-quantum
+HPKE (X-Wing) and ChaCha20-Poly1305 of a hosted agent's sealed transport,
+which neither Android nor the JDK offers. Only its lightweight classes are
+used; no security provider is registered. Its Java 9+ copies of classes
+(`META-INF/versions`) are left out of the APK. It has its own small JSON reader for the same reason: Android's bundled
 `org.json` is not available to plain JVM tests.
 
 ## The life of a dictation
