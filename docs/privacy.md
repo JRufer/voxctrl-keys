@@ -75,7 +75,10 @@ play.
 
 With **A hosted agent** chosen in Settings → AI agent, agent turns go to the
 address entered there instead of to your server. The requests are listed in
-[Server Protocol](./protocol.md#hosted-agents). What goes to the service:
+[Server Protocol](./protocol.md#hosted-agents). A setup link
+([Setup links](./protocol.md#setup-links)) only fills in these settings, after
+you agree; opening it sends nothing anywhere, and its key is never logged.
+What goes to the service:
 
 - your key for it, in `Authorization`, and the `voxctrl-keys` User-Agent; no
   client id and nothing else that identifies the phone;

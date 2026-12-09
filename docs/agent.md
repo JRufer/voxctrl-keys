@@ -239,7 +239,15 @@ called.
 
 ## Hosted agents
 
-Choose **A hosted agent** and enter:
+**With a setup link.** If you were given a VoxCtrl Keys setup link or QR code
+(the VoxCtrl dashboard makes one for each tester and subscriber), open it on
+the phone, or paste it into the pairing box or the hosted agent's address box.
+Settings shows what it will set up and, after **Set up**, fills in everything
+below, switches the agent on and runs Save and test. Nothing changes until you
+tap Set up. The format is in
+[Server Protocol](./protocol.md#setup-links).
+
+**By hand.** Choose **A hosted agent** and enter:
 
 | Field | |
 |---|---|

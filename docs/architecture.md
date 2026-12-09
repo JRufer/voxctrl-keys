@@ -36,6 +36,7 @@ voxctrl-keys/
 │       ├── HostedAgent.kt      # A hosted agent over the Runs API: runs, events, local actions, usage, sessions
 │       ├── HostedPrompt.kt     # What a hosted agent is told: the desktop app's instructions, word for word
 │       ├── SealedSession.kt    # A hosted agent's end-to-end encrypted session: handshake, sealed requests and events
+│       ├── SetupLink.kt        # voxkeys://setup#vxsetup_…: a hosted agent (and server) in one link, read and checked
 │       ├── VoxagentCrypto.kt   # voxagent-crypto's formats (HPKE X-Wing, XChaCha20-Poly1305), checked against its vectors
 │       └── UpdateCheck.kt      # GitHub releases: the check, versions, checksums (the only non-server requests)
 │
