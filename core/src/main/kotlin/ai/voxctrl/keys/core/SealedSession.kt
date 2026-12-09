@@ -45,14 +45,20 @@ class InnerResponse(val status: Int, val body: String)
  *
  * Quotes: only the development `test` quote can be checked by this version.
  * It proves the session is bound to the enclave key the service sent, not
- * what hardware runs it; [attested] stays false. A hardware quote (TDX,
- * voxagent M7) is refused as needing a newer app, rather than trusted
- * unchecked.
+ * what hardware runs it: anyone between the phone and the service could make
+ * one. So it is refused, before the key is sent, unless the user turned on
+ * "Trust test attestation" ([trustTestQuote], off by default, as in the
+ * desktop app). The service's own dev/prod claim is not trusted for this,
+ * since whoever made the quote could make that too. [attested] stays false.
+ * A hardware quote (TDX, voxagent M7) is refused as needing a newer app,
+ * rather than trusted unchecked.
  */
 class SealedSession(
     private val accessToken: String,
     /** A measurement to insist on, when the user pinned one; null takes any. */
     private val measurement: String? = null,
+    /** The user's "Trust test attestation": accept the development quote. Off by default. */
+    private val trustTestQuote: Boolean = false,
     private val clock: () -> Long = System::currentTimeMillis,
     private val random: SecureRandom = SecureRandom(),
 ) {
@@ -259,6 +265,7 @@ class SealedSession(
                     "VoxCtrl Keys cannot check yet. Update VoxCtrl Keys.",
             )
         }
+        if (!trustTestQuote) throw ServerException(Failure.INCOMPATIBLE, TEST_QUOTE_UNTRUSTED)
         val want = TEST_QUOTE_PREFIX + reportData + ByteArray(32)
         if (!java.security.MessageDigest.isEqual(raw, want)) {
             throw SealedException("The agent's attestation does not match this session.")
@@ -308,6 +315,9 @@ class SealedSession(
 
     companion object {
         const val TEST_QUOTE = "test"
+        const val TEST_QUOTE_UNTRUSTED =
+            "This service proves itself only with a test attestation, which anyone between your phone and it " +
+                "could fake. Nothing was sent. To use it anyway, turn on Trust test attestation."
         private val TEST_QUOTE_PREFIX = "VOXAGENT-TEST-QUOTE-V1".toByteArray()
         private const val IDLE_DEFAULT_MS = 15 * 60 * 1000L
 
@@ -326,12 +336,12 @@ class SealedSessions {
     private var session: SealedSession? = null
 
     @Synchronized
-    fun forService(endpoint: String, accessToken: String?): SealedSession {
+    fun forService(endpoint: String, accessToken: String?, trustTestQuote: Boolean = false): SealedSession {
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest((accessToken ?: "").toByteArray())
-        val id = endpoint + "\n" + digest.joinToString("") { "%02x".format(it) }
+        val id = endpoint + "\n" + digest.joinToString("") { "%02x".format(it) } + "\n" + trustTestQuote
         session?.takeIf { service == id }?.let { return it }
         session?.close()
         service = id
-        return SealedSession(accessToken ?: "").also { session = it }
+        return SealedSession(accessToken ?: "", trustTestQuote = trustTestQuote).also { session = it }
     }
 }

@@ -211,6 +211,14 @@
                 android:inputType="textCapWords"
                 android:maxLength="40" />
             <TextView style="@style/SettingsBody" android:text="@string/hosted_name_note" />
+            <Switch
+                android:id="@+id/switch_hosted_trust_test"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/hosted_trust_test"
+                android:textSize="16sp" />
+            <TextView style="@style/SettingsBody" android:text="@string/hosted_trust_test_note" />
             <LinearLayout style="@style/SettingsButtonRow">
                 <Button android:id="@+id/btn_hosted_check" style="@style/SettingsButton" android:text="@string/save_and_test" />
             </LinearLayout>

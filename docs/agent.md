@@ -276,9 +276,13 @@ What changes with a hosted agent:
   kept while the app runs.
 - **Attestation.** The enclave is meant to prove with its hardware what code
   it runs (TDX, coming in the service's next milestone). This version can
-  check only the service's test proof, so a test service shows "Test service:
-  encrypted, not attested" on the panel at the start of every turn, and the
-  settings say whoever runs it could still read what is said. A service that
+  check only the service's test proof, which anyone between the phone and the
+  service could fake. So a service with only that proof is not sent anything
+  unless **Trust test attestation** is turned on in Settings → AI agent (off
+  by default, as in the desktop app; only for a test service you run). Then
+  it shows "Test service: encrypted, not attested" on the panel at the start
+  of every turn, and the settings say whoever runs it could still read what
+  is said. A service that
   proves itself with hardware this version cannot check yet is shown as
   needing a newer VoxCtrl Keys, and nothing is sent to it.
 - **Test services without encryption.** A test service that offers no

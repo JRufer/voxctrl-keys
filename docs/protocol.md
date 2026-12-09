@@ -498,7 +498,11 @@ session first, so a service that offers one never sees the key outside it:
 2. The quote must bind the session: report data =
    SHA-256(nonce ‖ enclave public key ‖ build id). This version checks only
    the development quote, `type: "test"`: the bytes `VOXAGENT-TEST-QUOTE-V1`
-   followed by the report data and 32 zero bytes. Any other type (a hardware
+   followed by the report data and 32 zero bytes. Anyone in the middle could
+   make one, so it is refused, before the key is sent, unless Settings → AI
+   agent → **Trust test attestation** is on (off by default, as in the
+   desktop app). The service's own `dev`/`prod` claim is not used to decide
+   this: whoever faked the quote could fake that too. Any other type (a hardware
    TDX quote, voxagent M7) is reported as needing a newer VoxCtrl Keys, and
    nothing more is sent. A quote that does not match is refused before the
    key is sent.

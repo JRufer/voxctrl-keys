@@ -159,7 +159,7 @@ class SealedSessionTest {
         responseBody.use { it.write(bytes) }
     }
 
-    private fun start(enclave: Enclave, accessToken: String = key): Pair<HostedAgent, SealedSession> {
+    private fun start(enclave: Enclave, accessToken: String = key, trust: Boolean = true): Pair<HostedAgent, SealedSession> {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         http.createContext("/v1/capabilities") { ex ->
             ex.body()
@@ -175,7 +175,7 @@ class SealedSessionTest {
         http.createContext("/v2/sealed") { ex -> synchronized(enclave) { enclave.sealed(ex) } }
         http.start()
         server = http
-        val session = SealedSession(accessToken)
+        val session = SealedSession(accessToken, trustTestQuote = trust)
         val config = ServerConfig("http://127.0.0.1:${http.address.port}/v1", accessToken, null)
         val agent = HostedAgent(
             ServerClient(config, readTimeoutMs = 5_000, sealed = session),
@@ -270,6 +270,25 @@ class SealedSessionTest {
     }
 
     @Test
+    fun `a test quote is refused before the key is sent unless the user trusts it`() {
+        val enclave = Enclave()
+        val (agent, _) = start(enclave, trust = false)
+        val status = agent.status()
+        assertFalse(status.available)
+        assertEquals(SealedSession.TEST_QUOTE_UNTRUSTED, status.problem)
+        assertEquals(1, enclave.handshakes)
+        assertFalse(wire.any { it.contains("/open") })
+        assertTrue(inner.isEmpty())
+        try {
+            turn(agent)
+            fail()
+        } catch (e: ServerException) {
+            assertEquals(SealedSession.TEST_QUOTE_UNTRUSTED, e.message)
+        }
+        assertFalse(wire.any { it.contains("/open") })
+    }
+
+    @Test
     fun `a quote that does not bind the session is refused before the key is sent`() {
         val (agent, _) = start(Enclave(bindQuote = false))
         try {
@@ -338,6 +357,8 @@ class SealedSessionTest {
         assertTrue(a === sessions.forService("https://a.example/v1", "k1"))
         assertFalse(a === sessions.forService("https://a.example/v1", "k2"))
         assertFalse(a === sessions.forService("https://b.example/v1", "k1"))
+        val trusting = sessions.forService("https://a.example/v1", "k1", trustTestQuote = true)
+        assertFalse(trusting === sessions.forService("https://a.example/v1", "k1"))
     }
 
     companion object {

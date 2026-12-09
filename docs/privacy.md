@@ -97,7 +97,10 @@ key included, are sealed on the phone for the service's enclave: whoever
 carries or terminates the connection sees only ciphertext and the size and
 timing of requests. Until the service's hardware attestation can be checked
 (its next milestone), the phone cannot prove that the enclave is what it
-claims, so a test service is shown as **encrypted, not attested**. A service
+claims. A service that proves itself only with a test attestation is not
+sent anything, not even the key, unless you turn on **Trust test
+attestation** (off by default); then it is shown as **encrypted, not
+attested**. A service
 that offers no session gets plain requests protected only by HTTPS, and is
 shown as **not end-to-end encrypted** when it says it is a test service; one
 in production mode that offers none is not sent anything. An address without

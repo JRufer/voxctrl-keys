@@ -49,6 +49,7 @@ class AgentSection(
     private val hostedName: EditText = activity.findViewById(R.id.edit_hosted_name)
     private val hostedCheck: Button = activity.findViewById(R.id.btn_hosted_check)
     private val hostedUsage: TextView = activity.findViewById(R.id.hosted_usage)
+    private val hostedTrustTest: Switch = activity.findViewById(R.id.switch_hosted_trust_test)
 
     /** What the last check found: why the agent can't be used, when it can't. */
     private var lastProblem: String? = null
@@ -73,6 +74,12 @@ class AgentSection(
         hostedAddress.setText(prefs.hostedEndpoint)
         hostedKey.setText(prefs.hostedKey.orEmpty())
         hostedName.setText(prefs.hostedName)
+        hostedTrustTest.isChecked = prefs.hostedTrustTestQuote
+        hostedTrustTest.setOnCheckedChangeListener { _, checked ->
+            if (checked == prefs.hostedTrustTestQuote) return@setOnCheckedChangeListener
+            prefs.hostedTrustTestQuote = checked
+            refresh()
+        }
         hostedCheck.setOnClickListener {
             saveHosted()
             refresh()
