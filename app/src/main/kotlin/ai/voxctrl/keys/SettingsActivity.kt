@@ -193,13 +193,12 @@ class SettingsActivity : Activity() {
     }
 
     private fun applySetup(link: SetupLink) {
-        link.server?.let { code ->
-            val endpoint = code.endpoint("")
-            prefs.endpoint = endpoint
-            prefs.fingerprint = code.fingerprint
-            prefs.apiKey = code.apiKey
-            address.setText(endpoint)
-            apiKey.setText(code.apiKey.orEmpty())
+        link.server?.let { server ->
+            prefs.endpoint = server.url
+            prefs.fingerprint = server.fingerprint
+            prefs.apiKey = server.key
+            address.setText(server.url)
+            apiKey.setText(server.key.orEmpty())
             serverStatus.setText(R.string.paired)
             showNetworkNote()
             test()

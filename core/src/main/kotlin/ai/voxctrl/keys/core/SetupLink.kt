@@ -22,7 +22,7 @@ class SetupException(message: String) : Exception(message)
  * |---|---|
  * | `v` | Format version, `1` |
  * | `agent` | `{url, token, name?}`: the hosted agent. Optional |
- * | `server` | A VoxCtrl server pairing code (`vxpair_…`) with its address. Optional |
+ * | `server` | `{url, key?, fingerprint?}`: a VoxCtrl server for dictation and speech, or its pairing code (`vxpair_…`, with an address). Optional |
  * | `trust_test_attestation` | Turn on "Trust test attestation", for a test service. Optional, default false |
  * | `label` | What the link is for, shown when asking ("VoxCtrl cloud preview"). Optional |
  *
@@ -31,7 +31,7 @@ class SetupException(message: String) : Exception(message)
  */
 data class SetupLink(
     val agent: Agent?,
-    val server: PairingCode?,
+    val server: Server?,
     val trustTestAttestation: Boolean,
     val label: String?,
 ) {
@@ -39,11 +39,16 @@ data class SetupLink(
         override fun toString() = "Agent(url=$url, name=$name)" // never the token
     }
 
+    /** A VoxCtrl server: its address as the settings keep it, its API key, and its certificate pin. */
+    data class Server(val url: String, val key: String?, val fingerprint: String?) {
+        override fun toString() = "Server(url=$url, pinned=${fingerprint != null})" // never the key
+    }
+
     /** The agent's address as the settings keep it (`https://…/v1`). */
     val agentEndpoint: String? get() = agent?.let { Endpoint.normalizeHosted(it.url) }
 
     /** The server's address as the settings keep it. */
-    val serverEndpoint: String? get() = server?.endpoint("")
+    val serverEndpoint: String? get() = server?.url
 
     companion object {
         const val SCHEME = "voxkeys"
@@ -86,16 +91,11 @@ data class SetupLink(
                 throw SetupException("This setup link is for a newer VoxCtrl Keys. Update the app, then open the link again.")
             }
             val agent = (fields["agent"] as? Map<*, *>)?.let(::agentOf)
-            val server = (fields["server"] as? String)?.let { pairing ->
-                val code = try {
-                    PairingCode.decode(pairing)
-                } catch (e: PairingException) {
-                    throw SetupException("The VoxCtrl server in this setup link can't be used: ${e.message}")
-                }
-                if (code.host.isNullOrBlank()) {
-                    throw SetupException("The VoxCtrl server in this setup link has no address. Ask for a new link.")
-                }
-                code
+            val server = when (val s = fields["server"]) {
+                null -> null
+                is String -> serverOfPairing(s)
+                is Map<*, *> -> serverOf(s)
+                else -> throw SetupException(DAMAGED)
             }
             if (agent == null && server == null) throw SetupException("This setup link has nothing to set up.")
             return SetupLink(
@@ -123,6 +123,49 @@ data class SetupLink(
             return Agent(url, token, name)
         }
 
+        private fun serverOfPairing(pairing: String): Server {
+            val code = try {
+                PairingCode.decode(pairing)
+            } catch (e: PairingException) {
+                throw SetupException("The VoxCtrl server in this setup link can't be used: ${e.message}")
+            }
+            if (code.host.isNullOrBlank()) {
+                throw SetupException("The VoxCtrl server in this setup link has no address. Ask for a new link.")
+            }
+            return checked(Server(code.endpoint(""), code.apiKey, code.fingerprint))
+        }
+
+        private fun serverOf(fields: Map<*, *>): Server {
+            val fingerprint = (fields["fingerprint"] as? String)?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            val typed = (fields["url"] as? String)?.trim().orEmpty()
+            if (typed.isEmpty()) {
+                throw SetupException("The VoxCtrl server in this setup link has no address. Ask for a new link.")
+            }
+            val key = (fields["key"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+            return checked(Server(Endpoint.normalize(typed, encrypted = fingerprint != null), key, fingerprint))
+        }
+
+        private fun checked(server: Server): Server {
+            val bad = "The VoxCtrl server in this setup link can't be used"
+            if (!server.url.startsWith("http://", ignoreCase = true) && !Endpoint.isHttps(server.url)) {
+                throw SetupException("$bad: its address is not a web address.")
+            }
+            if (server.fingerprint != null) {
+                if (!FINGERPRINT.matches(server.fingerprint)) throw SetupException(DAMAGED)
+                if (!Endpoint.isHttps(server.url)) throw SetupException("$bad: a pinned certificate needs an https:// address.")
+            }
+            val key = server.key
+            if (key != null && (key.length > MAX_TOKEN_CHARS || key.any { it.isWhitespace() || it.isISOControl() })) {
+                throw SetupException(DAMAGED)
+            }
+            if (key != null && Endpoint.sendsInTheClear(server.url)) {
+                throw SetupException("$bad: it is not reached over https://, so its key would cross the internet in the clear.")
+            }
+            return server
+        }
+
+        private val FINGERPRINT = Regex("^[0-9a-f]{64}$")
+
         /** The code for [link], as the dashboard writes it; for tests and for documenting the format. */
         fun encode(link: SetupLink): String {
             val parts = mutableListOf("\"v\":$VERSION")
@@ -131,13 +174,10 @@ data class SetupLink(
                 parts.add("\"agent\":{\"url\":${Json.quote(a.url)},\"token\":${Json.quote(a.token)}$name}")
             }
             link.server?.let { s ->
-                val p = mutableListOf("\"p\":${s.port}")
-                s.host?.let { p.add("\"h\":${Json.quote(it)}") }
-                s.apiKey?.let { p.add("\"k\":${Json.quote(it)}") }
-                s.fingerprint?.let { p.add("\"f\":${Json.quote(it)}") }
-                val pairing = PairingCode.PREFIX + Base64.getUrlEncoder().withoutPadding()
-                    .encodeToString("{${p.joinToString(",")}}".toByteArray())
-                parts.add("\"server\":${Json.quote(pairing)}")
+                val p = mutableListOf("\"url\":${Json.quote(s.url)}")
+                s.key?.let { p.add("\"key\":${Json.quote(it)}") }
+                s.fingerprint?.let { p.add("\"fingerprint\":${Json.quote(it)}") }
+                parts.add("\"server\":{${p.joinToString(",")}}")
             }
             if (link.trustTestAttestation) parts.add("\"trust_test_attestation\":true")
             link.label?.let { parts.add("\"label\":${Json.quote(it)}") }

@@ -37,13 +37,25 @@ class SetupLinkTest {
     }
 
     @Test
-    fun `a server pairing code comes along`() {
-        val server = PairingCode("box.tailnet.ts.net", 8000, "srv-key", "a".repeat(64))
+    fun `a VoxCtrl server comes along, behind ordinary https or pinned`() {
+        val server = SetupLink.Server("https://voxctrl.tailnet.ts.net/v1", "srv-key", null)
         val link = SetupLink.parse(SetupLink.encode(SetupLink(null, server, false, null)))
         assertEquals(server, link.server)
-        assertEquals("https://box.tailnet.ts.net:8000/v1", link.serverEndpoint)
+        assertEquals("https://voxctrl.tailnet.ts.net/v1", link.serverEndpoint)
         assertNull(link.agent)
         assertFalse(link.trustTestAttestation)
+        assertFalse(link.server.toString().contains("srv-key"))
+
+        val pinned = SetupLink.parse(code("""{"v":1,"server":{"url":"box.lan:8787","key":"k","fingerprint":"${"A".repeat(64)}"}}"""))
+        assertEquals(SetupLink.Server("https://box.lan:8787/v1", "k", "a".repeat(64)), pinned.server)
+    }
+
+    @Test
+    fun `a server pairing code with an address is still accepted`() {
+        val pairing = PairingCode.PREFIX + Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"h":"box.tailnet.ts.net","p":8000,"k":"srv-key","f":"${"a".repeat(64)}"}""".toByteArray())
+        val link = SetupLink.parse(code("""{"v":1,"server":"$pairing"}"""))
+        assertEquals(SetupLink.Server("https://box.tailnet.ts.net:8000/v1", "srv-key", "a".repeat(64)), link.server)
     }
 
     @Test
@@ -64,6 +76,11 @@ class SetupLinkTest {
         refused(code("""{"v":1,"server":"vxpair_bad"}"""), "VoxCtrl server")
         val noHost = PairingCode.PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString("""{"p":8000}""".toByteArray())
         refused(code("""{"v":1,"server":"$noHost"}"""), "no address")
+        refused(code("""{"v":1,"server":{"key":"k"}}"""), "no address")
+        refused(code("""{"v":1,"server":{"url":"http://voxctrl.example.com","key":"k"}}"""), "in the clear")
+        refused(code("""{"v":1,"server":{"url":"http://box.lan:8787","fingerprint":"${"a".repeat(64)}"}}"""), "https://")
+        refused(code("""{"v":1,"server":{"url":"https://box.lan","fingerprint":"abc"}}"""), "damaged")
+        refused(code("""{"v":1,"server":7}"""), "damaged")
     }
 
     @Test
