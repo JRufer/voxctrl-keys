@@ -90,6 +90,7 @@ Be precise about this when changing or releasing anything.
 | Wake phrase recognition (0.5.1) | `core`: the recognition prompt (`RecognitionPromptTest`) and the looser wake phrase rule (`AgentCommandTest`). **Not yet tried by voice**: whether the prompt changes what a real whisper.cpp server writes for "Hey Vox", and which words Parakeet actually writes for it. The accepted mishearings are educated guesses until someone reports real ones |
 | Key click and swipe trail (0.5.5) | `core`: the trail's geometry (`SwipeTrailTest`: it ends under the finger, smooths jitter, rounds corners, fades with age and after the lift). Compiles and passes lint in CI. **Not yet run on a phone**: how firm the Firm and Standard clicks feel, that the phone's touch-vibration setting still turns them down or off, and how the trail looks and keeps up under a real finger |
 | Speech failures shown (0.5.3) | Nothing beyond the build: no test covers the player, which needs Android's audio. **Not yet run on a phone** |
+| Hold for the agent, and no Enter on the bar (0.13.0) | `core`: the bar's widths without Enter (`BarLayoutTest`), on a desktop JVM. The bar was drawn by `BarScreenshots` on an emulator at the Fold 8's cover and unfolded sizes, upright and on their side, and unfolded with a bent fold (Screenshots workflow). **Not yet run on a phone**: the hold under a real thumb, the hold's click and its release sending to the agent, the held reply opening no reply window, and TalkBack's long press |
 | Agent mode (0.5.2) | `core`: the double tap's timing (`DoubleTapTest`). **Not yet run on a phone**: the double tap under a real thumb, that the first tap's recording is discarded cleanly, the button's new icon and colour, and that a reply inside the reply window is never typed |
 | Typing the agent's words (0.7.0) | `core`: the request rules (`FieldCommandTest`, the desktop app's cases), cleaning and placing the text (`FieldTextTest`), and `deliver` and `field` on a turn against the stand-in server (`ServerClientTest`), run on a desktop JVM. The server side is tested in the VoxCtrl repository against a stand-in Hermes. **The app was not built where this was written** (CI builds and lints it), and **nothing has been run on a phone**: typing into real apps, reading a field with `getExtractedText`, replacing text with `setSelection`, the panel's new states, and whether a real agent's type-only replies come back clean |
 | The agent's markers (0.7.1) | `core`: reading `[[type]]` and `[[rewrite]]` (`FieldMarkerTest`, the desktop app's cases) and `field_access` on a turn (`ServerClientTest`), on a desktop JVM. The server's instruction to the agent is tested in the VoxCtrl repository against a stand-in Hermes. **Not built here and not run on a phone**: holding speech until the marker is known, and whether a real Hermes follows the instruction for requests in its own words |
@@ -131,6 +132,12 @@ the real keyboard views (`KeyboardBar`, `KeyboardView`, `AgentPanel`, the
 is real touch input. No server or microphone is involved: the bar's states,
 the agent's text and the dictated words are set by the test, so the text in
 the pictures is sample text.
+
+The same run also draws the settings screen (`SettingsScreenshots`) and the
+voice bar (`BarScreenshots`) at the Galaxy Z Fold's window sizes: cover and
+unfolded, upright and on their side, and unfolded half-open with a bent fold.
+Those files are named after the layout (`bar-cover-dark-idle.png`,
+`bar-book-dark-held.png`, …) and are for checking a change, not for the README.
 
 To refresh them after a change to how the keyboard looks: Actions >
 Screenshots > Run workflow, download the `screenshots` artifact, and copy the

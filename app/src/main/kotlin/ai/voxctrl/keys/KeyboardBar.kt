@@ -32,8 +32,12 @@ sealed class BarState {
     /** Microphone permission is missing: the pill opens the settings to ask for it. */
     object NeedsMic : BarState()
 
-    /** Ready. [online] is null until the first check of the server comes back. */
-    data class Idle(val server: String, val online: Boolean?) : BarState()
+    /**
+     * Ready. [online] is null until the first check of the server comes back.
+     * [holdFor] names the AI agent when one is set up: holding the pill
+     * sends that one dictation to it, and the pill says so under its label.
+     */
+    data class Idle(val server: String, val online: Boolean?, val holdFor: String? = null) : BarState()
 
     /** Recording. [toAgent] names the AI agent when this dictation is a reply to it and will not be typed. */
     data class Listening(val toAgent: String? = null) : BarState()
@@ -79,11 +83,12 @@ class KeyboardBar(
     private val prefs: Prefs,
     private val haptics: Haptics,
     onPill: () -> Unit,
+    onPillHold: () -> Boolean,
+    onPillRelease: () -> Unit,
     onKeyboardButton: () -> Unit,
     onKeyboardButtonLong: () -> Unit,
     private val onRight: () -> Unit,
     private val onBackspace: () -> Unit,
-    onEnter: () -> Unit,
     onAgentStop: () -> Unit,
     onAgentClose: () -> Unit,
 ) {
@@ -97,11 +102,12 @@ class KeyboardBar(
     private val icon: ImageView = root.findViewById(R.id.pill_icon)
     private val glyph: ImageView = root.findViewById(R.id.pill_glyph)
     private val spinner: ProgressBar = root.findViewById(R.id.pill_spinner)
+    private val pillText: LinearLayout = root.findViewById(R.id.pill_text)
     private val label: TextView = root.findViewById(R.id.pill_label)
+    private val hint: TextView = root.findViewById(R.id.pill_hint)
     private val wave: WaveformView = root.findViewById(R.id.pill_wave)
     private val trailing: TextView = root.findViewById(R.id.pill_trailing)
     private val switchButton: ImageButton = root.findViewById(R.id.btn_switch)
-    private val enterButton: ImageButton = root.findViewById(R.id.btn_enter)
     private val rightButton: ImageButton = root.findViewById(R.id.btn_right)
     private val panel: FrameLayout = root.findViewById(R.id.keyboard_panel)
     private val block: LinearLayout = root.findViewById(R.id.keyboard_block)
@@ -128,6 +134,12 @@ class KeyboardBar(
     private var applied: BarLayout.Result? = null
     private var showServerName = true
 
+    /** True while a finger is on the pill. */
+    private var pillTouched = false
+
+    /** True while a finger holds the pill to talk to the agent; lifting it sends. */
+    private var holding = false
+
     /** True while the right button is a backspace that repeats when held. */
     private var rightIsBackspace = true
     private val repeatBackspace = object : Runnable {
@@ -143,6 +155,29 @@ class KeyboardBar(
         icon.clipToOutline = true
 
         pill.setOnClickListener { onPill() }
+        // Press and hold: one dictation to the agent, sent when the finger
+        // lifts. The service says no (false) where a hold means nothing, and
+        // the press is then an ordinary tap. A screen reader's long press
+        // has no lift: the recording runs until the pill is tapped.
+        pill.isHapticFeedbackEnabled = false // the service gives its own, if the user wants it
+        pill.setOnLongClickListener {
+            if (!onPillHold()) return@setOnLongClickListener false
+            holding = pillTouched
+            true
+        }
+        pill.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> pillTouched = true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    pillTouched = false
+                    if (holding) {
+                        holding = false
+                        onPillRelease()
+                    }
+                }
+            }
+            false // the view still turns touches into taps and long presses
+        }
         switchButton.setOnClickListener { onKeyboardButton() }
         switchButton.setOnLongClickListener {
             onKeyboardButtonLong()
@@ -177,7 +212,6 @@ class KeyboardBar(
         }
         // For a screen reader's double-tap, which sends a click rather than touches.
         rightButton.setOnClickListener { if (rightIsBackspace) onBackspace() else onRight() }
-        enterButton.setOnClickListener { onEnter() }
 
         // The keyboard's window reaches the bottom edge of the screen, under the
         // system's navigation bar, where Android also draws its own
@@ -262,8 +296,9 @@ class KeyboardBar(
         icon.alpha = 1f
         glyph.visibility = View.GONE
         spinner.visibility = View.GONE
-        label.visibility = View.VISIBLE
+        pillText.visibility = View.VISIBLE
         label.setTextColor(context.getColor(R.color.txt_0))
+        hint.visibility = View.GONE
         wave.visibility = View.GONE
         trailing.visibility = View.GONE
         trailing.setCompoundDrawablesRelative(null, null, null, null)
@@ -296,13 +331,20 @@ class KeyboardBar(
                     null -> R.color.txt_2
                 }
                 statusDot(colour)
-                pill.contentDescription = context.getString(
+                val described = context.getString(
                     when (next.online) {
                         true -> R.string.start_dictation_connected
                         false -> R.string.start_dictation_offline
                         null -> R.string.start_dictation
                     },
                 )
+                val agent = next.holdFor
+                if (agent != null) {
+                    hint.visibility = View.VISIBLE
+                    hint.text = context.getString(R.string.hold_for, agent)
+                }
+                pill.contentDescription =
+                    if (agent != null) "$described ${context.getString(R.string.hold_for_described, agent)}." else described
             }
             is BarState.Listening -> {
                 val toAgent = next.toAgent
@@ -311,7 +353,7 @@ class KeyboardBar(
                 glyph.setImageResource(R.drawable.ic_stop)
                 glyph.setBackgroundResource(if (toAgent != null) R.drawable.bg_circle_agent else R.drawable.bg_circle_cyan)
                 glyph.imageTintList = ColorStateList.valueOf(context.getColor(R.color.bg_0))
-                label.visibility = View.GONE
+                pillText.visibility = View.GONE
                 wave.visibility = View.VISIBLE
                 trailing.visibility = View.VISIBLE
                 trailing.setTextColor(context.getColor(if (toAgent != null) R.color.good else R.color.cyan_1))
@@ -411,8 +453,6 @@ class KeyboardBar(
             (next is BarState.Unreachable && next.holdsAudio)
         keysView.isEnabled = !dictating
         keysView.alpha = if (dictating) 0.45f else 1f
-        enterButton.isEnabled = !dictating
-        enterButton.alpha = if (dictating) 0.45f else 1f
         refreshTyping()
     }
 

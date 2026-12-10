@@ -82,7 +82,10 @@ class AgentPanel(
                 title.text = ui.agent
                 showIfAny(text, tail(ui.text))
                 showIfAny(detail, ui.speech)
-                showIfAny(hint, context.getString(R.string.agent_reply_goes_to, ui.agent))
+                showIfAny(
+                    hint,
+                    context.getString(if (ui.holdToReply) R.string.agent_hold_to_reply else R.string.agent_reply_goes_to, ui.agent),
+                )
                 if (!wasWindow) startCountdown(ui.seconds)
             }
             is AgentUi.Problem -> {
@@ -113,7 +116,8 @@ class AgentPanel(
         title.setTextColor(tint)
         hint.setTextColor(tint)
         dot.imageTintList = ColorStateList.valueOf(tint)
-        action.setText(if (stops) R.string.agent_stop else if (ui is AgentUi.ReplyWindow) closeLabel else R.string.agent_close)
+        val window = ui is AgentUi.ReplyWindow && !ui.holdToReply
+        action.setText(if (stops) R.string.agent_stop else if (window) closeLabel else R.string.agent_close)
         action.setOnClickListener { if (stops) onStop() else onClose() }
         // While the agent works or speaks, × silences it and puts the panel
         // away without stopping the turn. An approval waits for an answer instead.

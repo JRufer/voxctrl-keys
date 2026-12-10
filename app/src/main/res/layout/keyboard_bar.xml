@@ -2,7 +2,7 @@
 <!--
   The voice bar: one short row,
 
-      [keyboard] [microphone pill] [enter] [backspace / discard]
+      [keyboard] [microphone pill] [backspace / discard]
 
   above it the AI agent's panel while it has something to show, and under it the typing keyboard, hidden until the keyboard button is
   tapped. KeyboardBar sizes and places the typing keyboard following
@@ -103,18 +103,39 @@
                     android:visibility="gone" />
             </FrameLayout>
 
-            <TextView
-                android:id="@+id/pill_label"
+            <!-- What a tap does, and under it, when an agent is set up, what a hold does. -->
+            <LinearLayout
+                android:id="@+id/pill_text"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:text="@string/tap_to_speak"
-                android:textColor="@color/txt_0"
-                android:textSize="15sp" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/pill_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/tap_to_speak"
+                    android:textColor="@color/txt_0"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/pill_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/txt_2"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <ai.voxctrl.keys.WaveformView
                 android:id="@+id/pill_wave"
@@ -144,16 +165,6 @@
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="0" />
-
-        <ImageButton
-            android:id="@+id/btn_enter"
-            android:layout_width="@dimen/bar_button"
-            android:layout_height="@dimen/bar_button"
-            android:layout_marginEnd="@dimen/bar_gap"
-            android:background="@drawable/bg_button_enter"
-            android:contentDescription="@string/key_enter"
-            android:src="@drawable/ic_enter"
-            android:tint="@color/txt_0" />
 
         <ImageButton
             android:id="@+id/btn_right"

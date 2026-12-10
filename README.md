@@ -8,7 +8,7 @@ server you point it at.
 
 The keyboard opens as a single short bar with one job:
 
-<img src="docs/images/bar-idle.png" alt="The voice bar: keyboard button, the Tap to speak pill with a green online dot, enter and backspace" width="480">
+<img src="docs/images/bar-idle.png" alt="The voice bar: keyboard button, the Tap to speak pill with Hold for Agent under it and a green online dot, and backspace" width="480">
 
 Tap the microphone, speak, tap again. Your words appear in the text field as
 you say them and are replaced by the final transcript when you stop.

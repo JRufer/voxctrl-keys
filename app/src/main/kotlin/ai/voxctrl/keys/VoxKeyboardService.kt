@@ -105,6 +105,12 @@ class VoxKeyboardService : InputMethodService() {
     private var agentMode = false
     private val pillTaps = DoubleTap()
 
+    /**
+     * True while the dictation in progress was begun by holding the pill: it
+     * goes to the agent this once, and the mic types again afterwards.
+     */
+    private var heldDictation = false
+
     /** True when the last tap on the pill began a recording, so a quick second tap can take it back. */
     private var tapBeganRecording = false
 
@@ -143,11 +149,12 @@ class VoxKeyboardService : InputMethodService() {
             prefs = prefs,
             haptics = haptics,
             onPill = ::onPillTapped,
+            onPillHold = ::onPillHeld,
+            onPillRelease = ::onPillReleased,
             onKeyboardButton = ::toggleTyping,
             onKeyboardButtonLong = ::showKeyboardPicker,
             onRight = ::discard,
             onBackspace = ::backspace,
-            onEnter = ::enter,
             onAgentStop = { conversation.stop() },
             onAgentClose = { conversation.dismiss() },
         )
@@ -257,12 +264,33 @@ class VoxKeyboardService : InputMethodService() {
                     show(BarState.Finishing)
                     upload(audio)
                 } else {
-                    show(BarState.Idle(serverName(), null))
+                    show(BarState.Idle(serverName(), null, holdFor()))
                     probe(force = true)
                 }
             }
             is BarState.Finishing, is BarState.Notice -> Unit
         }
+    }
+
+    /**
+     * Press and hold: what is said until the finger lifts goes to the agent,
+     * as if the pill had been double-tapped into agent mode and back again
+     * afterwards. False where a hold means nothing more than a tap: no
+     * agent is set up, or the pill is not ready to record.
+     */
+    private fun onPillHeld(): Boolean {
+        if (!prefs.agentUsable) return false
+        if (state !is BarState.Idle && state !is BarState.AgentReply && state !is BarState.AgentTalk) return false
+        haptic()
+        pillTaps.reset()
+        tapBeganRecording = false
+        startListening(held = true)
+        return true
+    }
+
+    /** The finger holding the pill lifted: the held dictation is sent to the agent. */
+    private fun onPillReleased() {
+        if (heldDictation && recorder != null && state is BarState.Listening) finishListening()
     }
 
     /**
@@ -465,16 +493,10 @@ class VoxKeyboardService : InputMethodService() {
         typist.tapDelete()
     }
 
-    private fun enter() {
-        haptic()
-        // Through the typist, like the typing keyboard's Enter: a word being typed is
-        // committed first, then a new line or the field's action (Send, Search, Go).
-        typist.tapEnter()
-    }
-
     // ── A dictation ───────────────────────────────────────────────────────────
 
-    private fun startListening() {
+    /** Begins a dictation. [held]: begun by holding the pill, so it goes to the agent whatever the mode. */
+    private fun startListening(held: Boolean = false) {
         if (!prefs.serverConfig().configured) {
             show(BarState.Setup)
             return
@@ -501,9 +523,10 @@ class VoxKeyboardService : InputMethodService() {
         lastLiveSamples = 0
         liveTranscript = LiveTranscript()
         textBefore = currentInputConnection?.getTextBeforeCursor(1, 0)
-        // In agent mode, inside the reply window, or with an approval waiting, this
-        // dictation is the agent's: the window waits for it to finish.
-        replyDictation = prefs.agentUsable && (agentMode || conversation.replyOpen || conversation.approvalPending)
+        // Held, in agent mode, inside the reply window, or with an approval waiting,
+        // this dictation is the agent's: the window waits for it to finish.
+        heldDictation = held && prefs.agentUsable
+        replyDictation = prefs.agentUsable && (held || agentMode || conversation.replyOpen || conversation.approvalPending)
         if (replyDictation) {
             conversation.holdReplyWindow()
             bar?.agentPanel?.holdCountdown()
@@ -623,6 +646,8 @@ class VoxKeyboardService : InputMethodService() {
         lastProbeAt = SystemClock.elapsedRealtime()
         val connection = currentInputConnection
         val toAgent = replyDictation
+        val held = heldDictation
+        heldDictation = false
         if (text.isEmpty()) {
             clearComposing()
             endReplyDictation()
@@ -631,7 +656,7 @@ class VoxKeyboardService : InputMethodService() {
         }
         // "Hey Vox, send this to Hermes …", a reply inside the reply window,
         // or a yes or no to an approval: sent to the agent and never typed.
-        if (prefs.agentUsable && conversation.handleTranscript(text, toAgent)) {
+        if (prefs.agentUsable && conversation.handleTranscript(text, toAgent, held)) {
             replyDictation = false
             clearComposing()
             show(restingState())
@@ -680,6 +705,7 @@ class VoxKeyboardService : InputMethodService() {
 
     /** A dictation that was going to the agent came to nothing: the reply window gets a little longer. */
     private fun endReplyDictation() {
+        heldDictation = false
         if (!replyDictation) return
         replyDictation = false
         conversation.resumeReplyWindow()
@@ -799,8 +825,11 @@ class VoxKeyboardService : InputMethodService() {
         prefs.agentUsable && conversation.approvalPending -> BarState.AgentReply(agentName(), approval = true)
         prefs.agentUsable && conversation.replyOpen -> BarState.AgentReply(agentName(), approval = false)
         prefs.agentUsable && agentMode -> BarState.AgentTalk(agentName())
-        else -> BarState.Idle(serverName(), online)
+        else -> BarState.Idle(serverName(), online, holdFor())
     }
+
+    /** The agent a hold on the pill talks to, named under "Tap to speak"; null when none is set up. */
+    private fun holdFor() = if (prefs.agentUsable) agentName() else null
 
     private fun serverName() = Endpoint.displayName(prefs.endpoint)
 

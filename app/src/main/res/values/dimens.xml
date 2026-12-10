@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Keep these three in step with BarLayout.LEFT_DP (48 + 8 + 10) and
-         BarLayout.RIGHT_DP (48 + 8 + 48 + 8 + 10) in the core module. -->
+         BarLayout.RIGHT_DP (48 + 8 + 10) in the core module. -->
     <dimen name="bar_button">48dp</dimen>
     <dimen name="bar_gap">8dp</dimen>
     <dimen name="bar_padding_side">10dp</dimen>

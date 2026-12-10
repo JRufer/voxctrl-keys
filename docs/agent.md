@@ -55,6 +55,28 @@ The mode outlasts the reply window and the keyboard closing; it ends when you
 double-tap, or when Android restarts the keyboard. "Hey Vox, stop", "done with
 Hermes" and yes or no to an approval work as usual in it.
 
+### Hold for the agent
+
+For one question, **press and hold the microphone button** instead. Under
+"Tap to speak" the button says "Hold for Hermes" (the agent's name, or
+"Agent" when the agent gives none) whenever an agent is set up. Once the press
+counts as a hold (Android's long-press time, about half a second) the button
+clicks and turns green, and it records for as long as your finger stays down.
+Lifting the finger sends what you said to the agent; nothing is typed. It is
+the same as double-tapping into agent mode, speaking, and double-tapping back,
+in one gesture.
+
+Afterwards the button is back to typing: there is no reply window, so your
+next tap types as usual. The reply stays on the panel for the reply window's
+length so it can be read, marked "Hold the mic to reply to Hermes"; hold again
+to answer it. An approval still waits for a tapped yes or no. Holding works
+in agent mode and in the reply window too, and a hold too short to record
+anything (under a third of a second of sound) is dropped. Double-tapping works
+as before.
+
+With a screen reader, a long press starts the recording, and since there is
+no finger to lift, a tap on the button sends it.
+
 ### Putting answers in your text
 
 The keyboard owns the text field you are writing in, so it can type the

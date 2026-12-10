@@ -5,7 +5,7 @@ package ai.voxctrl.keys.core
  * types so every layout a foldable can produce is covered by plain unit tests
  * (see BarLayoutTest, which walks the Galaxy Z Fold 8's screens and postures).
  *
- * The bar is always one row: [switch keyboard] [microphone pill] [enter] [backspace].
+ * The bar is always one row: [switch keyboard] [microphone pill] [backspace].
  *
  * - **Compact** (narrower than [WIDE_DP]): the pill stretches between the
  *   buttons. This is a phone, or a foldable's cover screen held upright.
@@ -24,16 +24,16 @@ object BarLayout {
     const val PILL_MIN_DP = 160
 
     /**
-     * Below this the server name is dropped from the pill so the label fits.
-     * It leaves the pill as wide as it was at 360 dp before the Enter button.
+     * Below this the server name is dropped from the pill so the label fits:
+     * the pill is then narrower than it is at 360 dp, with one button each side.
      */
-    const val SERVER_NAME_MIN_DP = 416
+    const val SERVER_NAME_MIN_DP = 360
 
     /** Room the keyboard button and its gap take at the left end of the bar. */
     const val LEFT_DP = 48 + 8 + 10
 
-    /** Room the Enter and backspace buttons and their gaps take at the right end. */
-    const val RIGHT_DP = 48 + 8 + 48 + 8 + 10
+    /** Room the backspace button and its gap take at the right end. */
+    const val RIGHT_DP = 48 + 8 + 10
 
     enum class Position { LEFT, CENTER, RIGHT }
 

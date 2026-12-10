@@ -30,8 +30,18 @@ sealed class AgentUi {
     /** The agent waits for a spoken yes or no. */
     data class Approval(val agent: String, val command: String, val description: String) : AgentUi()
 
-    /** The reply window is open: the next dictation goes to the agent. */
-    data class ReplyWindow(val agent: String, val text: String, val seconds: Int, val speech: String = "") : AgentUi()
+    /**
+     * The reply window is open: the next dictation goes to the agent. With
+     * [holdToReply] the reply only stays on show: it answered a dictation
+     * made by holding the mic, so a tap types again and a hold replies.
+     */
+    data class ReplyWindow(
+        val agent: String,
+        val text: String,
+        val seconds: Int,
+        val speech: String = "",
+        val holdToReply: Boolean = false,
+    ) : AgentUi()
 
     data class Problem(val agent: String, val message: String) : AgentUi()
 
@@ -148,6 +158,12 @@ class AgentConversation(
 
     private val name: String get() = prefs.agentName.ifBlank { Prefs.DEFAULT_AGENT_NAME }
 
+    /** Set while [handleTranscript] deals with a dictation made by holding the mic; see [heldTurn]. */
+    private var handlingHeld = false
+
+    /** The turn sent from a held dictation: its reply opens no reply window, so the mic types again. */
+    private var heldTurn = -1
+
     /** The local action the agent asked for with the approval now waiting (same request id). */
     private var localAction: AgentEvent.LocalAction? = null
 
@@ -170,8 +186,22 @@ class AgentConversation(
      * and has been dealt with, so it must not be typed. [toAgent] is true for
      * a dictation made inside the reply window, while an approval waits, or
      * from the assistant sheet, where everything said is for the agent.
+     *
+     * [held] is true for a dictation made by holding the mic: it is for the
+     * agent, but only this once. A turn it sends opens no reply window, so
+     * the next tap types again (the reply stays on show for as long as the
+     * window would have been open).
      */
-    fun handleTranscript(text: String, toAgent: Boolean): Boolean {
+    fun handleTranscript(text: String, toAgent: Boolean, held: Boolean = false): Boolean {
+        handlingHeld = held
+        try {
+            return handle(text, toAgent || held)
+        } finally {
+            handlingHeld = false
+        }
+    }
+
+    private fun handle(text: String, toAgent: Boolean): Boolean {
         if (text.isBlank()) return false
         if (approval != null) {
             AgentCommand.parseYesNo(text)?.let {
@@ -335,6 +365,7 @@ class AgentConversation(
         cancelClosing()
         cancelDenial()
         val mine = ++turn
+        if (handlingHeld) heldTurn = mine
         val writing = delivery is TurnDelivery.Type
         // A spoken turn tells the agent what this keyboard can do with the
         // field, so "write Sam a reply", in any words, can come back as text
@@ -547,8 +578,9 @@ class AgentConversation(
             show(AgentUi.Hidden)
             return
         }
-        replyOpen = true
-        show(AgentUi.ReplyWindow(name, reply, seconds, note()))
+        val held = heldTurn == turn
+        replyOpen = !held
+        show(AgentUi.ReplyWindow(name, reply, seconds, note(), holdToReply = held))
         scheduleClosing(seconds * 1000L)
     }
 
@@ -592,7 +624,7 @@ class AgentConversation(
 
     /** That dictation came to nothing (discarded, nothing heard): give the window a little longer. */
     fun resumeReplyWindow() {
-        if (replyOpen) scheduleClosing(RESUME_MS)
+        if (replyOpen || (ui as? AgentUi.ReplyWindow)?.holdToReply == true) scheduleClosing(RESUME_MS)
         if (approval != null || pendingRewrite != null) scheduleDenial(RESUME_MS * 2)
     }
 

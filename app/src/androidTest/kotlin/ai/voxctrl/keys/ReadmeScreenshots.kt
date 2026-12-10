@@ -65,7 +65,7 @@ class ReadmeScreenshots {
 
     @Test
     fun voiceBar() = onStage { stage ->
-        main { stage.bar.show(BarState.Idle("homeserver", online = true)) }
+        main { stage.bar.show(BarState.Idle("homeserver", online = true, holdFor = "Agent")) }
         stage.capture("bar-idle")
 
         main {
@@ -169,8 +169,9 @@ class ReadmeScreenshots {
             root = keyboard,
             prefs = Prefs(activity),
             haptics = Haptics(activity, Prefs(activity)),
-            onPill = {}, onKeyboardButton = {}, onKeyboardButtonLong = {}, onRight = {},
-            onBackspace = {}, onEnter = {}, onAgentStop = {}, onAgentClose = {},
+            onPill = {}, onPillHold = { false }, onPillRelease = {},
+            onKeyboardButton = {}, onKeyboardButtonLong = {}, onRight = {},
+            onBackspace = {}, onAgentStop = {}, onAgentClose = {},
         )
 
         init {
