@@ -13,9 +13,15 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketAddress
+import java.net.URI
 import kotlin.concurrent.thread
 
 /**
@@ -27,8 +33,8 @@ import kotlin.concurrent.thread
  * passes `-e prefix <name>` to name the files.
  *
  * A stand-in VoxCtrl server answers the screen's questions, so it shows a
- * connected server named "homeserver". It is reached as an HTTP proxy, set
- * for this process only; nothing leaves the emulator.
+ * connected server named "homeserver". It is reached as an HTTP proxy, chosen
+ * for that one host in this process only; nothing leaves the emulator.
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsScreenshots {
@@ -37,6 +43,9 @@ class SettingsScreenshots {
     private val out = File(context.filesDir, "screenshots").apply { mkdirs() }
     private val prefix = InstrumentationRegistry.getArguments().getString("prefix") ?: "settings"
     private val server = ServerSocket(0, 16, InetAddress.getLoopbackAddress())
+    private var previousSelector: ProxySelector? = null
+    private val requests = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private val failures = java.util.Collections.synchronizedList(mutableListOf<String>())
 
     @Before
     fun setUp() {
@@ -50,8 +59,18 @@ class SettingsScreenshots {
                 thread(isDaemon = true) { answer(socket) }
             }
         }
-        System.setProperty("http.proxyHost", "127.0.0.1")
-        System.setProperty("http.proxyPort", server.localPort.toString())
+        // Requests to "homeserver" go to the stand-in; anything else as before.
+        val stand = Proxy(Proxy.Type.HTTP, InetSocketAddress(InetAddress.getLoopbackAddress(), server.localPort))
+        val before = ProxySelector.getDefault()
+        previousSelector = before
+        ProxySelector.setDefault(object : ProxySelector() {
+            override fun select(uri: URI?): List<Proxy> =
+                if (uri?.host == "homeserver") listOf(stand) else before?.select(uri) ?: listOf(Proxy.NO_PROXY)
+
+            override fun connectFailed(uri: URI?, address: SocketAddress?, e: IOException?) {
+                failures.add("$uri: $e")
+            }
+        })
 
         val prefs = Prefs(context)
         prefs.endpoint = "http://homeserver:8787/v1"
@@ -71,8 +90,7 @@ class SettingsScreenshots {
 
     @After
     fun tearDown() {
-        System.clearProperty("http.proxyHost")
-        System.clearProperty("http.proxyPort")
+        ProxySelector.setDefault(previousSelector)
         server.close()
         keyboard(on = true)
     }
@@ -88,6 +106,8 @@ class SettingsScreenshots {
             }
             settle(2500)
             capture("home")
+            var status = ""
+            main { status = activity.findViewById<android.widget.TextView>(R.id.server_status).text.toString() }
 
             main {
                 activity.findViewById<ScrollView>(R.id.home_pane).fullScroll(View.FOCUS_DOWN)
@@ -109,6 +129,9 @@ class SettingsScreenshots {
                 }
                 settle(1200)
                 capture(page.name.lowercase())
+            }
+            check(status.startsWith("Connected")) {
+                "The stand-in server was not reached: \"$status\"; requests $requests; proxy failures $failures"
             }
         }
 
@@ -135,6 +158,7 @@ class SettingsScreenshots {
     private fun respond(it: Socket) {
         val input = it.getInputStream().bufferedReader()
         val request = input.readLine() ?: return
+        requests.add(request)
         var length = 0
         while (true) {
             val header = input.readLine() ?: break
