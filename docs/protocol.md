@@ -229,10 +229,15 @@ app's live text with a remote engine.
   or newer runs it only when its model is free and no dictation is waiting,
   and otherwise answers `503` at once without running it. The keyboard
   ignores that like any failed live clip and sends the next one when it is
-  due, so a live clip never delays anyone's dictation, and the final upload
-  waits behind at most the one clip already running.
+  due, so a live clip never delays anyone's dictation.
+- The final upload is sent the moment the user stops, even while a live clip
+  is still waiting for its answer (live clips have a connection of their own).
+  A VoxCtrl server 0.9.20 or newer stops that clip to run the dictation, so
+  the final answer does not wait for one more transcription of the recording
+  so far. The late clip's answer is ignored.
 - Servers before 0.9.20 ignore the header and treat live clips as ordinary
-  transcriptions, so the final upload may queue behind a clip still running.
+  transcriptions, so the final upload may queue on the server behind a clip
+  still running.
 
 ## Pairing codes
 

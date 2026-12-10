@@ -54,6 +54,15 @@ class VoxKeyboardService : InputMethodService() {
     /** One thread: requests to the server run one at a time, as the server handles them. */
     private val network: ExecutorService = Executors.newSingleThreadExecutor()
 
+    /**
+     * Live-text clips have a thread of their own, so the final upload never
+     * waits on the phone for a clip still on its way. Behind one, it waited
+     * for a whole extra transcription of the recording so far, seconds on a
+     * long dictation, before it was even sent; sent at once, a VoxCtrl server
+     * 0.9.20 or newer stops that clip to run the dictation.
+     */
+    private val liveNetwork: ExecutorService = Executors.newSingleThreadExecutor()
+
     private var bar: KeyboardBar? = null
     private var foldWatcher: FoldWatcher? = null
     private var state: BarState = BarState.Setup
@@ -215,6 +224,7 @@ class VoxKeyboardService : InputMethodService() {
         bubble?.dismiss()
         foldWatcher?.stop()
         network.shutdownNow()
+        liveNetwork.shutdownNow()
         super.onDestroy()
     }
 
@@ -524,7 +534,7 @@ class VoxKeyboardService : InputMethodService() {
         val prompt = prefs.dictationPrompt
         val language = prefs.language
         val transcript = liveTranscript
-        network.execute {
+        liveNetwork.execute {
             // Nothing said yet: a model given only silence makes words up.
             val end = LiveClips.clipEnd(pcm)
             val text = if (end == null) null else try {
