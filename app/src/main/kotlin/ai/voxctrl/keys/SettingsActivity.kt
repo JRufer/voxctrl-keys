@@ -11,37 +11,52 @@ import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.SetupException
 import ai.voxctrl.keys.core.SetupLink
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import java.util.concurrent.Executors
 
 /**
- * The app's one screen: turn the keyboard on, allow the microphone, point it
- * at a VoxCtrl server, and try it. It is also what the keyboard opens when
+ * The app's screen, opened from the launcher and by the keyboard when
  * something needs fixing.
+ *
+ * Home shows whether dictation is ready (keyboard, microphone, server, each
+ * with its fix), a field to try it in, and the settings in pages grouped by
+ * what they are about. On a narrow window (a phone, the Fold's cover screen)
+ * a page replaces home and Back returns; on a window 600 dp or wider (an
+ * unfolded Fold, a tablet) home stays on the left as a list and the open page
+ * shows beside it.
+ *
+ * Every page is in the one layout, so each settings section finds its views
+ * the same way whichever page is showing.
  */
 class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private val network = Executors.newSingleThreadExecutor()
 
-    private lateinit var keyboardStatus: TextView
-    private lateinit var micStatus: TextView
-    private lateinit var micButton: Button
     private lateinit var address: EditText
     private lateinit var pairing: EditText
     private lateinit var apiKey: EditText
@@ -55,15 +70,71 @@ class SettingsActivity : Activity() {
     /** True once the user has refused the microphone in a way the system will not ask again about. */
     private var micRefused = false
 
+    // ── Navigation ────────────────────────────────────────────────────────────
+
+    /** The settings pages, in the order home lists them. */
+    enum class Page(val view: Int, val title: Int, val icon: Int, val group: Int) {
+        ACCOUNT(R.id.page_account, R.string.page_account, R.drawable.ic_account, R.id.group_connection),
+        SERVER(R.id.page_server, R.string.page_server, R.drawable.ic_server, R.id.group_connection),
+        DICTATION(R.id.page_dictation, R.string.page_dictation, R.drawable.ic_dictation, R.id.group_typing),
+        VOICE(R.id.page_voice, R.string.page_voice, R.drawable.ic_voice, R.id.group_typing),
+        KEYBOARD(R.id.page_keyboard, R.string.page_keyboard, R.drawable.ic_keyboard, R.id.group_typing),
+        AGENT(R.id.page_agent, R.string.page_agent, R.drawable.ic_agent, R.id.group_agent),
+        ASSISTANT(R.id.page_assistant, R.string.page_assistant, R.drawable.ic_assistant, R.id.group_agent),
+        UPDATES(R.id.page_updates, R.string.page_updates, R.drawable.ic_update, R.id.group_app),
+        ABOUT(R.id.page_about, R.string.page_about, R.drawable.ic_privacy, R.id.group_app),
+    }
+
+    private lateinit var homePane: View
+    private lateinit var pagePane: View
+    private lateinit var divider: View
+    private lateinit var pageTitle: TextView
+    private lateinit var backButton: View
+    private lateinit var pageScroll: ScrollView
+    private val rows = mutableMapOf<Page, View>()
+
+    /** The page open now; null for home. In the two-pane layout a page is always open. */
+    var current: Page? = null
+        private set
+
+    /** Home and the open page side by side: the window is 600 dp or wider. */
+    private val twoPane: Boolean get() = resources.configuration.screenWidthDp >= TWO_PANE_DP
+
+    private val backCallback: Any? by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) OnBackInvokedCallback { show(null) } else null
+    }
+
+    /** Keeps home's summaries in step with every change, wherever it is made. */
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        if (!isDestroyed) runOnUiThread { showSummaries() }
+    }
+
+    // ── The server's state, for home ──────────────────────────────────────────
+
+    private sealed interface ServerState {
+        object None : ServerState
+        object Checking : ServerState
+        data class Ok(val name: String, val model: String) : ServerState
+        data class Problem(val name: String) : ServerState
+    }
+
+    private var serverState: ServerState = ServerState.None
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         setContentView(R.layout.activity_settings)
         fitToWindow()
 
-        keyboardStatus = findViewById(R.id.keyboard_status)
-        micStatus = findViewById(R.id.mic_status)
-        micButton = findViewById(R.id.btn_mic)
+        homePane = findViewById(R.id.home_pane)
+        pagePane = findViewById(R.id.page_pane)
+        divider = findViewById(R.id.pane_divider)
+        pageTitle = findViewById(R.id.page_title)
+        backButton = findViewById(R.id.btn_back)
+        pageScroll = findViewById(R.id.page_scroll)
+        backButton.setOnClickListener { show(null) }
+        buildRows()
+
         address = findViewById(R.id.edit_address)
         pairing = findViewById(R.id.edit_pairing)
         apiKey = findViewById(R.id.edit_key)
@@ -71,13 +142,6 @@ class SettingsActivity : Activity() {
         serverStatus = findViewById(R.id.server_status)
         networkNote = findViewById(R.id.network_note)
 
-        findViewById<Button>(R.id.btn_enable).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        }
-        findViewById<Button>(R.id.btn_choose).setOnClickListener {
-            getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
-        }
-        micButton.setOnClickListener { askForMicrophone() }
         findViewById<Button>(R.id.btn_pair).setOnClickListener { pair() }
         findViewById<Button>(R.id.btn_test).setOnClickListener { saveAndTest() }
         unpairButton.setOnClickListener { removePairing() }
@@ -98,39 +162,17 @@ class SettingsActivity : Activity() {
         vocabulary.setText(prefs.vocabulary)
         vocabulary.setOnFocusChangeListener { _, focused -> if (!focused) prefs.vocabulary = vocabulary.text.toString() }
 
-        val position = findViewById<Spinner>(R.id.spinner_position)
-        position.setSelection(prefs.pillPosition.ordinal)
-        position.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
-                prefs.pillPosition = BarLayout.Position.values()[index]
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        onSelected(R.id.spinner_position, prefs.pillPosition.ordinal) {
+            prefs.pillPosition = BarLayout.Position.values()[it]
         }
-
-        val hand = findViewById<Spinner>(R.id.spinner_hand)
-        hand.setSelection(prefs.hand.ordinal)
-        hand.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
-                prefs.hand = KeyboardPlacement.Hand.values()[index]
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-
-        val click = findViewById<Spinner>(R.id.spinner_click)
-        click.setSelection(prefs.clickStrength.ordinal)
-        click.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
-                prefs.clickStrength = Haptics.Strength.values()[index]
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        onSelected(R.id.spinner_hand, prefs.hand.ordinal) { prefs.hand = KeyboardPlacement.Hand.values()[it] }
+        onSelected(R.id.spinner_click, prefs.clickStrength.ordinal) {
+            prefs.clickStrength = Haptics.Strength.values()[it]
         }
 
         findViewById<TextView>(R.id.version_line).text = getString(
             R.string.version_line,
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "",
+            Updater.currentVersion(this),
             Compatibility.PROTOCOL_REVISION,
         )
 
@@ -138,11 +180,149 @@ class SettingsActivity : Activity() {
         replyVoice = ReplyVoiceSection(this, prefs, network)
         agent = AgentSection(this, prefs, network, ::offerSetup)
         UpdateSection(this, prefs, network)
+        prefs.listen(prefsListener)
 
         showNetworkNote()
+        val saved = savedInstanceState?.getString(STATE_PAGE)?.let { name -> Page.values().find { it.name == name } }
+        show(saved ?: if (twoPane) Page.SERVER else null)
+        if (prefs.endpoint.isNotEmpty()) test() else showSetup()
         if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true && !hasMicrophone()) askForMicrophone()
         // Opened from a setup link; not again when the screen is recreated.
         if (savedInstanceState == null) takeSetupLink(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        current?.let { outState.putString(STATE_PAGE, it.name) }
+    }
+
+    private fun onSelected(spinner: Int, initial: Int, save: (Int) -> Unit) {
+        val view = findViewById<Spinner>(spinner)
+        view.setSelection(initial)
+        view.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) = save(index)
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+    }
+
+    private fun buildRows() {
+        Page.values().forEach { page ->
+            val group = findViewById<ViewGroup>(page.group)
+            val row = layoutInflater.inflate(R.layout.settings_row, group, false)
+            row.findViewById<ImageView>(R.id.row_icon).setImageResource(page.icon)
+            row.findViewById<TextView>(R.id.row_title).setText(page.title)
+            row.setOnClickListener { show(page) }
+            group.addView(row)
+            rows[page] = row
+        }
+    }
+
+    /**
+     * Opens [page], or goes home for null. In the two-pane layout home is
+     * always beside the page, so null there leaves the page as it is.
+     */
+    fun show(page: Page?) {
+        val wide = twoPane
+        val target = page ?: if (wide) current ?: Page.SERVER else null
+        if (target != current) {
+            currentFocus?.clearFocus() // fields that save on losing focus
+            Page.values().forEach { findViewById<View>(it.view).visibility = if (it == target) View.VISIBLE else View.GONE }
+            pageScroll.scrollTo(0, 0)
+        }
+        current = target
+        target?.let { pageTitle.setText(it.title) }
+        rows.forEach { (p, row) -> row.isActivated = wide && p == target }
+
+        val home = homePane.layoutParams as LinearLayout.LayoutParams
+        if (wide) {
+            // The list keeps about two fifths of the window, within readable limits.
+            val width = (resources.configuration.screenWidthDp * 0.4f).coerceIn(300f, 400f)
+            home.width = (width * resources.displayMetrics.density).toInt()
+            home.weight = 0f
+        } else {
+            home.width = 0
+            home.weight = 1f
+        }
+        homePane.layoutParams = home
+        homePane.visibility = if (wide || target == null) View.VISIBLE else View.GONE
+        pagePane.visibility = if (target != null) View.VISIBLE else View.GONE
+        divider.visibility = if (wide) View.VISIBLE else View.GONE
+        backButton.visibility = if (wide) View.GONE else View.VISIBLE
+        pageTitle.setPadding(if (wide) (16 * resources.displayMetrics.density).toInt() else 0, 0, 0, 0)
+        showSummaries()
+        listenForBack(!wide && target != null)
+    }
+
+    private fun listenForBack(on: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val callback = backCallback as OnBackInvokedCallback
+        onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback)
+        if (on) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+    }
+
+    // Only Android 10 to 12 come here: 13 and newer use the OnBackInvokedCallback above,
+    // which is the one predictive back (on by default from 16) calls.
+    @SuppressLint("GestureBackNavigation")
+    @Deprecated("Android 13 and newer use the OnBackInvokedCallback above.")
+    override fun onBackPressed() {
+        if (!twoPane && current != null) show(null) else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    /** Each home row's second line: what its page is set to now. */
+    private fun showSummaries() {
+        if (rows.isEmpty()) return
+        Page.values().forEach { page ->
+            rows[page]?.findViewById<TextView>(R.id.row_summary)?.text = summary(page)
+        }
+    }
+
+    private fun summary(page: Page): String = when (page) {
+        Page.ACCOUNT -> getString(R.string.sum_account)
+        Page.SERVER -> {
+            val endpoint = prefs.endpoint
+            if (endpoint.isEmpty()) {
+                getString(R.string.sum_server_none)
+            } else {
+                val network = when {
+                    prefs.fingerprint != null -> R.string.sum_net_encrypted
+                    Endpoint.isHttps(endpoint) -> R.string.sum_net_https
+                    Endpoint.sendsInTheClear(endpoint) -> R.string.sum_net_public
+                    Endpoint.networkOf(endpoint) == Endpoint.Network.TAILNET -> R.string.sum_net_tailnet
+                    else -> R.string.sum_net_local
+                }
+                "${Endpoint.displayName(endpoint)} · ${getString(network)}"
+            }
+        }
+        Page.DICTATION -> listOfNotNull(
+            getString(if (prefs.liveText) R.string.sum_live_on else R.string.sum_live_off),
+            prefs.language.trim().let {
+                if (it.isEmpty()) getString(R.string.sum_language_server) else getString(R.string.sum_language, it)
+            },
+            prefs.vocabulary.split(',').count { it.isNotBlank() }.takeIf { it > 0 }
+                ?.let { getString(R.string.sum_vocabulary, it) },
+        ).joinToString(" · ")
+        Page.VOICE -> getString(if (prefs.voiceIsolation) R.string.sum_voice_on else R.string.sum_voice_off)
+        Page.KEYBOARD -> listOf(
+            getString(R.string.sum_click, resources.getStringArray(R.array.key_clicks)[prefs.clickStrength.ordinal]),
+            resources.getStringArray(R.array.keyboard_hands)[prefs.hand.ordinal],
+            getString(
+                R.string.sum_mic,
+                resources.getStringArray(R.array.mic_positions)[prefs.pillPosition.ordinal].lowercase(),
+            ),
+        ).joinToString(" · ")
+        Page.AGENT -> when {
+            !prefs.agentEnabled -> getString(R.string.sum_off)
+            prefs.agentHosted -> getString(R.string.sum_agent_hosted, prefs.hostedName)
+            prefs.agentName.isNotEmpty() -> getString(R.string.sum_agent_server, prefs.agentName)
+            else -> getString(R.string.sum_agent_server_unnamed)
+        }
+        Page.ASSISTANT -> getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
+        Page.UPDATES -> when {
+            prefs.updateAvailable.isNotEmpty() -> getString(R.string.sum_updates_available, prefs.updateAvailable)
+            prefs.autoUpdateCheck -> getString(R.string.sum_updates_auto, Updater.currentVersion(this))
+            else -> getString(R.string.sum_updates, Updater.currentVersion(this))
+        }
+        Page.ABOUT -> getString(R.string.sum_about)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -210,8 +390,8 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        showKeyboardStatus()
-        showMicStatus()
+        showSetup()
+        showSummaries()
         voiceIsolation.refresh()
         replyVoice.refresh()
         agent.refresh()
@@ -225,7 +405,7 @@ class SettingsActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // Coming back from the keyboard picker changes focus but does not resume.
-        if (hasFocus) showKeyboardStatus()
+        if (hasFocus) showSetup()
     }
 
     override fun onPause() {
@@ -239,40 +419,120 @@ class SettingsActivity : Activity() {
     }
 
     override fun onDestroy() {
+        prefs.stopListening(prefsListener)
         network.shutdownNow()
         super.onDestroy()
     }
 
-    // ── Keyboard and microphone ───────────────────────────────────────────────
+    // ── Setup: keyboard, microphone, server ───────────────────────────────────
 
-    private fun showKeyboardStatus() {
+    private enum class KeyboardState { OFF, ENABLED, READY }
+
+    private fun keyboardState(): KeyboardState {
         val manager = getSystemService(InputMethodManager::class.java)
         val enabled = manager?.enabledInputMethodList?.any { it.packageName == packageName } == true
         val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
-        val selected = current?.startsWith("$packageName/") == true
-        keyboardStatus.setText(
-            when {
-                selected -> R.string.keyboard_ready
-                enabled -> R.string.keyboard_enabled_not_selected
-                else -> R.string.keyboard_not_enabled
-            },
-        )
+        return when {
+            current?.startsWith("$packageName/") == true -> KeyboardState.READY
+            enabled -> KeyboardState.ENABLED
+            else -> KeyboardState.OFF
+        }
     }
 
     private fun hasMicrophone() =
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    private fun showMicStatus() {
-        val granted = hasMicrophone()
-        micStatus.setText(
-            when {
-                granted -> R.string.mic_granted
-                micRefused -> R.string.mic_denied
-                else -> R.string.mic_missing
+    /** Home's setup card: a line each for the keyboard, the microphone and the server, with the fix for any not ready. */
+    private fun showSetup() {
+        val keyboard = keyboardState()
+        val mic = hasMicrophone()
+        val server = serverState
+        var missing = 0
+
+        missing += check(
+            R.id.check_keyboard, R.string.check_keyboard, keyboard == KeyboardState.READY,
+            getString(
+                when (keyboard) {
+                    KeyboardState.READY -> R.string.check_keyboard_ready
+                    KeyboardState.ENABLED -> R.string.check_keyboard_enabled
+                    KeyboardState.OFF -> R.string.check_keyboard_off
+                },
+            ),
+            when (keyboard) {
+                KeyboardState.READY -> null
+                KeyboardState.ENABLED -> R.string.action_choose to {
+                    getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+                    Unit
+                }
+                KeyboardState.OFF -> R.string.action_turn_on to {
+                    startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                }
             },
         )
-        micButton.visibility = if (granted) View.GONE else View.VISIBLE
-        micButton.setText(if (micRefused) R.string.app_settings else R.string.allow)
+        missing += check(
+            R.id.check_mic, R.string.check_mic, mic,
+            getString(
+                when {
+                    mic -> R.string.check_mic_ok
+                    micRefused -> R.string.check_mic_denied
+                    else -> R.string.check_mic_missing
+                },
+            ),
+            if (mic) null else (if (micRefused) R.string.app_settings else R.string.allow) to ::askForMicrophone,
+        )
+        missing += check(
+            R.id.check_server, R.string.check_server, server is ServerState.Ok,
+            when (server) {
+                ServerState.None -> getString(R.string.check_server_none)
+                ServerState.Checking -> getString(R.string.check_server_checking, Endpoint.displayName(prefs.endpoint))
+                is ServerState.Ok -> getString(R.string.check_server_ok, server.name, server.model)
+                is ServerState.Problem -> getString(R.string.check_server_problem, server.name)
+            },
+            when (server) {
+                ServerState.None -> R.string.action_set_up to { show(Page.SERVER) }
+                is ServerState.Problem -> R.string.action_open to { show(Page.SERVER) }
+                else -> null
+            },
+            pending = server == ServerState.Checking,
+        )
+
+        findViewById<TextView>(R.id.setup_title).text = if (missing == 0) {
+            getString(R.string.setup_ready)
+        } else {
+            resources.getQuantityString(R.plurals.setup_steps_left, missing, missing)
+        }
+    }
+
+    /** Fills one line of the setup card; returns 1 when it still needs doing. */
+    private fun check(
+        line: Int,
+        title: Int,
+        done: Boolean,
+        detail: String,
+        action: Pair<Int, () -> Unit>?,
+        pending: Boolean = false,
+    ): Int {
+        val view = findViewById<View>(line)
+        val icon = view.findViewById<ImageView>(R.id.check_icon)
+        icon.setImageResource(if (done) R.drawable.ic_check_circle else R.drawable.ic_alert_circle)
+        icon.imageTintList = ColorStateList.valueOf(
+            getColor(
+                when {
+                    done -> R.color.good_on_surface
+                    pending -> R.color.settings_text_1
+                    else -> R.color.warn_on_surface
+                },
+            ),
+        )
+        view.findViewById<TextView>(R.id.check_title).setText(title)
+        view.findViewById<TextView>(R.id.check_detail).text = detail
+        val button = view.findViewById<Button>(R.id.check_action)
+        button.visibility = if (action != null) View.VISIBLE else View.GONE
+        action?.let { (label, run) ->
+            button.setText(label)
+            button.setOnClickListener { run() }
+        }
+        return if (done) 0 else 1
     }
 
     private fun askForMicrophone() {
@@ -291,7 +551,7 @@ class SettingsActivity : Activity() {
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
         // Refused with no dialog left to show: only the system settings can change it now.
         micRefused = !granted && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
-        showMicStatus()
+        showSetup()
     }
 
     // ── Server ────────────────────────────────────────────────────────────────
@@ -345,6 +605,8 @@ class SettingsActivity : Activity() {
         showNetworkNote()
         if (endpoint.isEmpty()) {
             serverStatus.setText(R.string.not_set_up)
+            serverState = ServerState.None
+            showSetup()
             return
         }
         test()
@@ -358,8 +620,12 @@ class SettingsActivity : Activity() {
 
     private fun test() {
         val config = prefs.serverConfig()
+        val name = Endpoint.displayName(config.endpoint)
         serverStatus.setText(R.string.testing)
+        serverState = ServerState.Checking
+        showSetup()
         network.execute {
+            var state: ServerState = ServerState.Problem(name)
             val message = try {
                 val info = ServerClient(config).probe()
                 val unknown = getString(R.string.unknown)
@@ -368,6 +634,7 @@ class SettingsActivity : Activity() {
                 } else if (!Compatibility.supports(info.version)) {
                     getString(R.string.server_too_old, info.version ?: unknown, Compatibility.MIN_SERVER_VERSION)
                 } else {
+                    state = ServerState.Ok(name, info.model ?: unknown)
                     getString(
                         R.string.connected,
                         Endpoint.displayName(config.endpoint),
@@ -383,6 +650,8 @@ class SettingsActivity : Activity() {
             runOnUiThread {
                 if (!isDestroyed) {
                     serverStatus.text = message
+                    serverState = state
+                    showSetup()
                     voiceIsolation.refresh()
                     replyVoice.refresh()
                     agent.refresh()
@@ -414,12 +683,12 @@ class SettingsActivity : Activity() {
     /** Keeps the form clear of the system bars and the keyboard, and readable on a wide screen. */
     private fun fitToWindow() {
         val root = findViewById<View>(R.id.settings_root)
-        val column = findViewById<View>(R.id.settings_column)
+        val column = findViewById<View>(R.id.page_column)
         val density = resources.displayMetrics.density
-        val side = (20 * density).toInt()
+        val side = (16 * density).toInt()
         val maxWidth = (640 * density).toInt()
-        root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
-            val available = right - left - root.paddingLeft - root.paddingRight
+        column.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val available = right - left
             val pad = maxOf(side, (available - maxWidth) / 2)
             if (column.paddingLeft != pad) {
                 column.post { column.setPadding(pad, column.paddingTop, pad, column.paddingBottom) }
@@ -443,5 +712,9 @@ class SettingsActivity : Activity() {
         /** Set by the keyboard when it was tapped without microphone permission. */
         const val EXTRA_REQUEST_MIC = "request_mic"
         private const val REQUEST_MIC = 1
+        private const val STATE_PAGE = "page"
+
+        /** Window width, in dp, from which home and the open page show side by side. */
+        const val TWO_PANE_DP = 600
     }
 }

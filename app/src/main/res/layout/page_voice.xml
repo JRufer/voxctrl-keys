@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Voice: everything about voices. Voice isolation (only your voice is
+  transcribed) and the reply voice (the voice agent replies are spoken in,
+  kept on the VoxCtrl server).
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_voice"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <TextView style="@style/SettingsHeading" android:layout_marginTop="8dp" android:text="@string/voice_your_voice" />
+    <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/voice_intro" />
+        <TextView android:id="@+id/voice_status" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
+        <Switch android:id="@+id/switch_isolation" style="@style/SettingsSwitch" android:text="@string/voice_switch" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/voice_how_to" />
+        <TextView
+            style="@style/SettingsBody"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_settings_tile"
+            android:padding="12dp"
+            android:text="@string/voice_passage"
+            android:textColor="@color/settings_text_0"
+            android:textIsSelectable="true"
+            android:textStyle="italic" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_record_sample" style="@style/SettingsButton" android:text="@string/voice_record" />
+        </LinearLayout>
+        <ProgressBar
+            android:id="@+id/sample_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+        <TextView android:id="@+id/sample_result" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+    </LinearLayout>
+    <!-- Reply voice: the voice agent replies are spoken in, kept on the VoxCtrl server. -->
+    <TextView style="@style/SettingsHeading" android:text="@string/reply_voice" />
+    <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+        <TextView android:id="@+id/reply_voice_status" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_reply_voice" android:text="@string/reply_voice" />
+        <Spinner
+            android:id="@+id/spinner_reply_voice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp" />
+    </LinearLayout>
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/reply_voice_add_note" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_reply_voice_name" android:text="@string/reply_voice_name" />
+        <EditText
+            android:id="@+id/edit_reply_voice_name"
+            style="@style/SettingsField"
+            android:importantForAutofill="no"
+            android:inputType="textCapSentences"
+            android:maxLength="64" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_record_reply_voice" style="@style/SettingsButton" android:text="@string/reply_voice_record" />
+            <Button android:id="@+id/btn_reply_voice_file" style="@style/SettingsButton" android:text="@string/reply_voice_file" />
+        </LinearLayout>
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button
+                android:id="@+id/btn_remove_reply_voice"
+                style="@style/SettingsButton"
+                android:text="@string/reply_voice_remove"
+                android:visibility="gone" />
+        </LinearLayout>
+        <ProgressBar
+            android:id="@+id/reply_voice_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+        <TextView android:id="@+id/reply_voice_result" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+    </LinearLayout>
+</LinearLayout>

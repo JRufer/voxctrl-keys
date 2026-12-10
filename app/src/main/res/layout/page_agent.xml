@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI agent: turn agent commands on, choose the agent, and how its replies come back. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_agent"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <Switch android:id="@+id/switch_agent" style="@style/SettingsSwitch" android:text="@string/agent_commands" />
+        <TextView style="@style/SettingsBody" android:text="@string/agent_intro" />
+        <TextView android:id="@+id/agent_status" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
+    </LinearLayout>
+
+    <!-- Which agent: the one behind the VoxCtrl server, or a hosted one reached directly. -->
+    <TextView style="@style/SettingsHeading" android:text="@string/agent_provider" />
+    <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+        <RadioGroup
+            android:id="@+id/agent_provider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="vertical">
+            <RadioButton
+                android:id="@+id/agent_provider_server"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/agent_provider_server"
+                android:textColor="@color/settings_text_0"
+                android:textSize="16sp" />
+            <RadioButton
+                android:id="@+id/agent_provider_hosted"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/agent_provider_hosted"
+                android:textColor="@color/settings_text_0"
+                android:textSize="16sp" />
+        </RadioGroup>
+        <LinearLayout
+            android:id="@+id/hosted_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <TextView style="@style/SettingsBody" android:text="@string/hosted_intro" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_address" android:text="@string/hosted_address" />
+            <EditText
+                android:id="@+id/edit_hosted_address"
+                style="@style/SettingsField"
+                android:hint="@string/hosted_address_hint"
+                android:importantForAutofill="no"
+                android:inputType="textUri" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_key" android:text="@string/hosted_key" />
+            <EditText
+                android:id="@+id/edit_hosted_key"
+                style="@style/SettingsField"
+                android:importantForAutofill="no"
+                android:inputType="textPassword" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_name" android:text="@string/hosted_name" />
+            <EditText
+                android:id="@+id/edit_hosted_name"
+                style="@style/SettingsField"
+                android:importantForAutofill="no"
+                android:inputType="textCapWords"
+                android:maxLength="40" />
+            <TextView style="@style/SettingsBody" android:text="@string/hosted_name_note" />
+            <Switch android:id="@+id/switch_hosted_trust_test" style="@style/SettingsSwitch" android:text="@string/hosted_trust_test" />
+            <TextView style="@style/SettingsBody" android:text="@string/hosted_trust_test_note" />
+            <LinearLayout style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_hosted_check" style="@style/SettingsButton" android:text="@string/save_and_test" />
+            </LinearLayout>
+            <!-- Save and test's answer: green when the settings work, red with the reason when not. -->
+            <TextView
+                android:id="@+id/hosted_result"
+                style="@style/SettingsBody"
+                android:accessibilityLiveRegion="polite"
+                android:textStyle="bold"
+                android:visibility="gone" />
+            <TextView android:id="@+id/hosted_usage" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView style="@style/SettingsHeading" android:text="@string/agent_replies_heading" />
+    <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+        <Switch android:id="@+id/switch_agent_speak" style="@style/SettingsSwitch" android:text="@string/agent_speak_replies" />
+        <TextView style="@style/SettingsBody" android:text="@string/agent_speak_note" />
+
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_reply_window" android:text="@string/agent_reply_window" />
+        <EditText
+            android:id="@+id/edit_reply_window"
+            style="@style/SettingsField"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:maxLength="3" />
+        <TextView style="@style/SettingsBody" android:text="@string/agent_reply_window_note" />
+
+        <Switch android:id="@+id/switch_agent_bubble" style="@style/SettingsSwitch" android:text="@string/agent_bubble" />
+        <TextView android:id="@+id/agent_bubble_note" style="@style/SettingsBody" />
+    </LinearLayout>
+</LinearLayout>

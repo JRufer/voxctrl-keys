@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Updates: check GitHub for a newer release and install it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_updates"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView android:id="@+id/update_status" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
+        <TextView android:id="@+id/update_notes" style="@style/SettingsBody" android:visibility="gone" />
+        <ProgressBar
+            android:id="@+id/update_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100"
+            android:visibility="gone" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_check_update" style="@style/SettingsButton" android:text="@string/update_check" />
+            <Button android:id="@+id/btn_install_update" style="@style/SettingsButton" android:text="@string/update_install" android:visibility="gone" />
+            <Button android:id="@+id/btn_update_page" style="@style/SettingsButton" android:text="@string/update_page" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <Switch android:id="@+id/switch_auto_update" style="@style/SettingsSwitch" android:text="@string/update_auto" />
+        <TextView style="@style/SettingsBody" android:text="@string/update_auto_note" />
+    </LinearLayout>
+</LinearLayout>

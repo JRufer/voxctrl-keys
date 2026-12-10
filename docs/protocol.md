@@ -401,7 +401,7 @@ played; anything else is skipped and the reply stays on screen.
 
 ## Reply voice
 
-From 0.11.0, Settings → AI agent → **Reply voice** picks the voice agent
+From 0.11.0, Settings → AI agent → **Reply voice** (Settings → Voice from 0.12.0) picks the voice agent
 replies are spoken in, and adds new voices, without the VoxCtrl desktop app.
 It is for hosted subscribers above all, who have a per-user key (`vxu_…`) and
 no VoxCtrl server of their own to set a voice on. Everything is kept on the

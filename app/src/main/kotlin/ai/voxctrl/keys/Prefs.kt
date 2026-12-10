@@ -30,6 +30,13 @@ import javax.crypto.spec.GCMParameterSpec
 class Prefs(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("voxctrl_keys", Context.MODE_PRIVATE)
 
+    /** Calls [listener] after any setting changes, until [stopListening]. The caller keeps the reference. */
+    fun listen(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+
+    fun stopListening(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+
     /** The server's `/v1` address, or empty before setup. */
     var endpoint: String
         get() = prefs.getString(ENDPOINT, "") ?: ""

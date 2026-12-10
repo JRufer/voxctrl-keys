@@ -1,8 +1,38 @@
 # Configuration
 
-All settings are on the app's one screen (open **VoxCtrl Keys** from the app
-drawer, or tap the bar when it says *Open*). There is no configuration file:
-a phone keyboard has no convenient place for one, and the settings are few.
+All settings are in the app (open **VoxCtrl Keys** from the app drawer, or
+tap the bar when it says *Open*). There is no configuration file: a phone
+keyboard has no convenient place for one.
+
+## How the screen is laid out
+
+The app opens on **home**:
+
+- **Setup**: one line each for the keyboard (turned on and chosen), the
+  microphone (allowed) and the speech server (reached), with a tick or a
+  warning and, for anything not ready, the button that fixes it. The title
+  says *Ready to dictate* or how many steps are left.
+- **Try it**: a field to dictate into.
+- The settings, as rows grouped by subject. Each row names a page and says
+  what it is set to now, and opens that page:
+
+| Group | Page | Holds |
+|---|---|---|
+| Connection | **Account** | Nothing yet: kept for signing in to a VoxCtrl account (hosted speech and agent) |
+| Connection | **Speech server** | [Your VoxCtrl server](#your-voxctrl-server) |
+| Dictation and typing | **Dictation** | [Dictation](#dictation): live text, language, names and jargon |
+| Dictation and typing | **Voice** | [Voice isolation](#voice-isolation) and **Reply voice**, the voice agent replies are spoken in ([Server Protocol](./protocol.md#reply-voice)) |
+| Dictation and typing | **Keyboard** | Microphone position, typing keyboard hand, key click |
+| Agent | **AI agent** | [AI agent](#ai-agent) |
+| Agent | **Phone assistant** | [Phone assistant](#phone-assistant) |
+| App | **Updates** | [Updates](#updates) |
+| App | **Privacy and about** | What leaves the phone, the version and contract revision |
+
+In a window narrower than 600 dp (a phone, or the Fold's cover screen) a
+page replaces home and Back returns to it. In a window 600 dp or wider (an
+unfolded Fold, a tablet) home stays on the left as a list and the open page
+shows beside it, *Speech server* to begin with. Folding or unfolding keeps the
+open page.
 
 ## Settings
 
