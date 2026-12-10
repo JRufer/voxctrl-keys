@@ -30,14 +30,18 @@ monospace for status).
  ├─┤                                                                    ├─┤
  ┌────────────────────────────────────────────────────────────────────────┐ ─ 1dp line
  │                                                                        │ ┬ 6dp
- │ ┌────┐  ╭──────────────────────────────────────────╮  ┌────┐  ┌────┐   │ │
- │ │ ⌨  │  │ (◉)  Tap to speak          ● homeserver  │  │ ↵  │  │ ⌫  │   │ │ 48dp
- │ └────┘  ╰──────────────────────────────────────────╯  └────┘  └────┘   │ │
+ │ ┌────┐  ╭──────────────────────────────────────────────────╮  ┌────┐   │ │
+ │ │ ⌨  │  │ (◉)  Tap to speak                              ● │  │ ⌫  │   │ │ 48dp
+ │ │    │  │      Hold for Agent                              │  │    │   │ │
+ │ └────┘  ╰──────────────────────────────────────────────────╯  └────┘   │ │
  │                                                                        │ ┴ 8dp
  └────────────────────────────────────────────────────────────────────────┘
-   keyboard          microphone pill                     enter   backspace
-   48×48dp           48dp tall                           48×48dp 48×48dp
+   keyboard          microphone pill                              backspace
+   48×48dp           48dp tall                                    48×48dp
 ```
+
+There is no Enter button on the bar (there was from 0.2.0 to 0.12.0): the
+typing keyboard has its own.
 
 Total height: 63 dp, plus the height of the system's navigation strip
 beneath it. With the typing keyboard showing, add 44 dp of suggestions and
@@ -54,8 +58,7 @@ continues behind them. The strip's height is the system's, not the bar's.
 | Part | Tap | Hold |
 |---|---|---|
 | **Keyboard** (left) | Shows the typing keyboard under the bar, or hides it. Cyan while it shows. A dictation in progress carries on | The system's keyboard picker |
-| **Microphone pill** (middle) | The primary action of the current state (see below) | — |
-| **Enter** | Filled blue, like the typing keyboard's Enter, so it is easy to tell from backspace. Like the typing keyboard's Enter: commits a word being typed, then a new line, or the field's action (Send, Search, Go). Dimmed and does nothing while a dictation is recording, being sent, or held for Retry, since its live text is still in the field | — |
+| **Microphone pill** (middle) | The primary action of the current state (see below). Two quick taps switch agent mode on or off ([Talking to the agent](./agent.md#agent-mode)) | With an AI agent set up: records for as long as it is held, and sends what was said to the agent when the finger lifts ([Hold for the agent](./agent.md#hold-for-the-agent)). Otherwise the same as a tap |
 | **Right button** | Backspace (a letter of the word being typed, or a whole swiped word, like the typing keyboard's ⌫). While listening, or with a recording waiting for Retry: discard it | Backspace repeats |
 
 The pill's icon is the VoxCtrl app icon. Its right-hand end shows a status
@@ -70,7 +73,7 @@ server" or "The server is not answering" with the button's name.
 |---|---|---|---|
 | **Set up** | Greyed icon, "Set up your server", `Open` | Opens the app's settings | Backspace |
 | **Needs microphone** | Greyed icon, "Allow microphone", `Open` | Opens the settings and asks for the permission | Backspace |
-| **Idle** | Icon, "Tap to speak", `●` | Starts recording | Backspace |
+| **Idle** | Icon, "Tap to speak", `●`. With an AI agent set up, "Hold for Agent" (the agent's name) in small grey text under it | Starts recording. Holding records for the agent instead | Backspace |
 | **Listening** | Stop square, moving waveform, timer; cyan outline. Green instead of cyan when the recording is a reply to the agent | Stops and sends the recording | **Discard** |
 | **Agent busy** | Stop square on a green disc, "Hermes is replying" (the agent's name), `Stop`; green outline | Stops the speech; again, stops the agent's run | Backspace |
 | **Agent reply** | Microphone on a green disc, "Reply to Hermes" (the agent's name) in green, `●`; green outline. "Tap, then say yes or no" while an approval waits | Starts recording a reply, which is sent to the agent and not typed | Backspace |
@@ -138,10 +141,10 @@ width is the pill.
 
 | Window | Rule |
 |---|---|
-| Narrower than 600 dp (**compact**) | The pill stretches between the keyboard button and the Enter button |
-| 600 dp or wider (**wide**) | The buttons stay at the edges (keyboard on the left, Enter and backspace on the right), under the thumbs. The pill is at most 420 dp wide and sits in the centre, or at the left or right if **Microphone position on wide screens** says so |
+| Narrower than 600 dp (**compact**) | The pill stretches between the keyboard button and backspace |
+| 600 dp or wider (**wide**) | The buttons stay at the edges (keyboard on the left, backspace on the right), under the thumbs. The pill is at most 420 dp wide and sits in the centre, or at the left or right if **Microphone position on wide screens** says so |
 | Wide, with a vertical fold that is **bent** | The pill sits wholly on one half, 12 dp clear of the fold: the right half, or the left if the position setting is Left |
-| Narrower than 416 dp | "Can't reach *server*" drops the server's name and reads "Can't reach the server". (Until 0.4.0 this was also where the idle pill dropped the server name; from 0.5.0 it never shows it) |
+| Narrower than 360 dp (416 dp until 0.12.0, when the bar also had Enter) | "Can't reach *server*" drops the server's name and reads "Can't reach the server". (Until 0.4.0 this was also where the idle pill dropped the server name; from 0.5.0 it never shows it) |
 
 Other cases:
 

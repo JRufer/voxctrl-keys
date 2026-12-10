@@ -199,9 +199,8 @@ type is added to them, remembered or learned from.
   Retry or discard the dictation, and the keys come back.
 - The bar's own backspace button (right end) works like the ⌫ key, and still
   becomes **Discard** while a dictation is held.
-- The bar's Enter button, just left of backspace, works like the typing
-  keyboard's Enter key, whether or not the typing keyboard is showing. Like
-  the keys, it is dimmed while a dictation is recording or held.
+- The bar has no Enter button (it had one from 0.2.0 to 0.12.0); use the
+  typing keyboard's Enter key.
 
 ## Touch feedback
 

@@ -81,15 +81,15 @@ class BarLayoutTest {
     }
 
     @Test
-    fun compactPillIsAsWideAsBeforeTheEnterButtonWhereTheServerNameAppears() {
-        // The pill at the threshold matches the old one at 360 dp with one button each side.
+    fun theServerNameAppearsWhereThePillIsAsWideAsAt360Dp() {
+        // One button each side of the pill.
         val old = 360 - 2 * (48 + 8 + 10)
         assertEquals(old, BarLayout.SERVER_NAME_MIN_DP - BarLayout.LEFT_DP - BarLayout.RIGHT_DP)
     }
 
     @Test
     fun aNarrowWindowDropsTheServerName() {
-        assertFalse(BarLayout.compute(360).showServerName)
+        assertFalse(BarLayout.compute(BarLayout.SERVER_NAME_MIN_DP - 1).showServerName)
         assertTrue(BarLayout.compute(BarLayout.SERVER_NAME_MIN_DP).showServerName)
     }
 

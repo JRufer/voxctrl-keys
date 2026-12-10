@@ -6,6 +6,9 @@
 
     <!-- The bar -->
     <string name="tap_to_speak">Tap to speak</string>
+    <!-- Under "Tap to speak" when an agent is set up: holding the mic sends that one dictation to it. -->
+    <string name="hold_for">Hold for %1$s</string>
+    <string name="hold_for_described">Hold to talk to %1$s</string>
     <string name="set_up_server">Set up your server</string>
     <string name="allow_microphone">Allow microphone</string>
     <string name="finishing_up">Finishing up</string>
@@ -48,6 +51,7 @@
     <string name="agent_tap_yes_or_no">Tap, then say yes or no</string>
     <string name="agent_reply_to">Reply to %1$s</string>
     <string name="agent_reply_goes_to">Your reply goes to %1$s</string>
+    <string name="agent_hold_to_reply">Hold the mic to reply to %1$s</string>
     <string name="agent_type_normally">Type normally</string>
     <string name="agent_talk_to">Talk to %1$s</string>
     <string name="agent_talk_to_described">Everything you say goes to %1$s. Tap to speak. Double tap to go back to typing.</string>

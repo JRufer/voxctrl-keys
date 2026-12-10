@@ -62,6 +62,27 @@ settings cover-dark 1080x2520 yes
 settings cover-light 1080x2520 no
 settings unfolded-dark 1968x2184 yes
 settings unfolded-light 1968x2184 no
+
+# The voice bar ("Hold for <agent>" under "Tap to speak") in every Fold
+# layout: cover and unfolded screens, upright and on their side, and the
+# unfolded screen half open like a book (a bent fold down the middle).
+bar() {
+  local prefix="$1" size="$2" night="$3" book="${4:-false}"
+  adb shell wm size "$size"
+  adb shell wm density 420
+  adb shell cmd uimode night "$night"
+  sleep 3
+  local r
+  r=$(adb shell am instrument -w -e class "$app.BarScreenshots" -e prefix "$prefix" -e book "$book" "$app.test/androidx.test.runner.AndroidJUnitRunner")
+  echo "$r"
+  grep -q "^OK (" <<<"$r" || settings_ok=false
+}
+bar bar-cover-dark 1080x2520 yes
+bar bar-cover-light 1080x2520 no
+bar bar-cover-landscape-dark 2520x1080 yes
+bar bar-unfolded-dark 1968x2184 yes
+bar bar-unfolded-landscape-dark 2184x1968 yes
+bar bar-book-dark 1968x2184 yes true
 adb shell wm size reset
 adb shell wm density reset
 adb shell cmd uimode night no
