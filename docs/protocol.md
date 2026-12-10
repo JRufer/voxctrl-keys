@@ -29,11 +29,12 @@ this page (and probably the code) has a bug. See
 9. [Pairing codes](#pairing-codes)
 10. [Encryption and pinning](#encryption-and-pinning)
 11. [Agent conversations](#agent-conversations)
-12. [Hosted agents](#hosted-agents)
-13. [Setup links](#setup-links)
-14. [What the keyboard does not use](#what-the-keyboard-does-not-use)
-15. [Differences from the desktop client](#differences-from-the-desktop-client)
-16. [Not the server: GitHub](#not-the-server-github)
+12. [Reply voice](#reply-voice)
+13. [Hosted agents](#hosted-agents)
+14. [Setup links](#setup-links)
+15. [What the keyboard does not use](#what-the-keyboard-does-not-use)
+16. [Differences from the desktop client](#differences-from-the-desktop-client)
+17. [Not the server: GitHub](#not-the-server-github)
 
 ---
 
@@ -53,6 +54,12 @@ this page (and probably the code) has a bug. See
 | `POST /v1/agent/turns/{run}/approval` | Yes, plus client id | Answering an approval | 200 |
 | `DELETE /v1/agent/conversation` | Yes, plus client id | "Done with" the agent | 200; 404 or 501 are not errors |
 | `POST /v1/audio/speech` | Yes | Reading a reply aloud | 200 with a 16-bit PCM WAV file |
+| `GET /v1/audio/speech` | Yes | The reply voice picker | `available`, `custom_voices` (booleans), `engines` (`id`, `name`, `voices`, `custom_voices`). 404 means no speech |
+| `GET /v1/voices` | Yes, plus client id | Voices this keyboard uploaded | `voices`: `[{name, fingerprint}]` |
+| `PUT /v1/voices/{name}` | Yes, plus client id | Adding a reply voice | Multipart `audio` (a WAV), `transcript`, `fingerprint`. 200 means stored |
+| `DELETE /v1/voices/{name}` | Yes, plus client id | Removing one | 200; 404 is not an error |
+| `GET /v1/agent/voice` | Yes | Which reply voice is set | `shared` (boolean), `engine`, `voice` (strings or null) |
+| `PUT` / `DELETE /v1/agent/voice` | Yes (plus client id for an uploaded voice) | Picking a reply voice, or going back to the default | 200. With a per-user key, 403 from a server before 1.0.16 |
 
 With a hosted agent chosen, agent turns go to that service instead, and the
 `/v1/agent/*` routes are not used; see [Hosted agents](#hosted-agents).
@@ -98,8 +105,9 @@ started with `require_api_key = false` hands out no key in its pairing code;
 the keyboard then sends no `Authorization` header.
 
 Every request also carries `Accept: application/json` and
-`User-Agent: voxctrl-keys`. The keyboard does not send `X-VoxCtrl-Client`: that
-header is for the voice endpoints, which it does not use.
+`User-Agent: voxctrl-keys`. `X-VoxCtrl-Client` (a random id made once and
+kept) goes only where the table above says "plus client id", and on
+transcriptions while voice isolation is on.
 
 ## `GET /health`
 
@@ -383,10 +391,51 @@ keyboard only puts it in a path when it is letters, digits, `-` and `_`.
 
 **`POST /v1/audio/speech`** sends `{"input": "<one sentence>", "response_format": "wav", "agent_voice": true}`
 and plays the WAV that comes back. `agent_voice` (VoxCtrl 1.0.2) asks for the
-engine and voice the VoxCtrl desktop app shared with `PUT /v1/agent/voice`;
-with none shared, or on an older server that ignores the field, they are the
-server's defaults. The keyboard names no engine or voice itself. Only 16-bit PCM, mono or stereo, is
+reply voice set with `PUT /v1/agent/voice` (by the VoxCtrl desktop app, or by
+the keyboard's own [Reply voice](#reply-voice) picker); with none set, or on an
+older server that ignores the field, they are the server's defaults. With a
+per-user key the reply voice is that key's own (server 1.0.16); before 1.0.16 a
+per-user key always got the defaults. The keyboard names no engine or voice in
+the request itself. Only 16-bit PCM, mono or stereo, is
 played; anything else is skipped and the reply stays on screen.
+
+## Reply voice
+
+From 0.11.0, Settings → AI agent → **Reply voice** (Settings → Voice from 0.12.0) picks the voice agent
+replies are spoken in, and adds new voices, without the VoxCtrl desktop app.
+It is for hosted subscribers above all, who have a per-user key (`vxu_…`) and
+no VoxCtrl server of their own to set a voice on. Everything is kept on the
+VoxCtrl server; the keyboard keeps nothing but the client id.
+
+- **The picker** is filled from `GET /v1/audio/speech` (engines and their
+  ready voices), `GET /v1/voices` (this keyboard's uploads; asked only when the
+  server says `custom_voices`) and `GET /v1/agent/voice` (what is set). Its
+  entries are the server's default, then each uploaded voice with each engine
+  whose `custom_voices` is true (as `custom:<name>`), then every engine's own
+  voices (`ReplyVoice.choices`). Picking one sends `PUT /v1/agent/voice` with
+  `{"engine", "voice"}`; picking the default sends `DELETE`.
+- **Adding a voice** records 20 seconds on the phone (checked with the same
+  `VoiceSample.assess` as voice isolation) or reads a WAV file the user picks
+  (at most 8 MB; the first bytes must be `RIFF…WAVE`, since the server takes
+  nothing else). The clip is sent once to `POST /v1/audio/transcriptions` for
+  its transcript (some engines need it; a failure sends none), then
+  `PUT /v1/voices/{name}` with parts `audio`, `transcript` and `fingerprint`
+  (16 hex digits of the clip's SHA-256), then `PUT /v1/agent/voice` with the
+  engine set now if it can clone, else the first that can
+  (`ReplyVoice.engineFor`). A name is cleaned to what the server accepts
+  (letters, digits, spaces, `-`, `_`, at most 64) and spaces go in the path as
+  `%20`.
+- **Remove this voice** shows for an uploaded voice: it goes back to the
+  default first if that voice is set, then `DELETE /v1/voices/{name}`.
+
+With a per-user key, the server files uploads under the key and the client id
+together, and the pick under the key alone. So the pick follows the account to
+every device using that key, and survives a new secret for the key
+(`POST /admin/v1/keys/{id}/rotate`, server 1.0.16, which voxops uses for
+**New token**). A server before 1.0.16 refuses `PUT /v1/agent/voice` from a
+per-user key with 403; the keyboard then says the server needs updating
+(`ServerClient.REPLY_VOICE_UNSUPPORTED`). With the server's own key, the pick is
+the server-wide one the desktop app also sets, and the last to set it wins.
 
 ## Hosted agents
 
@@ -603,7 +652,7 @@ reading, and neither the link nor the key is logged.
 
 ## What the keyboard does not use
 
-`/v1/cleanup`, `/v1/chat/completions`, `/v1/voices` and `/v1/agent/history`.
+`/v1/cleanup`, `/v1/chat/completions` and `/v1/agent/history`.
 The keyboard reads the `cleanup` and `tts` flags from `/health` but does
 nothing with them in this version.
 
@@ -617,8 +666,9 @@ Deliberate, and the reason for each:
 | Address when pairing | The code's `h` wins over a typed address | A typed address wins over the code's `h` | The code's `h` is usually the server's LAN address; a phone reaches it over a tailnet |
 | Fallback engine | A local model can take over when the server is down | None; the recording is held for Retry | No model on the phone |
 | Vocabulary | Sent as `prompt` after the wake phrases, always; corrections applied to the result | Sent as `prompt` only, with the wake phrases in front only while the agent is in use | Post-processing lives in the desktop app; without an agent the keyboard has no voice commands for the wake phrases to start |
-| Cleanup, AI processing, voices | Used when enabled | Not used | Out of scope for a dictation bar |
-| Speech | Its own TTS engine, or the server's with a chosen engine and voice | The server's default engine and voice, for agent replies only | No speech model on the phone, and no voice picker yet |
+| Cleanup, AI processing | Used when enabled | Not used | Out of scope for a dictation bar |
+| Speech | Its own TTS engine, or the server's with a chosen engine and voice | The server's, in the reply voice set on the server, for agent replies only | No speech model on the phone |
+| Uploaded voices | Kept on the computer and uploaded to the server | Recorded or picked, sent to the server, not kept on the phone | The keyboard never writes audio to storage |
 | Agent | Through the server, or straight to the agent | Through the server, or straight to a hosted agent | A self-hosted agent's key stays on the server; a hosted agent's key is the user's own, kept encrypted on the phone |
 | Client id | A hash of the machine id and user name, sent on every request | Random, sent while voice isolation is on, and on agent requests | A phone has no stable machine id to hash, and the keyboard sends as little as it can |
 | Voice sample | Kept on the computer as well as on the server | Kept on the server only; recorded again to turn isolation back on | The keyboard never writes audio to storage |

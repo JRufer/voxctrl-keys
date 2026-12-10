@@ -21,7 +21,7 @@ The app opens on **home**:
 | Connection | **Account** | Nothing yet: kept for signing in to a VoxCtrl account (hosted speech and agent) |
 | Connection | **Speech server** | [Your VoxCtrl server](#your-voxctrl-server) |
 | Dictation and typing | **Dictation** | [Dictation](#dictation): live text, language, names and jargon |
-| Dictation and typing | **Voice** | [Voice isolation](#voice-isolation); where a choice of reply voice will go |
+| Dictation and typing | **Voice** | [Voice isolation](#voice-isolation) and **Reply voice**, the voice agent replies are spoken in ([Server Protocol](./protocol.md#reply-voice)) |
 | Dictation and typing | **Keyboard** | Microphone position, typing keyboard hand, key click |
 | Agent | **AI agent** | [AI agent](#ai-agent) |
 | Agent | **Phone assistant** | [Phone assistant](#phone-assistant) |
