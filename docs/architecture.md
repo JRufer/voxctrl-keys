@@ -122,14 +122,17 @@ Idle ──────────────▶ Listening ──────�
    and a loudness level. The service posts those to the main thread for the
    timer and the waveform.
 3. **Live text.** On each chunk the service asks `LiveClips.shouldSend`. When
-   it says yes, the buffer so far is copied and, on the network thread,
+   it says yes, the buffer so far is copied and, on the live-text thread,
    `LiveClips.clipEnd` picks where the clip ends: in the latest pause between
    words, so the server never sees half a word. A clip with no speech yet is
    not sent. The answer goes through the dictation's `LiveTranscript`, which
    keeps the words two answers in a row agreed on, and is shown with
    `setComposingText`.
-4. **Stop.** The recorder stops, the whole buffer is encoded and sent, and the
-   answer is typed with `commitText`, which replaces the composing text.
+4. **Stop.** The recorder stops, the whole buffer is encoded and sent on the
+   network thread, and the answer is typed with `commitText`, which replaces
+   the composing text. Live clips have their own thread so the final upload
+   never queues on the phone behind a clip still waiting for its answer; that
+   clip's late answer is dropped because the bar is no longer listening.
 5. **Failure.** If the server cannot be reached, the WAV bytes are held in
    memory and the bar offers Retry. Any other failure leaves whatever live text
    is on screen in place as ordinary text and points the user at the settings.
