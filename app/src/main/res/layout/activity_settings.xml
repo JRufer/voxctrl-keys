@@ -247,6 +247,41 @@
             android:textSize="16sp" />
         <TextView style="@style/SettingsBody" android:text="@string/agent_speak_note" />
 
+        <!-- Reply voice: the voice agent replies are spoken in, kept on the VoxCtrl server. -->
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_reply_voice" android:text="@string/reply_voice" />
+        <TextView android:id="@+id/reply_voice_status" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <Spinner
+            android:id="@+id/spinner_reply_voice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp" />
+        <TextView style="@style/SettingsBody" android:text="@string/reply_voice_add_note" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_reply_voice_name" android:text="@string/reply_voice_name" />
+        <EditText
+            android:id="@+id/edit_reply_voice_name"
+            style="@style/SettingsField"
+            android:importantForAutofill="no"
+            android:inputType="textCapSentences"
+            android:maxLength="64" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_record_reply_voice" style="@style/SettingsButton" android:text="@string/reply_voice_record" />
+            <Button android:id="@+id/btn_reply_voice_file" style="@style/SettingsButton" android:text="@string/reply_voice_file" />
+        </LinearLayout>
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button
+                android:id="@+id/btn_remove_reply_voice"
+                style="@style/SettingsButton"
+                android:text="@string/reply_voice_remove"
+                android:visibility="gone" />
+        </LinearLayout>
+        <ProgressBar
+            android:id="@+id/reply_voice_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+        <TextView android:id="@+id/reply_voice_result" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+
         <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_reply_window" android:text="@string/agent_reply_window" />
         <EditText
             android:id="@+id/edit_reply_window"

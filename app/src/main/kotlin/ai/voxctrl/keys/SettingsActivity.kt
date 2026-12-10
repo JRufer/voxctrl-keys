@@ -49,6 +49,7 @@ class SettingsActivity : Activity() {
     private lateinit var serverStatus: TextView
     private lateinit var networkNote: TextView
     private lateinit var voiceIsolation: VoiceIsolationSection
+    private lateinit var replyVoice: ReplyVoiceSection
     private lateinit var agent: AgentSection
 
     /** True once the user has refused the microphone in a way the system will not ask again about. */
@@ -134,6 +135,7 @@ class SettingsActivity : Activity() {
         )
 
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
+        replyVoice = ReplyVoiceSection(this, prefs, network)
         agent = AgentSection(this, prefs, network, ::offerSetup)
         UpdateSection(this, prefs, network)
 
@@ -211,7 +213,13 @@ class SettingsActivity : Activity() {
         showKeyboardStatus()
         showMicStatus()
         voiceIsolation.refresh()
+        replyVoice.refresh()
         agent.refresh()
+    }
+
+    /** A WAV file chosen for a reply voice (the platform's activity results; this app has no AndroidX Activity). */
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!replyVoice.onActivityResult(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -225,6 +233,7 @@ class SettingsActivity : Activity() {
         prefs.language = findViewById<EditText>(R.id.edit_language).text.toString()
         prefs.vocabulary = findViewById<EditText>(R.id.edit_vocabulary).text.toString()
         voiceIsolation.pause()
+        replyVoice.pause()
         agent.pause()
         super.onPause()
     }
@@ -375,6 +384,7 @@ class SettingsActivity : Activity() {
                 if (!isDestroyed) {
                     serverStatus.text = message
                     voiceIsolation.refresh()
+                    replyVoice.refresh()
                     agent.refresh()
                 }
             }

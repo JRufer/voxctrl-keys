@@ -286,6 +286,137 @@ class ServerClient(
         if (response.status != 200 && response.status != 404 && response.status != 501) throw errorFor(response)
     }
 
+    // ── Reply voice (docs/protocol.md, "Reply voice") ─────────────────────────
+
+    /**
+     * What the server offers for speech: `GET /v1/audio/speech`. A server
+     * without text-to-speech, or one too old to list engines, offers none.
+     */
+    fun speechOffer(): SpeechOffer {
+        requireUsable()
+        val response = get(Endpoint.apiUrl(config.endpoint, "audio/speech"), withKey = true)
+        if (response.status == 404) return SpeechOffer(false, emptyList(), false)
+        if (response.status != 200) throw errorFor(response)
+        val fields = Json.parseObject(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The server's answer about speech could not be read.")
+        val engines = (fields["engines"] as? List<*>).orEmpty().mapNotNull { item ->
+            val e = item as? Map<*, *> ?: return@mapNotNull null
+            val id = e["id"] as? String ?: return@mapNotNull null
+            SpeechEngine(
+                id = id,
+                name = e["name"] as? String ?: id,
+                voices = (e["voices"] as? List<*>).orEmpty().filterIsInstance<String>(),
+                defaultVoice = e["default_voice"] as? String,
+                customVoices = e["custom_voices"] == true,
+            )
+        }
+        return SpeechOffer(fields["available"] == true, engines, fields["custom_voices"] == true)
+    }
+
+    /** The voices this keyboard uploaded: `GET /v1/voices`. */
+    fun voices(): List<UploadedVoice> {
+        requireUsable()
+        requireClientId()
+        val response = get(Endpoint.apiUrl(config.endpoint, "voices"), withKey = true)
+        if (response.status == 404 || response.status == 501) return emptyList()
+        if (response.status != 200) throw errorFor(response)
+        val list = Json.parseObject(response.body)?.get("voices") as? List<*>
+            ?: throw ServerException(Failure.SERVER_ERROR, "The server's list of voices could not be read.")
+        return list.mapNotNull { item ->
+            val v = item as? Map<*, *> ?: return@mapNotNull null
+            UploadedVoice(v["name"] as? String ?: return@mapNotNull null, v["fingerprint"] as? String ?: "")
+        }
+    }
+
+    /**
+     * Uploads a voice clip (a WAV) under [name]: `PUT /v1/voices/{name}`,
+     * replacing one of the same name. [transcript] is what is said in it,
+     * which some engines need to speak in it.
+     */
+    fun putVoice(name: String, wav: ByteArray, transcript: String?) {
+        requireUsable()
+        requireClientId()
+        val boundary = "voxctrlkeys" + java.lang.Long.toHexString(System.nanoTime())
+        val body = ByteArrayOutputStream(wav.size + 1024)
+        fun field(field: String, value: String) {
+            body.write("--$boundary\r\nContent-Disposition: form-data; name=\"$field\"\r\n\r\n".toByteArray())
+            body.write(value.toByteArray(Charsets.UTF_8))
+            body.write("\r\n".toByteArray())
+        }
+        body.write(
+            ("--$boundary\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"voice.wav\"\r\n" +
+                "Content-Type: audio/wav\r\n\r\n").toByteArray(),
+        )
+        body.write(wav)
+        body.write("\r\n".toByteArray())
+        transcript?.trim()?.takeIf { it.isNotEmpty() }?.let { field("transcript", it.take(2_000)) }
+        field("fingerprint", ReplyVoice.fingerprint(wav))
+        body.write("--$boundary--\r\n".toByteArray())
+        val response = send(
+            voiceUrl(name),
+            method = "PUT",
+            withKey = true,
+            contentType = "multipart/form-data; boundary=$boundary",
+            payload = body.toByteArray(),
+        )
+        if (response.status != 200) throw errorFor(response)
+    }
+
+    /** Removes an uploaded voice: `DELETE /v1/voices/{name}`. One already gone is not an error. */
+    fun deleteVoice(name: String) {
+        requireUsable()
+        requireClientId()
+        val response = send(voiceUrl(name), "DELETE", true, null, null)
+        if (response.status != 200 && response.status != 404) throw errorFor(response)
+    }
+
+    /**
+     * The voice agent replies are spoken in: `GET /v1/agent/voice`. Null from
+     * a server that has no text-to-speech or is too old to say.
+     */
+    fun agentVoice(): AgentVoiceSetting? {
+        requireUsable()
+        val response = get(Endpoint.apiUrl(config.endpoint, "agent/voice"), withKey = true)
+        if (response.status == 404 || response.status == 501) return null
+        if (response.status != 200) throw errorFor(response)
+        val fields = Json.parseObject(response.body) ?: return null
+        if (fields["shared"] != true) return AgentVoiceSetting(null, null)
+        return AgentVoiceSetting(fields["engine"] as? String, fields["voice"] as? String)
+    }
+
+    /**
+     * Sets the voice agent replies are spoken in: `PUT /v1/agent/voice`, or
+     * with both null, `DELETE` (the server's default). A `custom:` voice must
+     * have been uploaded by this keyboard. A per-user key on a server before
+     * VoxCtrl 1.0.16 is refused (403), said here in words that fit.
+     */
+    fun setAgentVoice(setting: AgentVoiceSetting) {
+        requireUsable()
+        if (setting.voice?.startsWith(ReplyVoice.CUSTOM_PREFIX) == true) requireClientId()
+        val url = Endpoint.apiUrl(config.endpoint, "agent/voice")
+        val response = if (setting.isDefault) {
+            send(url, "DELETE", true, null, null)
+        } else {
+            val parts = listOfNotNull(
+                setting.engine?.let { "\"engine\":${Json.quote(it)}" },
+                setting.voice?.let { "\"voice\":${Json.quote(it)}" },
+            )
+            send(url, "PUT", true, "application/json", "{${parts.joinToString(",")}}".toByteArray(Charsets.UTF_8))
+        }
+        if (response.status == 403 || response.status == 404) {
+            throw ServerException(Failure.SERVER_ERROR, REPLY_VOICE_UNSUPPORTED)
+        }
+        if (response.status != 200) throw errorFor(response)
+    }
+
+    private fun voiceUrl(name: String): String {
+        val clean = ReplyVoice.cleanName(name)
+        if (clean == null || clean != name) {
+            throw ServerException(Failure.SERVER_ERROR, "A voice name is 1 to 64 letters, digits, spaces, '-' or '_'.")
+        }
+        return Endpoint.apiUrl(config.endpoint, "voices/" + clean.replace(" ", "%20"))
+    }
+
     private fun requireClientId() {
         if (config.clientId.isNullOrBlank()) {
             throw ServerException(Failure.NOT_CONFIGURED, "This keyboard has no client id to send a voice sample under.")
@@ -871,6 +1002,10 @@ class ServerClient(
 
         /** Names this keyboard to the server for voice isolation; see [ServerConfig.clientId]. */
         const val CLIENT_HEADER = "X-VoxCtrl-Client"
+
+        /** Said when the server will not take a reply voice from this key. */
+        const val REPLY_VOICE_UNSUPPORTED =
+            "This server can't set a reply voice for your key. It needs VoxCtrl server 1.0.16 or newer."
 
         const val CERTIFICATE_MISMATCH = "the server's certificate is not the one this app was paired with"
         const val WRONG_SCHEME_HELP =
