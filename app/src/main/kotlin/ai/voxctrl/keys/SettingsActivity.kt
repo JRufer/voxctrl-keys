@@ -11,6 +11,7 @@ import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.SetupException
 import ai.voxctrl.keys.core.SetupLink
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -257,6 +258,9 @@ class SettingsActivity : Activity() {
         if (on) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
     }
 
+    // Only Android 10 to 12 come here: 13 and newer use the OnBackInvokedCallback above,
+    // which is the one predictive back (on by default from 16) calls.
+    @SuppressLint("GestureBackNavigation")
     @Deprecated("Android 13 and newer use the OnBackInvokedCallback above.")
     override fun onBackPressed() {
         if (!twoPane && current != null) show(null) else @Suppress("DEPRECATION") super.onBackPressed()
