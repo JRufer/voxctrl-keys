@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keyboard: where the bar's parts sit on wide screens, and the key click. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_keyboard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <TextView style="@style/SettingsHeading" android:layout_marginTop="8dp" android:text="@string/keyboard_layout_heading" />
+    <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_position" android:text="@string/mic_position" />
+        <Spinner
+            android:id="@+id/spinner_position"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:entries="@array/mic_positions"
+            android:minHeight="48dp" />
+
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_hand" android:text="@string/keyboard_hand" />
+        <Spinner
+            android:id="@+id/spinner_hand"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:entries="@array/keyboard_hands"
+            android:minHeight="48dp" />
+        <TextView style="@style/SettingsBody" android:text="@string/keyboard_hand_note" />
+    </LinearLayout>
+
+    <TextView style="@style/SettingsHeading" android:text="@string/keyboard_feel_heading" />
+    <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_click" android:text="@string/key_click" />
+        <Spinner
+            android:id="@+id/spinner_click"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:entries="@array/key_clicks"
+            android:minHeight="48dp" />
+        <TextView style="@style/SettingsBody" android:text="@string/key_click_note" />
+    </LinearLayout>
+</LinearLayout>

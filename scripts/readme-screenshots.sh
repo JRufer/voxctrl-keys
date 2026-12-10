@@ -43,6 +43,29 @@ adb shell am broadcast -a com.android.systemui.demo -e command notifications -e 
 result=$(adb shell am instrument -w -e class "$app.ReadmeScreenshots" "$app.test/androidx.test.runner.AndroidJUnitRunner")
 echo "$result"
 
+# The settings screen at the Galaxy Z Fold's two screen sizes, light and dark:
+# the cover screen (1080x2520, about 411 dp wide) and the unfolded inner
+# screen (1968x2184, about 750 dp wide: home and the open page side by side).
+settings_ok=true
+settings() {
+  local prefix="$1" size="$2" night="$3"
+  adb shell wm size "$size"
+  adb shell wm density 420
+  adb shell cmd uimode night "$night"
+  sleep 3
+  local r
+  r=$(adb shell am instrument -w -e class "$app.SettingsScreenshots" -e prefix "$prefix" "$app.test/androidx.test.runner.AndroidJUnitRunner")
+  echo "$r"
+  grep -q "^OK (" <<<"$r" || settings_ok=false
+}
+settings cover-dark 1080x2520 yes
+settings cover-light 1080x2520 no
+settings unfolded-dark 1968x2184 yes
+settings unfolded-light 1968x2184 no
+adb shell wm size reset
+adb shell wm density reset
+adb shell cmd uimode night no
+
 adb exec-out run-as "$app" tar -c -C files screenshots | tar -x -C "$out" --strip-components=1
 ls -l "$out"
 
@@ -56,7 +79,7 @@ for f in "$out"/*.png; do
 done
 echo "::endgroup::"
 
-if ! grep -q "^OK (" <<<"$result"; then
+if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ]; then
   echo "Some screenshots failed; see above." >&2
   exit 1
 fi

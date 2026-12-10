@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home page: setup status, a field to try the keyboard in, and the settings pages in groups. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/home_column"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="20dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="32dp">
+
+    <!-- Header: the app's icon and name. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:importantForAccessibility="no"
+            android:src="@mipmap/ic_launcher_round" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/SettingsTitle"
+                android:text="@string/app_name"
+                android:textSize="22sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_tagline"
+                android:textColor="@color/settings_text_1"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Setup: one line per thing dictation needs, each with its fix when it is missing. -->
+    <LinearLayout
+        android:id="@+id/setup_card"
+        style="@style/SettingsCard"
+        android:layout_marginTop="18dp"
+        android:paddingStart="16dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:id="@+id/setup_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:accessibilityHeading="true"
+            android:accessibilityLiveRegion="polite"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="@color/settings_text_0"
+            android:textSize="18sp" />
+
+        <include android:id="@+id/check_keyboard" layout="@layout/settings_check" />
+        <include android:id="@+id/check_mic" layout="@layout/settings_check" />
+        <include android:id="@+id/check_server" layout="@layout/settings_check" />
+    </LinearLayout>
+
+    <!-- Try it -->
+    <TextView style="@style/SettingsGroupLabel" android:labelFor="@+id/edit_try" android:text="@string/section_try" />
+    <EditText
+        android:id="@+id/edit_try"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_settings_card"
+        android:gravity="top"
+        android:hint="@string/try_hint"
+        android:importantForAutofill="no"
+        android:inputType="textMultiLine|textCapSentences"
+        android:minHeight="72dp"
+        android:minLines="2"
+        android:padding="16dp"
+        android:textColor="@color/settings_text_0"
+        android:textColorHint="@color/settings_text_1"
+        android:textSize="16sp" />
+
+    <!-- The settings pages, in groups. SettingsActivity fills each group with its rows. -->
+    <TextView style="@style/SettingsGroupLabel" android:text="@string/group_connection" />
+    <LinearLayout android:id="@+id/group_connection" style="@style/SettingsCard" />
+
+    <TextView style="@style/SettingsGroupLabel" android:text="@string/group_typing" />
+    <LinearLayout android:id="@+id/group_typing" style="@style/SettingsCard" />
+
+    <TextView style="@style/SettingsGroupLabel" android:text="@string/group_agent" />
+    <LinearLayout android:id="@+id/group_agent" style="@style/SettingsCard" />
+
+    <TextView style="@style/SettingsGroupLabel" android:text="@string/group_app" />
+    <LinearLayout android:id="@+id/group_app" style="@style/SettingsCard" />
+</LinearLayout>

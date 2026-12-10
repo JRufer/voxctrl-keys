@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Privacy and about: what leaves the phone, and the version. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_about"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/privacy_summary" />
+        <TextView android:id="@+id/version_line" style="@style/SettingsBody" android:layout_marginTop="14dp" android:fontFamily="monospace" android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

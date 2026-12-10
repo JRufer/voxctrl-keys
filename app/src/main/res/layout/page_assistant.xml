@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone assistant: use the app as Android's digital assistant. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_assistant"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/assistant_intro" />
+        <Switch android:id="@+id/switch_assistant" style="@style/SettingsSwitch" android:text="@string/assistant_use" />
+        <TextView android:id="@+id/assistant_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_assistant_settings" style="@style/SettingsButton" android:text="@string/assistant_open_settings" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

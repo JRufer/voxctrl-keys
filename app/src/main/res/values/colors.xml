@@ -41,4 +41,13 @@
     <color name="swipe_trail_tail">#990D8EA3</color>
     <color name="swipe_trail">#E622D4EF</color>
     <color name="swipe_trail_head">#FF7AE8F8</color>
+    <!-- The settings screen (light; values-night has the dark ones). -->
+    <color name="settings_bg">#F2F4F7</color>
+    <color name="settings_card">#FFFFFF</color>
+    <color name="settings_line">#E1E5EB</color>
+    <color name="settings_accent">#0D8EA3</color>
+    <color name="settings_tile">#1A0D8EA3</color>
+    <color name="settings_selected">#140D8EA3</color>
+    <color name="settings_text_0">#161A20</color>
+    <color name="settings_text_1">#5F6B7A</color>
 </resources>

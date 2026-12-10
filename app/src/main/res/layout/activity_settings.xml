@@ -1,324 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  The app's screen: a home page (setup status, a place to try the keyboard,
+  and the settings grouped into pages) and one page per group.
+
+  Narrower than 600 dp (a phone, the Fold's cover screen) one pane shows at a
+  time: home, or a page with a back arrow. 600 dp and wider (an unfolded
+  Fold, a tablet) the home list stays on the left and the open page shows
+  beside it. SettingsActivity switches between the two.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/settings_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:clipToPadding="false"
-    android:fillViewport="true">
+    android:background="@color/settings_bg"
+    android:orientation="horizontal">
 
-    <!-- One column, capped in width so it stays readable on an unfolded screen. -->
+    <ScrollView
+        android:id="@+id/home_pane"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true">
+
+        <include layout="@layout/settings_home" />
+    </ScrollView>
+
+    <View
+        android:id="@+id/pane_divider"
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:background="@color/settings_line"
+        android:visibility="gone" />
+
     <LinearLayout
-        android:id="@+id/settings_column"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:id="@+id/page_pane"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
         android:orientation="vertical"
-        android:paddingStart="20dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="20dp"
-        android:paddingBottom="32dp">
+        android:visibility="gone">
 
-        <TextView style="@style/SettingsTitle" android:text="@string/app_name" />
-
-        <!-- Keyboard -->
-        <TextView style="@style/SettingsHeading" android:text="@string/section_keyboard" />
-        <TextView android:id="@+id/keyboard_status" style="@style/SettingsBody" />
-        <LinearLayout style="@style/SettingsButtonRow">
-            <Button android:id="@+id/btn_enable" style="@style/SettingsButton" android:text="@string/enable_keyboard" />
-            <Button android:id="@+id/btn_choose" style="@style/SettingsButton" android:text="@string/choose_keyboard" />
-        </LinearLayout>
-
-        <!-- Microphone -->
-        <TextView style="@style/SettingsHeading" android:text="@string/section_microphone" />
-        <TextView android:id="@+id/mic_status" style="@style/SettingsBody" />
-        <LinearLayout style="@style/SettingsButtonRow">
-            <Button android:id="@+id/btn_mic" style="@style/SettingsButton" android:text="@string/allow" />
-        </LinearLayout>
-
-        <!-- Server -->
-        <TextView style="@style/SettingsHeading" android:text="@string/section_server" />
-        <TextView style="@style/SettingsBody" android:text="@string/server_intro" />
-
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_address" android:text="@string/address" />
-        <EditText
-            android:id="@+id/edit_address"
-            style="@style/SettingsField"
-            android:hint="@string/address_hint"
-            android:importantForAutofill="no"
-            android:inputType="textUri" />
-
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_pairing" android:text="@string/pairing_code" />
-        <EditText
-            android:id="@+id/edit_pairing"
-            style="@style/SettingsField"
-            android:hint="@string/pairing_hint"
-            android:importantForAutofill="no"
-            android:inputType="textVisiblePassword|textNoSuggestions" />
-        <LinearLayout style="@style/SettingsButtonRow">
-            <Button android:id="@+id/btn_pair" style="@style/SettingsButton" android:text="@string/pair" />
-        </LinearLayout>
-
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_key" android:text="@string/api_key" />
-        <EditText
-            android:id="@+id/edit_key"
-            style="@style/SettingsField"
-            android:hint="@string/api_key_hint"
-            android:importantForAutofill="no"
-            android:inputType="textPassword" />
-
-        <LinearLayout style="@style/SettingsButtonRow">
-            <Button android:id="@+id/btn_test" style="@style/SettingsButton" android:text="@string/save_and_test" />
-            <Button android:id="@+id/btn_unpair" style="@style/SettingsButton" android:text="@string/remove_pairing" />
-        </LinearLayout>
-        <TextView android:id="@+id/server_status" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
-        <TextView android:id="@+id/network_note" style="@style/SettingsBody" />
-
-        <!-- Dictation -->
-        <TextView style="@style/SettingsHeading" android:text="@string/section_dictation" />
-        <Switch
-            android:id="@+id/switch_live"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/live_text"
-            android:textSize="16sp" />
-        <TextView style="@style/SettingsBody" android:text="@string/live_text_note" />
-
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_language" android:text="@string/language" />
-        <EditText
-            android:id="@+id/edit_language"
-            style="@style/SettingsField"
-            android:hint="@string/language_hint"
-            android:importantForAutofill="no"
-            android:inputType="textNoSuggestions" />
-
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_vocabulary" android:text="@string/vocabulary" />
-        <EditText
-            android:id="@+id/edit_vocabulary"
-            style="@style/SettingsField"
-            android:hint="@string/vocabulary_hint"
-            android:importantForAutofill="no"
-            android:inputType="textMultiLine|textNoSuggestions" />
-
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_position" android:text="@string/mic_position" />
-        <Spinner
-            android:id="@+id/spinner_position"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:entries="@array/mic_positions"
-            android:minHeight="48dp" />
-
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_hand" android:text="@string/keyboard_hand" />
-        <Spinner
-            android:id="@+id/spinner_hand"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:entries="@array/keyboard_hands"
-            android:minHeight="48dp" />
-        <TextView style="@style/SettingsBody" android:text="@string/keyboard_hand_note" />
-
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_click" android:text="@string/key_click" />
-        <Spinner
-            android:id="@+id/spinner_click"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:entries="@array/key_clicks"
-            android:minHeight="48dp" />
-        <TextView style="@style/SettingsBody" android:text="@string/key_click_note" />
-
-        <!-- Voice isolation -->
-        <TextView style="@style/SettingsHeading" android:text="@string/section_voice" />
-        <TextView style="@style/SettingsBody" android:text="@string/voice_intro" />
-        <TextView android:id="@+id/voice_status" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
-        <Switch
-            android:id="@+id/switch_isolation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/voice_switch"
-            android:textSize="16sp" />
-        <TextView style="@style/SettingsBody" android:text="@string/voice_how_to" />
-        <TextView
-            style="@style/SettingsBody"
-            android:background="?android:attr/selectableItemBackground"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="@string/voice_passage"
-            android:textIsSelectable="true"
-            android:textStyle="italic" />
-        <LinearLayout style="@style/SettingsButtonRow">
-            <Button android:id="@+id/btn_record_sample" style="@style/SettingsButton" android:text="@string/voice_record" />
-        </LinearLayout>
-        <ProgressBar
-            android:id="@+id/sample_progress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:visibility="gone" />
-        <TextView android:id="@+id/sample_result" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
-
-        <!-- AI agent -->
-        <TextView style="@style/SettingsHeading" android:text="@string/section_agent" />
-        <TextView style="@style/SettingsBody" android:text="@string/agent_intro" />
-        <TextView android:id="@+id/agent_status" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
-
-        <!-- Which agent: the one behind the VoxCtrl server, or a hosted one reached directly. -->
-        <TextView style="@style/SettingsLabel" android:text="@string/agent_provider" />
-        <RadioGroup
-            android:id="@+id/agent_provider"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-            <RadioButton
-                android:id="@+id/agent_provider_server"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/agent_provider_server"
-                android:textSize="16sp" />
-            <RadioButton
-                android:id="@+id/agent_provider_hosted"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/agent_provider_hosted"
-                android:textSize="16sp" />
-        </RadioGroup>
+        <!-- The page's title bar. The back arrow shows only in the one-pane layout. -->
         <LinearLayout
-            android:id="@+id/hosted_group"
+            android:id="@+id/page_bar"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-            <TextView style="@style/SettingsBody" android:text="@string/hosted_intro" />
-            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_address" android:text="@string/hosted_address" />
-            <EditText
-                android:id="@+id/edit_hosted_address"
-                style="@style/SettingsField"
-                android:hint="@string/hosted_address_hint"
-                android:importantForAutofill="no"
-                android:inputType="textUri" />
-            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_key" android:text="@string/hosted_key" />
-            <EditText
-                android:id="@+id/edit_hosted_key"
-                style="@style/SettingsField"
-                android:importantForAutofill="no"
-                android:inputType="textPassword" />
-            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_name" android:text="@string/hosted_name" />
-            <EditText
-                android:id="@+id/edit_hosted_name"
-                style="@style/SettingsField"
-                android:importantForAutofill="no"
-                android:inputType="textCapWords"
-                android:maxLength="40" />
-            <TextView style="@style/SettingsBody" android:text="@string/hosted_name_note" />
-            <Switch
-                android:id="@+id/switch_hosted_trust_test"
+            android:layout_height="64dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="16dp">
+
+            <ImageButton
+                android:id="@+id/btn_back"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/back"
+                android:src="@drawable/ic_back"
+                android:tint="@color/settings_text_0" />
+
+            <TextView
+                android:id="@+id/page_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:accessibilityHeading="true"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:textColor="@color/settings_text_0"
+                android:textSize="22sp" />
+        </LinearLayout>
+
+        <ScrollView
+            android:id="@+id/page_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:fillViewport="true">
+
+            <!-- Every page is here; only the open one is visible. -->
+            <FrameLayout
+                android:id="@+id/page_column"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/hosted_trust_test"
-                android:textSize="16sp" />
-            <TextView style="@style/SettingsBody" android:text="@string/hosted_trust_test_note" />
-            <LinearLayout style="@style/SettingsButtonRow">
-                <Button android:id="@+id/btn_hosted_check" style="@style/SettingsButton" android:text="@string/save_and_test" />
-            </LinearLayout>
-            <!-- Save and test's answer: green when the settings work, red with the reason when not. -->
-            <TextView
-                android:id="@+id/hosted_result"
-                style="@style/SettingsBody"
-                android:accessibilityLiveRegion="polite"
-                android:textStyle="bold"
-                android:visibility="gone" />
-            <TextView android:id="@+id/hosted_usage" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" android:visibility="gone" />
-        </LinearLayout>
-        <Switch
-            android:id="@+id/switch_agent"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/agent_commands"
-            android:textSize="16sp" />
-        <Switch
-            android:id="@+id/switch_agent_speak"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/agent_speak_replies"
-            android:textSize="16sp" />
-        <TextView style="@style/SettingsBody" android:text="@string/agent_speak_note" />
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="32dp">
 
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_reply_window" android:text="@string/agent_reply_window" />
-        <EditText
-            android:id="@+id/edit_reply_window"
-            style="@style/SettingsField"
-            android:importantForAutofill="no"
-            android:inputType="number"
-            android:maxLength="3" />
-        <TextView style="@style/SettingsBody" android:text="@string/agent_reply_window_note" />
-
-        <Switch
-            android:id="@+id/switch_agent_bubble"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/agent_bubble"
-            android:textSize="16sp" />
-        <TextView android:id="@+id/agent_bubble_note" style="@style/SettingsBody" />
-
-        <!-- Phone assistant -->
-        <TextView style="@style/SettingsHeading" android:text="@string/section_assistant" />
-        <TextView style="@style/SettingsBody" android:text="@string/assistant_intro" />
-        <Switch
-            android:id="@+id/switch_assistant"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/assistant_use"
-            android:textSize="16sp" />
-        <TextView android:id="@+id/assistant_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
-        <LinearLayout style="@style/SettingsButtonRow">
-            <Button android:id="@+id/btn_assistant_settings" style="@style/SettingsButton" android:text="@string/assistant_open_settings" />
-        </LinearLayout>
-
-        <!-- Try it -->
-        <TextView style="@style/SettingsHeading" android:text="@string/section_try" />
-        <EditText
-            android:id="@+id/edit_try"
-            style="@style/SettingsField"
-            android:gravity="top"
-            android:hint="@string/try_hint"
-            android:importantForAutofill="no"
-            android:inputType="textMultiLine|textCapSentences"
-            android:minLines="3" />
-
-        <!-- Updates -->
-        <TextView style="@style/SettingsHeading" android:text="@string/section_updates" />
-        <TextView android:id="@+id/update_status" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
-        <TextView android:id="@+id/update_notes" style="@style/SettingsBody" android:visibility="gone" />
-        <ProgressBar
-            android:id="@+id/update_progress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:max="100"
-            android:visibility="gone" />
-        <LinearLayout style="@style/SettingsButtonRow">
-            <Button android:id="@+id/btn_check_update" style="@style/SettingsButton" android:text="@string/update_check" />
-            <Button android:id="@+id/btn_install_update" style="@style/SettingsButton" android:text="@string/update_install" android:visibility="gone" />
-            <Button android:id="@+id/btn_update_page" style="@style/SettingsButton" android:text="@string/update_page" android:visibility="gone" />
-        </LinearLayout>
-        <Switch
-            android:id="@+id/switch_auto_update"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/update_auto"
-            android:textSize="16sp" />
-        <TextView style="@style/SettingsBody" android:text="@string/update_auto_note" />
-
-        <!-- Privacy -->
-        <TextView style="@style/SettingsHeading" android:text="@string/section_privacy" />
-        <TextView style="@style/SettingsBody" android:text="@string/privacy_summary" />
-        <TextView android:id="@+id/version_line" style="@style/SettingsBody" android:fontFamily="monospace" android:textSize="12sp" />
+                <include layout="@layout/page_account" />
+                <include layout="@layout/page_server" />
+                <include layout="@layout/page_dictation" />
+                <include layout="@layout/page_voice" />
+                <include layout="@layout/page_keyboard" />
+                <include layout="@layout/page_agent" />
+                <include layout="@layout/page_assistant" />
+                <include layout="@layout/page_updates" />
+                <include layout="@layout/page_about" />
+            </FrameLayout>
+        </ScrollView>
     </LinearLayout>
-</ScrollView>
+</LinearLayout>

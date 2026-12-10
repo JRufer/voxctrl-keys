@@ -5,6 +5,8 @@
         <!-- The screen draws its own title, so it can lay itself out edge to edge. -->
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/settings_bg</item>
+        <item name="android:colorBackground">@color/settings_bg</item>
     </style>
 
     <style name="SettingsTitle">
@@ -12,18 +14,18 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textSize">26sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:textColor">@color/settings_text_0</item>
         <item name="android:accessibilityHeading">true</item>
     </style>
 
     <style name="SettingsHeading">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">28dp</item>
-        <item name="android:layout_marginBottom">6dp</item>
-        <item name="android:textSize">18sp</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:textColor">@color/settings_accent</item>
         <item name="android:accessibilityHeading">true</item>
     </style>
 
@@ -33,7 +35,7 @@
         <item name="android:layout_marginTop">4dp</item>
         <item name="android:textSize">14sp</item>
         <item name="android:lineSpacingMultiplier">1.2</item>
-        <item name="android:textColor">?android:attr/textColorSecondary</item>
+        <item name="android:textColor">@color/settings_text_1</item>
     </style>
 
     <style name="SettingsLabel">
@@ -41,7 +43,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">14dp</item>
         <item name="android:textSize">13sp</item>
-        <item name="android:textColor">?android:attr/textColorSecondary</item>
+        <item name="android:textColor">@color/settings_text_1</item>
     </style>
 
     <style name="SettingsField">
@@ -63,6 +65,48 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:layout_marginEnd">8dp</item>
+    </style>
+
+    <!-- The label above a group of rows on the home page. -->
+    <style name="SettingsGroupLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">22dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/settings_text_1</item>
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+
+    <!-- A white (or, at night, dark) rounded card holding rows or a page's content. -->
+    <style name="SettingsCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_settings_card</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">6dp</item>
+    </style>
+
+    <!-- A page's content card: room for fields and notes. -->
+    <style name="SettingsPageCard" parent="SettingsCard">
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">16dp</item>
+    </style>
+
+    <style name="SettingsSwitch">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/settings_text_0</item>
     </style>
 
     <!-- The typing keyboard's suggestions strip. -->

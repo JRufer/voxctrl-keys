@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dictation: live text, language, names and jargon. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_dictation"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <Switch android:id="@+id/switch_live" style="@style/SettingsSwitch" android:text="@string/live_text" />
+        <TextView style="@style/SettingsBody" android:text="@string/live_text_note" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_language" android:text="@string/language" />
+        <EditText
+            android:id="@+id/edit_language"
+            style="@style/SettingsField"
+            android:hint="@string/language_hint"
+            android:importantForAutofill="no"
+            android:inputType="textNoSuggestions" />
+
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_vocabulary" android:text="@string/vocabulary" />
+        <EditText
+            android:id="@+id/edit_vocabulary"
+            style="@style/SettingsField"
+            android:hint="@string/vocabulary_hint"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textNoSuggestions" />
+    </LinearLayout>
+</LinearLayout>

@@ -4,4 +4,12 @@
     <color name="good_on_surface">#6AD48A</color>
     <color name="bad_on_surface">#FF7A7A</color>
     <color name="txt_2_on_surface">#7E8896</color>
+    <color name="settings_bg">#0E1116</color>
+    <color name="settings_card">#1A1F28</color>
+    <color name="settings_line">#2A313C</color>
+    <color name="settings_accent">#22D4EF</color>
+    <color name="settings_tile">#2422D4EF</color>
+    <color name="settings_selected">#1F22D4EF</color>
+    <color name="settings_text_0">#E8EDF3</color>
+    <color name="settings_text_1">#98A2B0</color>
 </resources>

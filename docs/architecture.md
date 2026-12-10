@@ -52,7 +52,7 @@ voxctrl-keys/
         │   ├── WaveformView.kt         # The moving bars while listening
         │   ├── FoldWatcher.kt          # Fold and posture, via androidx.window
         │   ├── Prefs.kt                # Settings; the API key encrypted with the Keystore
-        │   ├── SettingsActivity.kt     # The one settings screen
+        │   ├── SettingsActivity.kt     # The settings screen: home and its pages
         │   ├── VoiceIsolationSection.kt # Settings → Voice isolation: record the sample, the switch
         │   ├── AgentConversation.kt    # A conversation with the agent: the turn, approvals, the reply window
         │   ├── AgentPanel.kt           # The agent's panel, shared by the bar, the bubble and the assistant sheet

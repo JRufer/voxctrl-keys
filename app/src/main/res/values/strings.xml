@@ -103,21 +103,10 @@
     <string name="recording_limit">Recording limit reached</string>
 
     <!-- Settings -->
-    <string name="section_keyboard">Keyboard</string>
-    <string name="keyboard_not_enabled">VoxCtrl voice keyboard is not turned on yet. Turn it on in the system\'s keyboard list, then choose it.</string>
-    <string name="keyboard_enabled_not_selected">The keyboard is turned on. Choose it to start dictating.</string>
-    <string name="keyboard_ready">VoxCtrl voice keyboard is your current keyboard.</string>
-    <string name="enable_keyboard">Open keyboard list</string>
-    <string name="choose_keyboard">Choose keyboard</string>
 
-    <string name="section_microphone">Microphone</string>
-    <string name="mic_granted">Microphone access is allowed. The microphone is on only between your tap to start and your tap to stop.</string>
-    <string name="mic_missing">The keyboard needs the microphone to record a dictation.</string>
-    <string name="mic_denied">Microphone access was refused. Allow it under Permissions in this app\'s system settings.</string>
     <string name="allow">Allow</string>
     <string name="app_settings">App settings</string>
 
-    <string name="section_server">Your VoxCtrl server</string>
     <string name="server_intro">Dictation is transcribed by your own VoxCtrl server. On the server, run voxctrl-server --pairing-code and paste the code here. To reach the server over Tailscale, enter its tailnet name or 100.x address first: an address you enter is kept, and the code fills in the rest.</string>
     <string name="address">Address</string>
     <string name="address_hint">homeserver or 100.x.y.z</string>
@@ -146,7 +135,6 @@
     <string name="net_public">Warning: this address is on the internet and the connection is not encrypted. Your audio and API key would be readable in transit. Use Tailscale, or turn on encryption on the server and pair again.</string>
     <string name="net_https">HTTPS address: the connection is encrypted.</string>
 
-    <string name="section_dictation">Dictation</string>
     <string name="live_text">Show words as I speak</string>
     <string name="live_text_note">Sends what you have said so far to your server a few times a second. Turn it off for a slow server.</string>
     <string name="language">Language</string>
@@ -173,7 +161,6 @@
     </string-array>
     <string name="key_click_note">The vibration when you touch a key, a suggestion or a bar button. Firm is stronger than Android\'s usual key tap; Standard is the usual one. Your phone\'s touch-vibration setting still turns it down or off.</string>
 
-    <string name="section_voice">Voice isolation</string>
     <string name="voice_intro">Your server can keep only your voice and remove anyone else\'s, so a TV or someone talking nearby is not typed. It learns your voice from a short recording. Needs VoxCtrl 0.9.25 or newer with voice isolation turned on.</string>
     <string name="voice_switch">Only transcribe my voice</string>
     <string name="voice_how_to">To record your voice sample: sit where you usually dictate and hold the phone as you usually do. Tap Record and read the passage below aloud at your normal volume and pace. Keep talking for the full 20 seconds; if you finish early, keep going in your own words. Short pauses are fine. Make sure nobody else is talking.</string>
@@ -182,8 +169,8 @@
     <string name="voice_record_again">Record again</string>
     <string name="voice_stop">Stop</string>
     <string name="voice_recording">Recording… keep talking. %1$d s left</string>
-    <string name="voice_needs_server">Set up your server above first.</string>
-    <string name="voice_needs_mic">Allow the microphone above first.</string>
+    <string name="voice_needs_server">Set up your speech server first.</string>
+    <string name="voice_needs_mic">Allow the microphone first.</string>
     <string name="voice_checking">Checking your server…</string>
     <string name="voice_cant_check">Could not ask your server about voice isolation: %1$s</string>
     <string name="voice_server_off">Your server does not have voice isolation turned on. On the server, run voxctrl-server --voice-isolation on (or set VOXCTRL_SERVER_VOICE_ISOLATION=true in Docker) and restart it.</string>
@@ -206,9 +193,8 @@
     <string name="try_hint">Tap here, switch to the VoxCtrl keyboard and speak</string>
 
     <!-- Settings: AI agent -->
-    <string name="section_agent">AI agent</string>
     <string name="agent_intro">Say “Hey Vox, send this to” and the agent\'s name, and your message goes to an AI agent instead of being typed. Its reply is read aloud and shown; reply by voice while the bar is green. The agent can be the one behind your VoxCtrl server, or a hosted agent the phone talks to directly.</string>
-    <string name="agent_provider">Agent</string>
+    <string name="agent_provider">Which agent</string>
     <string name="agent_provider_server">The agent on my VoxCtrl server</string>
     <string name="agent_provider_hosted">A hosted agent</string>
     <string name="hosted_intro">A hosted agent service that speaks the Runs API, such as VoxCtrl\'s hosted agent. What you say to the agent goes straight to it; dictation and the reply\'s speech still use your VoxCtrl server.</string>
@@ -260,7 +246,6 @@
     <string name="agent_ready">Ready: say “Hey Vox, send this to %1$s”.</string>
 
     <!-- Settings: phone assistant -->
-    <string name="section_assistant">Phone assistant</string>
     <string name="assistant_intro">Let the phone\'s assistant shortcut (a long press on the side or home button, or the corner swipe) open a line straight to the agent. Everything you say there goes to it: no “Hey Vox”, no name.</string>
     <string name="assistant_use">Use as phone assistant</string>
     <string name="assistant_off">Off. VoxCtrl Keys is not offered to Android as an assistant.</string>
@@ -269,7 +254,6 @@
     <string name="assistant_open_settings">Open assistant settings</string>
 
     <!-- Settings: updates -->
-    <string name="section_updates">Updates</string>
     <string name="update_current">Version %1$s. Press Check for updates to ask GitHub whether a newer one is out.</string>
     <string name="update_found_earlier">Version %1$s is available. Press Check for updates to see it.</string>
     <string name="update_checking">Asking GitHub…</string>
@@ -285,7 +269,82 @@
     <string name="update_auto">Check automatically</string>
     <string name="update_auto_note">Off, GitHub is contacted only when you press Check for updates. On, the keyboard asks once a day whether a newer release is out and tells you; nothing is installed until you choose to. The request carries the app\'s name and version and nothing else.</string>
 
-    <string name="section_privacy">Privacy</string>
-    <string name="privacy_summary">This keyboard talks only to the server you enter above, and to GitHub when you check for updates. It has no analytics, no crash reporting and no account. Audio is held in memory while you dictate and is never written to storage; text is typed into the app you are using and not kept. With voice isolation on, your voice sample is kept on your server, and only there, until you turn it off. The API key is encrypted on this device and left out of backups.</string>
+    <string name="privacy_summary">This keyboard talks only to the server you set up, and to GitHub when you check for updates. It has no analytics, no crash reporting and no account. Audio is held in memory while you dictate and is never written to storage; text is typed into the app you are using and not kept. With voice isolation on, your voice sample is kept on your server, and only there, until you turn it off. The API key is encrypted on this device and left out of backups.</string>
     <string name="version_line">VoxCtrl Keys %1$s · client contract revision %2$d</string>
+    <!-- Settings: the home page and its navigation -->
+    <string name="settings_tagline">Voice keyboard for your VoxCtrl server</string>
+    <string name="back">Back</string>
+    <string name="setup_ready">Ready to dictate</string>
+    <plurals name="setup_steps_left">
+        <item quantity="one">One step left</item>
+        <item quantity="other">%d steps left</item>
+    </plurals>
+    <string name="check_keyboard">Keyboard</string>
+    <string name="check_keyboard_ready">VoxCtrl Keys is your keyboard</string>
+    <string name="check_keyboard_enabled">Turned on, not chosen yet</string>
+    <string name="check_keyboard_off">Not turned on yet</string>
+    <string name="check_mic">Microphone</string>
+    <string name="check_mic_ok">Allowed while you dictate</string>
+    <string name="check_mic_missing">Needed to dictate</string>
+    <string name="check_mic_denied">Refused; allow it in the app\'s system settings</string>
+    <string name="check_server">Speech server</string>
+    <string name="check_server_none">Not set up yet</string>
+    <string name="check_server_checking">Checking %1$s…</string>
+    <string name="check_server_ok">%1$s · %2$s</string>
+    <string name="check_server_problem">Can\'t reach %1$s</string>
+    <string name="action_turn_on">Turn on</string>
+    <string name="action_choose">Choose</string>
+    <string name="action_set_up">Set up</string>
+    <string name="action_open">Open</string>
+
+    <string name="group_connection">Connection</string>
+    <string name="group_typing">Dictation and typing</string>
+    <string name="group_agent">Agent</string>
+    <string name="group_app">App</string>
+
+    <string name="page_account">Account</string>
+    <string name="page_server">Speech server</string>
+    <string name="page_dictation">Dictation</string>
+    <string name="page_voice">Voice</string>
+    <string name="page_keyboard">Keyboard</string>
+    <string name="page_agent">AI agent</string>
+    <string name="page_assistant">Phone assistant</string>
+    <string name="page_updates">Updates</string>
+    <string name="page_about">Privacy and about</string>
+
+    <string name="sum_account">Not signed in · coming soon</string>
+    <string name="sum_server_none">Not set up</string>
+    <string name="sum_net_encrypted">encrypted</string>
+    <string name="sum_net_https">HTTPS</string>
+    <string name="sum_net_tailnet">Tailscale</string>
+    <string name="sum_net_local">local network</string>
+    <string name="sum_net_public">not encrypted</string>
+    <string name="sum_live_on">Live text on</string>
+    <string name="sum_live_off">Live text off</string>
+    <string name="sum_language_server">Server\'s language</string>
+    <string name="sum_language">Language: %1$s</string>
+    <string name="sum_vocabulary">%1$d custom words</string>
+    <string name="sum_voice_on">Only my voice: on</string>
+    <string name="sum_voice_off">Only my voice: off</string>
+    <string name="sum_click">%1$s click</string>
+    <string name="sum_mic">Mic %1$s</string>
+    <string name="sum_off">Off</string>
+    <string name="sum_on">On</string>
+    <string name="sum_agent_hosted">%1$s · hosted</string>
+    <string name="sum_agent_server">%1$s · through your server</string>
+    <string name="sum_agent_server_unnamed">Through your server</string>
+    <string name="sum_agent_spoken">replies spoken</string>
+    <string name="sum_assistant_on">Opens the agent from the assistant shortcut</string>
+    <string name="sum_updates">Version %1$s</string>
+    <string name="sum_updates_auto">Version %1$s · checks daily</string>
+    <string name="sum_updates_available">Version %1$s is available</string>
+    <string name="sum_about">What leaves the phone, and where</string>
+
+    <string name="account_intro">Sign in to a VoxCtrl account to use hosted speech and a hosted agent without running a server of your own. Not available yet: this page is where it will go.</string>
+    <string name="server_pair_heading">Pair with a code</string>
+    <string name="server_manual_heading">Address and key</string>
+    <string name="voice_your_voice">Only your voice</string>
+    <string name="keyboard_layout_heading">On wide screens</string>
+    <string name="keyboard_feel_heading">Touch feedback</string>
+    <string name="agent_replies_heading">Replies</string>
 </resources>
