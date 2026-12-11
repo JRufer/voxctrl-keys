@@ -393,7 +393,7 @@
     <string name="on_device_off">Dictation goes to your server.</string>
     <string name="on_device_unsupported">This phone\'s processor lacks the instructions the on-device models need (ARMv8.2 with dot product). Dictation goes to your server.</string>
     <string name="on_device_models">Models</string>
-    <string name="on_device_source">Models are downloaded from Hugging Face (huggingface.co, files published by the transcribe.cpp project), only when you press Download. Each is checked against its size and Hugging Face\'s checksum before it is used.</string>
+    <string name="on_device_source">Models are downloaded from Hugging Face (huggingface.co, files published by the transcribe.cpp project), only when you press Download. Each is checked against its size and checksum before it is used.</string>
     <string name="models_used">Downloaded models use %1$s.</string>
     <string name="model_facts">%1$s download · %2$dM parameters · %3$s · %4$s licence</string>
     <string name="model_english">English only</string>

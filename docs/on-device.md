@@ -58,14 +58,22 @@ which redirects to Hugging Face's file storage (`*.hf.co`). `ModelDownload`
 - writes `<file>.part`, and resumes it with a `Range` request next time if
   the download stopped or was stopped;
 - accepts the file only if its size is exactly the catalog's, its SHA-256
-  matches the one Hugging Face states for it on the first answer
-  (`X-Linked-Etag`, the Git LFS object id), and it starts with `GGUF`; then
-  renames it into place.
+  matches the one pinned in the app (`LocalModel.sha256`), and it starts
+  with `GGUF`; then renames it into place. If Hugging Face's first answer
+  states a different SHA-256 (`X-Linked-Etag`, the Git LFS object id), the
+  file has changed upstream and nothing is downloaded.
 
-Hugging Face's checksum guards against a damaged or truncated download, not
-against Hugging Face serving a different file: the expected SHA-256 values
-are not pinned in the app yet (they could not be read where this was
-written). The files are fetched from `main`, not a fixed revision.
+The pinned values were read from Hugging Face when the CI emulator first
+downloaded the files (2026-12-11) and checked against the bytes:
+
+| File | SHA-256 |
+|---|---|
+| `moonshine-streaming-small-Q8_0.gguf` | `d03670f69629b649085d0f44a63d97668b4119117cc9611a4e4ad94341713dfc` |
+| `moonshine-streaming-medium-Q8_0.gguf` | `f7c9564249b508f6012927ec4f9e536087da53a7047f858ca9975bea5f75299e` |
+| `cohere-transcribe-2.0-nano-Q5_K_M.gguf` | `b4777c482d026ef4f9b9df26692e41abf0a214cf4324ebbee86756e97c16286f` |
+
+The files are fetched from `main`; a new upload there is refused until the
+app is updated with its checksum.
 
 Models live in the app's no-backup folder (`noBackupFilesDir/models`), are
 never put in a backup, and are removed with the app. **Delete** removes one
@@ -133,12 +141,29 @@ The keyboard and the settings share one process, so a test frees whatever
 model the keyboard had loaded; the keyboard loads its own again at its next
 dictation.
 
+## Checked on the emulator
+
+`LocalModelRun` (an instrumented test, run by the Screenshots workflow)
+downloads all three models from Hugging Face and runs each on the sample
+clip through the Model test page, on an x86-64 Android 14 emulator with
+4 cores. It is a check that everything works, not a measure of a phone:
+the emulator build uses only baseline x86-64 instructions, and a phone's
+cores are different. On 2026-12-11, 4 threads:
+
+| Model | Latency (11 s clip) | First run | Peak memory | WER on the clip |
+|---|---:|---:|---:|---:|
+| Moonshine Streaming small | 8.87 s | 10.1 s | 605 MB | 0% |
+| Moonshine Streaming medium | 6.30 s | 7.2 s | 847 MB | 0% |
+| Cohere Transcribe 2 Nano | 5.42 s | 6.0 s | 669 MB | 0% |
+
+All three heard the clip word for word. The small model being the slowest
+here is not expected and is not understood yet; phone numbers will tell.
+
 ## What is not done
 
 - **Streaming.** Moonshine Streaming can be fed audio as it arrives
   (transcribe.cpp's `transcribe_stream_*`); live text here re-runs the
   recording so far, as with a server.
 - **GPU.** No Vulkan build.
-- **Pinned checksums** for the three files (see Downloading).
 - **Downloads in the background** with a notification (a foreground service);
   today a download stops if Android stops the app.
