@@ -39,7 +39,7 @@ behind a button for the words you would rather type.
   snippets and custom vocabulary corrections, which the desktop app applies
   itself after transcription, are likewise not applied here. The **Names and
   jargon** setting is sent to the server as a recognition hint.
-- **No accounts, analytics or crash reports.** See [Privacy](./privacy.md).
+- **No analytics or crash reports, and no account unless you want one.** Signing in to a VoxCtrl account (Settings → Account) is optional and sets up the hosted service. See [Privacy](./privacy.md).
 
 ## Design principles
 

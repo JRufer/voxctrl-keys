@@ -78,6 +78,22 @@ settings cover-light 1080x2520 no
 settings unfolded-dark 1968x2184 yes
 settings unfolded-light 1968x2184 no
 
+# Settings → Account on its side too (the cover and unfolded screens in
+# landscape): only the account pages, signing in to a stand-in account server.
+account() {
+  local prefix="$1" size="$2" night="$3"
+  adb shell wm size "$size"
+  adb shell wm density 420
+  adb shell cmd uimode night "$night"
+  sleep 3
+  local r
+  r=$(adb shell am instrument -w -e class "$app.SettingsScreenshots#account" -e prefix "$prefix" "$app.test/androidx.test.runner.AndroidJUnitRunner")
+  echo "$r"
+  grep -q "^OK (" <<<"$r" || settings_ok=false
+}
+account cover-landscape-dark 2520x1080 yes
+account unfolded-landscape-dark 2184x1968 yes
+
 # The voice bar ("Hold for <agent>" under "Tap to speak") in every Fold
 # layout: cover and unfolded screens, upright and on their side, and the
 # unfolded screen half open like a book (a bent fold down the middle).

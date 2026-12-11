@@ -32,9 +32,10 @@ this page (and probably the code) has a bug. See
 12. [Reply voice](#reply-voice)
 13. [Hosted agents](#hosted-agents)
 14. [Setup links](#setup-links)
-15. [What the keyboard does not use](#what-the-keyboard-does-not-use)
-16. [Differences from the desktop client](#differences-from-the-desktop-client)
-17. [Not the server: GitHub](#not-the-server-github)
+15. [Accounts](#accounts)
+16. [What the keyboard does not use](#what-the-keyboard-does-not-use)
+17. [Differences from the desktop client](#differences-from-the-desktop-client)
+18. [Not the server: GitHub](#not-the-server-github)
 
 ---
 
@@ -664,6 +665,72 @@ agent on and to the hosted agent, and runs Save and test, so the green or red
 result shows at once. The link is cleared from the activity's intent after
 reading, and neither the link nor the key is logged.
 
+## Accounts
+
+From 0.16.0, **Settings → Account** signs in to a VoxCtrl account on the
+hosted service. It is the same API the VoxCtrl desktop app uses (VoxCtrl's
+[docs/account.md](https://github.com/JRufer/VoxCtrl/blob/master/docs/account.md)),
+served by the service's `voxops` under `/account` on the agent's public
+address. It is not part of the speech server's contract and does not change
+`Compatibility.PROTOCOL_REVISION`. `ServerClient.forAccount` makes these calls
+and `Account.kt` (core) reads them; `Accounts` (app) keeps the settings in step.
+
+| Request | Answer |
+|---|---|
+| `POST /account/v1/login` `{username, password, device}` | `{session_token, account, hosted}` |
+| `GET /account/v1/me` with `Authorization: Bearer vxs_…` | `{account, hosted}`, with a fresh agent token |
+| `PUT /account/v1/me/agent-name` `{name}` | `{agent_name}` |
+| `POST /account/v1/me/password` `{current, new}` | `{changed: true}`; the account's other sessions end |
+| `POST /account/v1/logout` | `{}` |
+
+- `account` is `{username, name, email, plan, status, subscriber,
+  agent_name}`; `status` is `active` or `paused`.
+- `hosted` is `null` unless the account is a subscriber. Otherwise it is
+  `{agent: {url, token, expires_at, trust_test_attestation}, speech: {url,
+  key, fingerprint}}`; either part may be `null`, and `speech_error` says why
+  speech is missing for now.
+- Errors are `{"error": {"message"}}`, shown as they are. `401` to a call made
+  with a session token means the session is over: the keyboard signs out and
+  says why. A server that answers `404` without that envelope "doesn't offer
+  VoxCtrl accounts".
+- `device` is `VoxCtrl Keys on <phone model>`.
+
+**The address.** What is typed is reduced to `scheme://host[:port]`; no scheme
+means `https://`. The password is only sent over `https://`, or plain `http://`
+to `127.0.0.1`, `localhost`, `[::1]` or `10.0.2.2` (the emulator's host), for
+development. Before one is typed, the box shows the origin of the hosted
+agent's address, if one is set up.
+
+**What signing in changes.** For a subscriber, `HostedMode.reconcile` (core):
+
+| Setting | Becomes |
+|---|---|
+| Speech server address, key, certificate pin | `speech.url` (completed like the Address setting, `/v1` added), `speech.key`, `speech.fingerprint` |
+| Agent | The hosted agent: `agent.url` as its address, `agent.token` as its key, `trust_test_attestation` |
+| Agent's name | `account.agent_name`, when set; otherwise the phone's stays |
+| Agent commands | Turned on, once, when signing in brings an agent |
+
+A copy of the replaced settings is kept first (encrypted, `account_backup_sealed`).
+Signing out, a `401`, or the account no longer offering hosted settings (access
+paused, no longer a subscriber) puts the copy back. A part the account stops
+offering for now (`speech: null` with `speech_error`) gets the user's own
+setting back until it returns. The agent's name is not put back: it is the
+user's on every device. **On this phone** is left as it is: with it on,
+dictation stays on the phone and the service runs the agent and reply voices.
+
+**Renewal.** Agent tokens last 7 days. When the keyboard opens and the last
+renewal is 6 hours old, or the token runs out within a day, `GET /me` fetches
+fresh credentials in the background; after a failure it tries again 15
+minutes later. Settings → Account → **Check now** asks at once.
+
+**The agent's name, both ways.** The account's `agent_name` is taken at each
+renewal. A name changed under Settings → AI agent while signed in is sent with
+`PUT /me/agent-name` when the field is left, so the desktop app answers to it too.
+
+While signed in, Settings → Server and the agent's address, key and test
+switch are the account's and hidden, and setup links are refused (signing out
+first is asked for).
+
 ## What the keyboard does not use
 
 `/v1/cleanup`, `/v1/chat/completions` and `/v1/agent/history`.
@@ -686,6 +753,7 @@ Deliberate, and the reason for each:
 | Agent | Through the server, or straight to the agent | Through the server, or straight to a hosted agent | A self-hosted agent's key stays on the server; a hosted agent's key is the user's own, kept encrypted on the phone |
 | Client id | A hash of the machine id and user name, sent on every request | Random, sent while voice isolation is on, and on agent requests | A phone has no stable machine id to hash, and the keyboard sends as little as it can |
 | Voice sample | Kept on the computer as well as on the server | Kept on the server only; recorded again to turn isolation back on | The keyboard never writes audio to storage |
+| Account | Signing in, then a **Use the VoxCtrl service** switch; an optional offline fallback (Parakeet); signing out restores the agent's name too | Signing in as a subscriber switches to the service at once; **On this phone** is the offline choice; the agent's name stays after signing out | Fewer steps on a phone (Josh, 2026-12-11); the phone already has its own on-device switch; the name is the user's on every device |
 
 ## Not the server: GitHub
 

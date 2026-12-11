@@ -18,7 +18,7 @@ The app opens on **home**:
 
 | Group | Page | Holds |
 |---|---|---|
-| Connection | **Account** | Nothing yet: kept for signing in to a VoxCtrl account (hosted speech and agent) |
+| Connection | **Account** | [Account](#account): sign in to a VoxCtrl account for hosted speech and agent |
 | Connection | **Speech server** | [Your VoxCtrl server](#your-voxctrl-server) |
 | Dictation and typing | **Dictation** | [Dictation](#dictation): live text, language, names and jargon |
 | Dictation and typing | **On this phone** | [On this phone](#on-this-phone): transcribe on the phone, the model, downloads |
@@ -37,6 +37,27 @@ shows beside it, *Speech server* to begin with. Folding or unfolding keeps the
 open page.
 
 ## Settings
+
+### Account
+
+Signing in to a VoxCtrl account (invite only during the beta) uses the VoxCtrl
+service for dictation, reply voices and the agent, with nothing else to set
+up. See [Server Protocol](./protocol.md#accounts) for the API and exactly what
+changes.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| **Account server** | the hosted agent's address, if set | Where the account is, like `vox.example.com`. `https://` only (plain `http://` only to this device or the emulator's host) |
+| **Username**, **Password** | empty | The account's. The password is sent once and never stored; the phone keeps a session token, encrypted |
+| **Sign in** | | For a subscriber, points Settings → Server and the agent at the service and takes the account's agent name. Your own settings are kept |
+| **Check now** | | Asks the account for fresh details and credentials. The keyboard also does this by itself every 6 hours or so |
+| **Sign out** | | Ends the session and puts your own server and agent settings back. The agent's name stays |
+| **Change password** | | At least 10 characters. Your other devices are signed out |
+
+While signed in, Settings → Server shows the account's server with no fields,
+and Settings → AI agent shows only the agent's name (saved to the account, so
+the desktop app answers to the same name) and the reply settings. **On this
+phone** keeps working as before: on, dictation stays on the phone.
 
 ### Your VoxCtrl server
 
@@ -153,6 +174,13 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `key_click_strength` | `heavy` (Firm, the default) or `standard` |
 | `voice_isolation` | boolean: send `X-VoxCtrl-Client` so the server keeps only your voice |
 | `client_id` | 32 random hex digits; this keyboard's id on the server for voice isolation, made on first use |
+| `account_server` | The account server's `scheme://host[:port]`, kept after signing out |
+| `account_session_sealed` | The session token while signed in, encrypted like the API key |
+| `account_info` | JSON: who is signed in, as the account last said |
+| `account_backup_sealed` | JSON of the settings signing in replaced, encrypted like the API key |
+| `account_manages_speech`, `account_manages_agent` | booleans: which settings are the account's now |
+| `account_renewed_at`, `account_agent_expires` | When the account was last asked, and when its agent token runs out |
+| `account_problem`, `account_speech_problem` | What to show on the Account page about the last check |
 
 None of it is backed up or transferred to a new device. See
 [Privacy & Security](./privacy.md#what-is-stored-on-the-phone).

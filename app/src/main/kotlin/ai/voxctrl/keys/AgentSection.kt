@@ -57,6 +57,9 @@ class AgentSection(
     private val hostedUsage: TextView = activity.findViewById(R.id.hosted_usage)
     private val hostedResult: TextView = activity.findViewById(R.id.hosted_result)
     private val hostedTrustTest: Switch = activity.findViewById(R.id.switch_hosted_trust_test)
+    private val accountNote: TextView = activity.findViewById(R.id.agent_account_note)
+    private val hostedConnection: View = activity.findViewById(R.id.hosted_connection)
+    private val hostedOwnChecks: View = activity.findViewById(R.id.hosted_own_checks)
 
     /** What the last check found: why the agent can't be used, when it can't. */
     private var lastProblem: String? = null
@@ -92,6 +95,8 @@ class AgentSection(
                 render()
             }
         })
+        // Signed in, the name is the account's too: sent when the field is left (and when the screen is).
+        hostedName.setOnFocusChangeListener { _, focused -> if (!focused) sendNameToAccount() }
         hostedTrustTest.isChecked = prefs.hostedTrustTestQuote
         hostedTrustTest.setOnCheckedChangeListener { _, checked ->
             if (checked == prefs.hostedTrustTestQuote) return@setOnCheckedChangeListener
@@ -186,11 +191,44 @@ class AgentSection(
     fun pause() {
         saveWindow()
         saveHosted()
+        sendNameToAccount()
+    }
+
+    /**
+     * Shows the settings as they are now: after signing in or out, the
+     * account has changed the agent's address, key and name.
+     */
+    fun reload() {
+        provider.check(if (prefs.agentHosted) R.id.agent_provider_hosted else R.id.agent_provider_server)
+        hostedAddress.setText(prefs.hostedEndpoint)
+        hostedKey.setText(prefs.hostedKey.orEmpty())
+        hostedName.setText(prefs.hostedName)
+        hostedTrustTest.isChecked = prefs.hostedTrustTestQuote
+        enabled.isChecked = prefs.agentEnabled
+        hostedUsage.visibility = View.GONE
+        hostedResult.visibility = View.GONE
+        lastProblem = null
+        refresh()
+    }
+
+    /** A name changed here while signed in goes to the account, so the VoxCtrl app answers to it too. */
+    private fun sendNameToAccount() {
+        if (!prefs.signedIn || !prefs.accountManagesAgent) return
+        val name = prefs.hostedName
+        if (name == prefs.accountInfo?.agentName) return
+        Accounts.setAgentName(activity, name) { error ->
+            if (error != null && !activity.isDestroyed) {
+                showResult(HostedCheck(false, activity.getString(R.string.account_name_not_saved, error)))
+            }
+        }
     }
 
     private fun saveHosted() {
-        prefs.hostedEndpoint = hostedAddress.text.toString()
-        prefs.hostedKey = hostedKey.text.toString()
+        // The account's address and key are not the fields' to change.
+        if (!prefs.accountManagesAgent) {
+            prefs.hostedEndpoint = hostedAddress.text.toString()
+            prefs.hostedKey = hostedKey.text.toString()
+        }
         saveName()
         hostedAddress.setText(prefs.hostedEndpoint)
         hostedName.setText(prefs.hostedName)
@@ -277,6 +315,14 @@ class AgentSection(
         val name = prefs.agentName
         val hosted = prefs.agentHosted
         hostedGroup.visibility = if (hosted) View.VISIBLE else View.GONE
+        val managed = prefs.accountManagesAgent
+        provider.visibility = if (managed) View.GONE else View.VISIBLE
+        hostedConnection.visibility = if (managed) View.GONE else View.VISIBLE
+        hostedOwnChecks.visibility = if (managed) View.GONE else View.VISIBLE
+        accountNote.visibility = if (managed) View.VISIBLE else View.GONE
+        if (managed) {
+            accountNote.text = activity.getString(R.string.account_managed_agent, Endpoint.displayName(prefs.accountServer))
+        }
         status.text = if (hosted) {
             val notes = mutableListOf(
                 when {

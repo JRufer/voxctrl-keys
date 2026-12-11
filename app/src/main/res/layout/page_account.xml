@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Account: a place held for signing in to a VoxCtrl account (hosted speech and agent). Nothing here yet. -->
+<!-- Account: sign in to a VoxCtrl account, which sets up hosted speech and the hosted agent; who is signed in; sign out; change password. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/page_account"
     android:layout_width="match_parent"
@@ -7,7 +7,102 @@
     android:orientation="vertical"
     android:visibility="gone">
 
+    <!-- Where things stand: signed out, or who is signed in and what the account runs. -->
     <LinearLayout style="@style/SettingsPageCard">
-        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/account_intro" />
+        <TextView
+            android:id="@+id/account_status"
+            style="@style/SettingsBody"
+            android:layout_marginTop="10dp"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/settings_text_0"
+            android:textSize="15sp" />
+        <TextView android:id="@+id/account_details" style="@style/SettingsBody" />
+        <!-- A problem: the last check failed, or the account ended and why. -->
+        <TextView
+            android:id="@+id/account_problem"
+            style="@style/SettingsBody"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/warn_on_surface"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Signed out: the sign-in form. -->
+    <LinearLayout
+        android:id="@+id/account_signed_out"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView style="@style/SettingsHeading" android:text="@string/account_sign_in_heading" />
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+            <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/account_intro" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_account_server" android:text="@string/account_server" />
+            <EditText
+                android:id="@+id/edit_account_server"
+                style="@style/SettingsField"
+                android:hint="@string/account_server_hint"
+                android:importantForAutofill="no"
+                android:inputType="textUri" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_account_username" android:text="@string/account_username" />
+            <EditText
+                android:id="@+id/edit_account_username"
+                style="@style/SettingsField"
+                android:autofillHints="username"
+                android:importantForAutofill="yes"
+                android:inputType="textNoSuggestions|textVisiblePassword" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_account_password" android:text="@string/account_password" />
+            <EditText
+                android:id="@+id/edit_account_password"
+                style="@style/SettingsField"
+                android:autofillHints="password"
+                android:importantForAutofill="yes"
+                android:inputType="textPassword" />
+            <LinearLayout style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_account_sign_in" style="@style/SettingsButton" android:text="@string/account_sign_in" />
+            </LinearLayout>
+            <TextView style="@style/SettingsBody" android:text="@string/account_invite_note" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Signed in: check now, sign out, change password. -->
+    <LinearLayout
+        android:id="@+id/account_signed_in"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="12dp">
+            <TextView android:id="@+id/account_hosted_note" style="@style/SettingsBody" android:layout_marginTop="10dp" />
+            <LinearLayout style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_account_refresh" style="@style/SettingsButton" android:text="@string/account_refresh" />
+                <Button android:id="@+id/btn_account_sign_out" style="@style/SettingsButton" android:text="@string/account_sign_out" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView style="@style/SettingsHeading" android:text="@string/account_password_heading" />
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_account_current" android:text="@string/account_password_current" />
+            <EditText
+                android:id="@+id/edit_account_current"
+                style="@style/SettingsField"
+                android:autofillHints="password"
+                android:importantForAutofill="yes"
+                android:inputType="textPassword" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_account_new" android:text="@string/account_password_new" />
+            <EditText
+                android:id="@+id/edit_account_new"
+                style="@style/SettingsField"
+                android:autofillHints="newPassword"
+                android:importantForAutofill="yes"
+                android:inputType="textPassword" />
+            <TextView style="@style/SettingsBody" android:text="@string/account_password_note" />
+            <LinearLayout style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_account_password" style="@style/SettingsButton" android:text="@string/account_password_change" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/account_password_result"
+                style="@style/SettingsBody"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

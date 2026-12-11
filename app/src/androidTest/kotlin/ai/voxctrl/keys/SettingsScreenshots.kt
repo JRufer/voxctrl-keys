@@ -87,6 +87,16 @@ class SettingsScreenshots {
         prefs.updateAvailable = ""
         prefs.onDevice = true
         prefs.localModel = ai.voxctrl.keys.core.LocalModels.MOONSHINE_SMALL.id
+        // Signed out, as a previous run may have left it.
+        prefs.accountSession = null
+        prefs.accountInfo = null
+        prefs.accountBackup = null
+        prefs.accountManagesSpeech = false
+        prefs.accountManagesAgent = false
+        prefs.accountProblem = ""
+        prefs.accountSpeechProblem = ""
+        prefs.accountServer = ""
+        prefs.hostedName = ""
         keyboard(on = true)
     }
 
@@ -162,6 +172,75 @@ class SettingsScreenshots {
         }
     }
 
+    /**
+     * Settings → Account: signed out, then signed in through the page itself
+     * to a stand-in account server (on this device, so plain http is allowed),
+     * which hands out a speech server and an agent. Checks that signing in
+     * applies them and signing out gives the user's own settings back.
+     * scripts/readme-screenshots.sh also runs this alone in landscape.
+     */
+    @Test
+    fun account() {
+        val prefs = Prefs(context)
+        val own = prefs.hostedSettings()
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            lateinit var activity: SettingsActivity
+            scenario.onActivity {
+                activity = it
+                it.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+            }
+            settle(1500)
+            main {
+                activity.show(SettingsActivity.Page.ACCOUNT)
+                activity.findViewById<android.widget.EditText>(R.id.edit_account_server).setText("http://127.0.0.1:${server.localPort}")
+                activity.findViewById<android.widget.EditText>(R.id.edit_account_username).setText("josh")
+                activity.currentFocus?.clearFocus()
+            }
+            settle(800)
+            capture("account")
+
+            main {
+                activity.findViewById<android.widget.EditText>(R.id.edit_account_password).setText("correct horse battery")
+                activity.findViewById<android.widget.Button>(R.id.btn_account_sign_in).performClick()
+            }
+            waitFor("signing in") { prefs.signedIn && prefs.accountManagesSpeech && prefs.accountManagesAgent }
+            settle(2500)
+            main { activity.currentFocus?.clearFocus() }
+            capture("account-signed-in")
+            check(prefs.endpoint == "http://homeserver:8788/v1") { "speech not applied: ${prefs.endpoint}" }
+            check(prefs.agentHosted && prefs.hostedEndpoint == "http://homeserver:8090/v1") { "agent not applied: ${prefs.hostedEndpoint}" }
+            check(prefs.hostedKey == "vxt_screenshot") { "agent token not applied" }
+            check(prefs.hostedName == "Juniper") { "agent name not taken from the account: ${prefs.hostedName}" }
+            check(prefs.accountBackup == own) { "the user's own settings were not kept" }
+
+            for (page in listOf(SettingsActivity.Page.SERVER, SettingsActivity.Page.AGENT)) {
+                main {
+                    activity.show(page)
+                    activity.currentFocus?.clearFocus()
+                }
+                settle(1500)
+                capture("${page.name.lowercase()}-account")
+            }
+
+            var signedOut = false
+            main { Accounts.signOut(activity) { signedOut = true } }
+            waitFor("signing out") { signedOut }
+            check(!prefs.signedIn) { "still signed in" }
+            check(prefs.hostedSettings() == own) { "own settings not restored: ${prefs.hostedSettings()}" }
+            check(requests.any { it.startsWith("POST /account/v1/logout") }) { "the server was not told: $requests" }
+        }
+    }
+
+    private fun waitFor(what: String, done: () -> Boolean) {
+        val until = SystemClock.uptimeMillis() + 15_000
+        while (!done()) {
+            check(SystemClock.uptimeMillis() < until) {
+                "Timed out $what: problem \"${Prefs(context).accountProblem}\"; requests $requests; proxy failures $failures"
+            }
+            SystemClock.sleep(200)
+        }
+    }
+
     // ── The stand-in server ───────────────────────────────────────────────────
 
     /** Answers one request, made through the proxy: `GET http://homeserver:8787/health HTTP/1.1`. */
@@ -182,6 +261,13 @@ class SettingsScreenshots {
         repeat(length) { input.read() }
         val path = request.split(' ').getOrNull(1).orEmpty().substringBefore('?')
         val body = when {
+            path == "/account/v1/login" -> accountView(withToken = true)
+            path == "/account/v1/me" -> accountView(withToken = false)
+            path == "/account/v1/logout" -> "{}"
+            path.endsWith("/v1/capabilities") ->
+                """{"platform":"voxagent","features":{"run_submission":true,"run_events_sse":true,"run_stop":true,"run_approval":true}}"""
+            path.endsWith("/v1/me/usage") ->
+                """{"plan":"tester","turns":{"used":42,"limit":1000},"searches":{"used":3,"limit":100}}"""
             path.endsWith("/health") ->
                 """{"status":"ok","version":"0.9.26","model":"large-v3-turbo","contract":1,"voice_isolation":true,"tts":true}"""
             path.endsWith("/v1/models") -> """{"object":"list","data":[{"id":"large-v3-turbo","object":"model"}]}"""
@@ -202,6 +288,14 @@ class SettingsScreenshots {
         )
         output.write(bytes)
         output.flush()
+    }
+
+    /** What the hosted service's account server (voxops) answers a tester. */
+    private fun accountView(withToken: Boolean): String {
+        val token = if (withToken) "\"session_token\":\"vxs_screenshot\"," else ""
+        return """{$token"account":{"username":"josh","name":"Josh","email":null,"plan":"tester","status":"active","subscriber":true,"agent_name":"Juniper"},""" +
+            """"hosted":{"agent":{"url":"http://homeserver:8090","token":"vxt_screenshot","expires_at":"2099-01-01T00:00:00Z","trust_test_attestation":false},""" +
+            """"speech":{"url":"http://homeserver:8788","key":"vxu_screenshot","fingerprint":null}}}"""
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
