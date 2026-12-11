@@ -45,10 +45,11 @@ object LocalEngine {
      * older phone is told so rather than crashing on an unknown instruction.
      */
     val supported: Boolean by lazy {
-        val abis = Build.SUPPORTED_ABIS.toList()
-        when {
-            "arm64-v8a" in abis -> cpuFeatures().let { "asimddp" in it && "fphp" in it } && library
-            "x86_64" in abis -> library
+        // The primary ABI is the one the app's native library was installed for:
+        // an x86-64 emulator also lists arm64-v8a, for translated apps.
+        when (Build.SUPPORTED_ABIS.firstOrNull()) {
+            "arm64-v8a" -> cpuFeatures().let { "asimddp" in it && "fphp" in it } && library
+            "x86_64" -> library
             else -> false
         }
     }
