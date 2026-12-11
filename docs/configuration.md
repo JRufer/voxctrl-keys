@@ -128,6 +128,7 @@ that a behaviour can be traced to its number.
 | 30% | `KeyboardView.TRAIL_TAIL_WIDTH` | The trail's width at its tail, as a share of its 7 dp head |
 | Heavy click | `Haptics` | Touch feedback on every key and button (`EFFECT_HEAVY_CLICK`; `EFFECT_CLICK` with **Key click** set to Standard) |
 | 0.4 s / 0.4 s, then 50 ms | `Typist.DOUBLE_TAP_MS`, `KeyboardView` | Double-tap Shift for caps lock; Delete starts repeating, then repeats every |
+| 1.1 s | `Typist.SPACE_PERIOD_MS` | Two taps on space within this, after a word, type ". " |
 | 3 | `Typist.SUGGESTIONS` | Places in the suggestions strip |
 | 50,000 | `words_en.txt` | Words the typing keyboard knows |
 | about 143,000 | `bigrams_en.txt` | Word pairs it uses for context |

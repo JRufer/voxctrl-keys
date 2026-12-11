@@ -61,7 +61,7 @@ class TypistTest {
     private fun type(s: String) {
         for (c in s) {
             when (c) {
-                ' ' -> typist.tapSpace(now.also { now += 1_000 })
+                ' ' -> typist.tapSpace(now.also { now += 5_000 })
                 else -> typist.tapCharacter(c.toString())
             }
         }
@@ -155,10 +155,45 @@ class TypistTest {
     }
 
     @Test
+    fun aDoubleSpaceAfterASwipedWordTypesAFullStop() {
+        typist.startField(wordMode = true, autoCaps = true)
+        swipe("hello")
+        typist.tapSpace(0)
+        // Within Android's own keyboard's 1.1 s.
+        typist.tapSpace(900)
+        assertEquals("Hello. ", field.text)
+        assertEquals(Shift.ONCE, typist.shift)
+    }
+
+    @Test
+    fun aDoubleSpaceTypesAFullStopInAFieldThatDoesNotReportItsText() {
+        val quiet = object : Typist.Editor by field {
+            override fun textBeforeCursor(n: Int): CharSequence? = null
+        }
+        val blind = Typist(SwipeTesting.words, quiet).apply { startField(wordMode = true, autoCaps = false) }
+        blind.tapCharacter("h")
+        blind.tapCharacter("i")
+        blind.tapSpace(0)
+        blind.tapSpace(300)
+        assertEquals("hi. ", field.text)
+    }
+
+    @Test
+    fun aLetterBetweenTwoSpacesIsNoDoubleTap() {
+        typist.startField(wordMode = true, autoCaps = false)
+        type("hi")
+        typist.tapSpace(0)
+        typist.tapCharacter("a")
+        typist.tapDelete()
+        typist.tapSpace(300)
+        assertEquals("hi  ", field.text)
+    }
+
+    @Test
     fun slowSpacesOrSpacesAfterPunctuationStaySpaces() {
         type("hi")
         typist.tapSpace(0)
-        typist.tapSpace(1_000)
+        typist.tapSpace(1_200)
         assertEquals("Hi  ", field.text)
         typist.startField(wordMode = true, autoCaps = false)
         typist.tapCharacter("!")
@@ -360,7 +395,7 @@ class TypistTest {
     private fun typeWithContext(s: String) {
         for (c in s) {
             // A second apart, so no two spaces make a full stop.
-            if (c == ' ') withContext.tapSpace(contextNow.also { contextNow += 1_000 }) else withContext.tapCharacter(c.toString())
+            if (c == ' ') withContext.tapSpace(contextNow.also { contextNow += 5_000 }) else withContext.tapCharacter(c.toString())
         }
     }
 

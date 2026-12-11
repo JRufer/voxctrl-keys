@@ -76,11 +76,14 @@ letter, filled with a bar under it for caps lock.
   "hello" then tapping `.` gives "hello. ". Tapping space straight after it
   adds nothing, since the space is already there, so "hello" then space
   then the next word never leaves two spaces.
-- **Two quick taps on space type a full stop.** Within 0.4 s of each other,
-  straight after a letter or digit, the second tap turns the space into
+- **Two quick taps on space type a full stop.** Within 1.1 s of each other
+  (as Android's own keyboard allows), with nothing typed between them,
+  straight after a word (typed, swiped or picked) or a digit, the second tap turns the space into
   ". " and the next letter is a capital where the field asks for one. A
   third quick tap is an ordinary space. After a picked suggestion it is the
-  same two taps: the first adds nothing, the second makes the full stop. Not in password, email, web address or
+  same two taps: the first adds nothing, the second makes the full stop. It
+  works in apps that do not tell keyboards their text, as the keyboard
+  remembers what it typed. Not in password, email, web address or
   no-suggestion fields, where space is always a space.
 - **Two thumbs:** a second finger going down finishes the first as a tap, so
   fast alternating thumbs do not lose letters.
