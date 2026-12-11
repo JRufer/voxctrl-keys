@@ -109,6 +109,7 @@ class SettingsScreenshots {
             settle(2500)
             capture("home")
             var status = ""
+            var voiceLabel = ""
             main { status = activity.findViewById<android.widget.TextView>(R.id.server_status).text.toString() }
 
             main {
@@ -133,7 +134,16 @@ class SettingsScreenshots {
                 }
                 settle(1200)
                 capture(page.name.lowercase())
+                if (page == SettingsActivity.Page.VOICE) {
+                    // The reply voice box shows the voice set on the server, not just its arrow.
+                    main {
+                        val picker = activity.findViewById<android.widget.Spinner>(R.id.spinner_reply_voice)
+                        val label = picker.selectedView as? android.widget.TextView
+                        voiceLabel = if (label == null || label.width == 0) "" else label.text.toString()
+                    }
+                }
             }
+            check(voiceLabel == "Kokoro: af_heart") { "The reply voice box showed \"$voiceLabel\"" }
             check(status.startsWith("Connected")) {
                 "The stand-in server was not reached: \"$status\"; requests $requests; proxy failures $failures"
             }
@@ -176,7 +186,11 @@ class SettingsScreenshots {
                 """{"status":"ok","version":"0.9.26","model":"large-v3-turbo","contract":1,"voice_isolation":true,"tts":true}"""
             path.endsWith("/v1/models") -> """{"object":"list","data":[{"id":"large-v3-turbo","object":"model"}]}"""
             path.endsWith("/v1/voice-sample") -> """{"available":true,"enrolled":true,"seconds":21.5}"""
-            path.endsWith("/v1/agent") -> """{"available":true,"name":"Hermes","deliver":["type","rewrite"]}"""
+            path.endsWith("/v1/audio/speech") ->
+                """{"available":true,"custom_voices":true,"engines":[{"id":"kokoro","name":"Kokoro","voices":["af_heart","am_adam"],"custom_voices":false},{"id":"pocket","name":"Pocket-TTS","voices":["alba"],"custom_voices":true}]}"""
+            path.endsWith("/v1/voices") -> """{"voices":[{"name":"My voice","fingerprint":"0123456789abcdef"}]}"""
+            path.endsWith("/v1/agent/voice") -> """{"shared":true,"engine":"kokoro","voice":"af_heart"}"""
+            path.endsWith("/v1/agent") ->"""{"available":true,"name":"Hermes","deliver":["type","rewrite"]}"""
             else -> null
         }
         val status = if (body != null) "200 OK" else "404 Not Found"

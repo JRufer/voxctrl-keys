@@ -10,6 +10,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
 import android.view.View
 import android.widget.AdapterView
@@ -45,6 +46,7 @@ class ReplyVoiceSection(
     private val record: Button = activity.findViewById(R.id.btn_record_reply_voice)
     private val pickFile: Button = activity.findViewById(R.id.btn_reply_voice_file)
     private val remove: Button = activity.findViewById(R.id.btn_remove_reply_voice)
+    private val test: Button = activity.findViewById(R.id.btn_test_reply_voice)
     private val progress: ProgressBar = activity.findViewById(R.id.reply_voice_progress)
     private val result: TextView = activity.findViewById(R.id.reply_voice_result)
 
@@ -54,8 +56,24 @@ class ReplyVoiceSection(
     private var recorder: Recorder? = null
     private var busy = false
 
-    /** Set while the picker is filled in code, so that is not taken for the user picking. */
-    private var filling = false
+    /**
+     * The entry the picker was last put on, by [fill] or by the user. A
+     * selection callback for it is the picker catching up with [fill], which
+     * can arrive late (after the page is first shown), not the user picking.
+     */
+    private var shown = 0
+
+    /** Speaks the sample for **Play**: the same speech request an agent reply makes. */
+    private val player = ReplyPlayer(
+        activity.getSystemService(AudioManager::class.java),
+        { prefs.voiceSampleConfig() },
+        onIdle = {
+            testing = false
+            render()
+        },
+        onFailure = ::onTestFailed,
+    )
+    private var testing = false
 
     init {
         progress.max = ReplyVoice.RECORD_SECONDS * Wav.SAMPLE_RATE
@@ -63,9 +81,13 @@ class ReplyVoiceSection(
         record.setOnClickListener { if (recorder == null) startRecording() else stopRecording() }
         pickFile.setOnClickListener { chooseFile() }
         remove.setOnClickListener { removeSelected() }
+        test.setOnClickListener { if (testing) stopTest() else startTest() }
         picker.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
-                if (!filling) pick(index)
+                if (index != shown) {
+                    shown = index
+                    pick(index)
+                }
                 render()
             }
 
@@ -79,10 +101,12 @@ class ReplyVoiceSection(
         if (!prefs.serverConfig().configured) {
             offer = null
             status.setText(R.string.reply_voice_needs_server)
-            fill(emptyList(), 0)
+            fill(emptyList(), 0, R.string.reply_voice_none)
             return
         }
         status.setText(R.string.reply_voice_checking)
+        // Never an empty box with only its arrow: say what is going on in it.
+        if (choices.isEmpty()) fill(emptyList(), 0, R.string.reply_voice_checking_short)
         val config = prefs.voiceSampleConfig()
         network.execute {
             val answer = runCatching {
@@ -99,7 +123,7 @@ class ReplyVoiceSection(
                     current = now
                     if (!offered.available) {
                         status.setText(R.string.reply_voice_no_tts)
-                        fill(emptyList(), 0)
+                        fill(emptyList(), 0, R.string.reply_voice_none)
                         return@onSuccess
                     }
                     val list = ReplyVoice.choices(offered, uploaded, activity.getString(R.string.reply_voice_default))
@@ -113,7 +137,7 @@ class ReplyVoiceSection(
                 answer.onFailure {
                     offer = null
                     status.text = activity.getString(R.string.reply_voice_cant_check, it.message ?: "")
-                    fill(emptyList(), 0)
+                    fill(emptyList(), 0, R.string.reply_voice_none)
                 }
             }
         }
@@ -122,15 +146,31 @@ class ReplyVoiceSection(
     /** Stops a recording in progress when the screen goes away. */
     fun pause() {
         if (recorder != null) stopRecording(keep = false)
+        stopTest()
     }
 
-    private fun fill(list: List<ReplyVoice.Choice>, selected: Int) {
-        filling = true
+    /** The screen is closing for good. */
+    fun release() {
+        player.release()
+    }
+
+    /**
+     * Puts [list] in the picker with [selected] showing. With no voices, the
+     * box shows [emptyLabel] instead, so it is never blank.
+     */
+    private fun fill(list: List<ReplyVoice.Choice>, selected: Int, emptyLabel: Int = R.string.reply_voice_none) {
         choices = list
-        picker.adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, list.map { it.label })
-        if (list.isNotEmpty()) picker.setSelection(selected, false)
-        // The selection callback arrives after layout; let it pass first.
-        picker.post { filling = false }
+        val labels = if (list.isEmpty()) listOf(activity.getString(emptyLabel)) else list.map { it.label }
+        // The closed box draws the one-line item; the open list, the taller
+        // dropdown rows. Using the dropdown row for both left the closed box
+        // blank on a phone (only its arrow showed).
+        picker.adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, labels).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        // Not setSelection(index, false): that lays the box out at once, and
+        // on a page not yet shown (zero width) its label could stay empty.
+        shown = if (list.isEmpty()) 0 else selected.coerceIn(0, list.size - 1)
+        picker.setSelection(shown)
         render()
     }
 
@@ -145,7 +185,34 @@ class ReplyVoiceSection(
         val selected = choices.getOrNull(picker.selectedItemPosition)
         remove.visibility = if (selected?.uploaded == true) View.VISIBLE else View.GONE
         remove.isEnabled = !busy && recorder == null
+        test.isEnabled = testing || (ready && !busy && recorder == null)
+        test.setText(if (testing) R.string.voice_stop else R.string.reply_voice_test)
         progress.visibility = if (recorder != null) View.VISIBLE else View.GONE
+    }
+
+    // ── Trying the voice ──────────────────────────────────────────────────────
+
+    /** Speaks a sample sentence in the voice set now (each pick is saved on the server at once). */
+    private fun startTest() {
+        if (busy || recorder != null) return
+        testing = true
+        result.text = ""
+        render()
+        player.say(activity.getString(R.string.reply_voice_test_sentence))
+    }
+
+    private fun stopTest() {
+        if (!testing) return
+        player.stop()
+    }
+
+    private fun onTestFailed(failure: SpeechFailure) {
+        result.text = when (failure.kind) {
+            SpeechFailure.Kind.SERVER -> failure.serverMessage?.let { activity.getString(R.string.agent_not_spoken_because, it) }
+                ?: activity.getString(R.string.agent_not_spoken_server)
+            SpeechFailure.Kind.FORMAT -> activity.getString(R.string.agent_not_spoken_format)
+            SpeechFailure.Kind.PLAYBACK -> activity.getString(R.string.agent_not_spoken_playback)
+        }
     }
 
     // ── Picking ───────────────────────────────────────────────────────────────

@@ -413,7 +413,13 @@ VoxCtrl server; the keyboard keeps nothing but the client id.
   entries are the server's default, then each uploaded voice with each engine
   whose `custom_voices` is true (as `custom:<name>`), then every engine's own
   voices (`ReplyVoice.choices`). Picking one sends `PUT /v1/agent/voice` with
-  `{"engine", "voice"}`; picking the default sends `DELETE`.
+  `{"engine", "voice"}`; picking the default sends `DELETE`. While the
+  server is being asked, or when it offers no voices, the box says so
+  ("Checking…", "No voices to pick from") instead of standing empty.
+- **Play a sample** (0.14.2), under the picker, speaks one sentence with
+  `POST /v1/audio/speech` and `"agent_voice": true`, the same request an agent
+  reply makes, so it plays the voice just picked (each pick is saved on the
+  server at once). It is held in memory only while it plays.
 - **Adding a voice** records 20 seconds on the phone (checked with the same
   `VoiceSample.assess` as voice isolation) or reads a WAV file the user picks
   (at most 8 MB; the first bytes must be `RIFF…WAVE`, since the server takes

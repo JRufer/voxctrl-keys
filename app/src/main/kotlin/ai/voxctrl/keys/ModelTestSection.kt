@@ -95,7 +95,9 @@ class ModelTestSection(private val activity: Activity, private val prefs: Prefs)
             if (ModelStore.ready(activity, it)) it.name else activity.getString(R.string.test_not_downloaded, it.name)
         }
         val keep = modelSpinner.selectedItemPosition
-        modelSpinner.adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, names)
+        modelSpinner.adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, names).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
         if (keep >= 0) modelSpinner.setSelection(keep)
     }
 

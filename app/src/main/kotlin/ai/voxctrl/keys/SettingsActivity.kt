@@ -442,6 +442,7 @@ class SettingsActivity : Activity() {
 
     override fun onDestroy() {
         prefs.stopListening(prefsListener)
+        replyVoice.release()
         network.shutdownNow()
         super.onDestroy()
     }
