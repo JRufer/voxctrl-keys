@@ -43,6 +43,21 @@ adb shell am broadcast -a com.android.systemui.demo -e command notifications -e 
 result=$(adb shell am instrument -w -e class "$app.ReadmeScreenshots" "$app.test/androidx.test.runner.AndroidJUnitRunner")
 echo "$result"
 
+# On-device transcription: download each model from Hugging Face and run it
+# on the sample clip through the Model test page (LocalModelRun). First, so
+# the settings screenshots below show the models downloaded.
+adb shell wm size 1080x2520
+adb shell wm density 420
+adb shell cmd uimode night yes
+sleep 3
+models=$(adb shell am instrument -w -e class "$app.LocalModelRun" "$app.test/androidx.test.runner.AndroidJUnitRunner")
+echo "$models"
+models_ok=true
+grep -q "^OK (" <<<"$models" || models_ok=false
+echo "::group::Model results"
+adb exec-out run-as "$app" cat files/screenshots/model-results.txt || true
+echo "::endgroup::"
+
 # The settings screen at the Galaxy Z Fold's two screen sizes, light and dark:
 # the cover screen (1080x2520, about 411 dp wide) and the unfolded inner
 # screen (1968x2184, about 750 dp wide: home and the open page side by side).
@@ -100,7 +115,7 @@ for f in "$out"/*.png; do
 done
 echo "::endgroup::"
 
-if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ]; then
+if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ] || [ "$models_ok" != true ]; then
   echo "Some screenshots failed; see above." >&2
   exit 1
 fi

@@ -85,6 +85,8 @@ class SettingsScreenshots {
         prefs.speakReplies = true
         prefs.autoUpdateCheck = true
         prefs.updateAvailable = ""
+        prefs.onDevice = true
+        prefs.localModel = ai.voxctrl.keys.core.LocalModels.MOONSHINE_SMALL.id
         keyboard(on = true)
     }
 
@@ -120,8 +122,10 @@ class SettingsScreenshots {
             for (page in listOf(
                 SettingsActivity.Page.SERVER,
                 SettingsActivity.Page.DICTATION,
+                SettingsActivity.Page.ON_DEVICE,
                 SettingsActivity.Page.VOICE,
                 SettingsActivity.Page.AGENT,
+                SettingsActivity.Page.MODEL_TEST,
             )) {
                 main {
                     activity.show(page)
