@@ -260,6 +260,7 @@ class AccountTest {
         assertEquals("https://vox.example.com:10000", AccountRules.server("https://vox.example.com:10000/v1"))
         assertEquals("http://127.0.0.1:8092", AccountRules.server("http://127.0.0.1:8092"))
         assertEquals("http://10.0.2.2:8092", AccountRules.server("http://10.0.2.2:8092"))
+        assertEquals("http://[::1]:40123", AccountRules.server("http://[::1]:40123"))
         for (bad in listOf("http://vox.example.com", "http://localhost.evil.com", "", "ftp://x")) {
             try {
                 AccountRules.server(bad)

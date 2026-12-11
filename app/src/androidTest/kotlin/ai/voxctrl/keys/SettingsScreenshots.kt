@@ -174,7 +174,7 @@ class SettingsScreenshots {
 
     /**
      * Settings → Account: signed out, then signed in through the page itself
-     * to a stand-in account server (on this device, so plain http is allowed),
+     * to a stand-in account server (on this device's loopback address, so plain http is allowed),
      * which hands out a speech server and an agent. Checks that signing in
      * applies them and signing out gives the user's own settings back.
      * scripts/readme-screenshots.sh also runs this alone in landscape.
@@ -192,7 +192,7 @@ class SettingsScreenshots {
             settle(1500)
             main {
                 activity.show(SettingsActivity.Page.ACCOUNT)
-                activity.findViewById<android.widget.EditText>(R.id.edit_account_server).setText("http://127.0.0.1:${server.localPort}")
+                activity.findViewById<android.widget.EditText>(R.id.edit_account_server).setText(standInAddress())
                 activity.findViewById<android.widget.EditText>(R.id.edit_account_username).setText("josh")
                 activity.currentFocus?.clearFocus()
             }
@@ -229,6 +229,16 @@ class SettingsScreenshots {
             check(prefs.hostedSettings() == own) { "own settings not restored: ${prefs.hostedSettings()}" }
             check(requests.any { it.startsWith("POST /account/v1/logout") }) { "the server was not told: $requests" }
         }
+    }
+
+    /**
+     * The stand-in reached directly, not through the proxy. Android's loopback
+     * address is `::1`, so the stand-in listens there and not on 127.0.0.1.
+     */
+    private fun standInAddress(): String {
+        val loopback = server.inetAddress
+        val host = if (loopback is java.net.Inet6Address) "[${loopback.hostAddress?.substringBefore('%')}]" else loopback.hostAddress
+        return "http://$host:${server.localPort}"
     }
 
     private fun waitFor(what: String, done: () -> Boolean) {
