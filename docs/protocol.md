@@ -419,12 +419,20 @@ VoxCtrl server; the keyboard keeps nothing but the client id.
 - **Play a sample** (0.14.2), under the picker, speaks one sentence with
   `POST /v1/audio/speech` and `"agent_voice": true`, the same request an agent
   reply makes, so it plays the voice just picked (each pick is saved on the
-  server at once). It is held in memory only while it plays.
+  server at once). It is held in memory only while it plays. Speech that
+  comes back with nothing to hear (under 0.2 s, or no sample louder than
+  about -40 dBFS, `Wav.isEmptySpeech`) is not played: the keyboard says the
+  engine made no sound in that voice (0.14.3). This applies to agent replies
+  too.
 - **Adding a voice** records 20 seconds on the phone (checked with the same
   `VoiceSample.assess` as voice isolation) or reads a WAV file the user picks
   (at most 8 MB; the first bytes must be `RIFF…WAVE`, since the server takes
   nothing else). The clip is sent once to `POST /v1/audio/transcriptions` for
-  its transcript (some engines need it; a failure sends none), then
+  its transcript (some engines need it; a failure sends none), never with
+  `X-VoxCtrl-Client` (0.14.3): with voice isolation on, the server would keep
+  only the voice this phone enrolled, so a clip of anyone else came back as
+  fragments or nothing, and a transcript that does not match the clip spoils
+  cloning for engines that read it. Then
   `PUT /v1/voices/{name}` with parts `audio`, `transcript` and `fingerprint`
   (16 hex digits of the clip's SHA-256), then `PUT /v1/agent/voice` with the
   engine set now if it can clone, else the first that can

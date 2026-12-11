@@ -64,6 +64,20 @@ class WavTest {
         assertEquals(44 + 4, Wav.encode(ShortArray(100), length = 2).size)
         assertEquals(1.5, Wav.seconds(24_000), 0.0)
     }
+
+    @Test
+    fun speechWithNothingToHearIsToldApartFromASentence() {
+        fun speech(samples: ShortArray, rate: Int = 24_000) = Wav.decode(Wav.encode(samples, sampleRate = rate))!!
+        // A sentence: a second of a tone.
+        val sentence = ShortArray(24_000) { (8000 * kotlin.math.sin(it * 0.05)).toInt().toShort() }
+        assertFalse(Wav.isEmptySpeech(speech(sentence)))
+        // A tenth of a second of the same tone: playback would stop at once.
+        assertTrue(Wav.isEmptySpeech(speech(sentence.copyOf(2_400))))
+        // A full second of near-silence (an engine's residue, about -50 dBFS).
+        assertTrue(Wav.isEmptySpeech(speech(ShortArray(24_000) { if (it % 2 == 0) 100 else -100 })))
+        // A loud sample that is negative only still counts as sound.
+        assertFalse(Wav.isEmptySpeech(speech(ShortArray(24_000) { if (it == 12_000) -20_000 else 0 })))
+    }
 }
 
 class EndpointTest {

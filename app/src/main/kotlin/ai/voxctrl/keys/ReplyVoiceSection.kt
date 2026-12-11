@@ -212,6 +212,7 @@ class ReplyVoiceSection(
                 ?: activity.getString(R.string.agent_not_spoken_server)
             SpeechFailure.Kind.FORMAT -> activity.getString(R.string.agent_not_spoken_format)
             SpeechFailure.Kind.PLAYBACK -> activity.getString(R.string.agent_not_spoken_playback)
+            SpeechFailure.Kind.EMPTY -> activity.getString(R.string.agent_not_spoken_empty)
         }
     }
 
@@ -397,7 +398,10 @@ class ReplyVoiceSection(
         busy = true
         result.setText(R.string.reply_voice_sending)
         render()
-        val transcribeWith = prefs.serverConfig()
+        // Never with voice isolation: it keeps only this phone's enrolled
+        // voice, so a clip of anyone else came back as fragments or nothing,
+        // and a transcript that does not match the clip spoils cloning.
+        val transcribeWith = prefs.serverConfig().copy(clientId = null)
         val config = prefs.voiceSampleConfig()
         val before = current
         network.execute {

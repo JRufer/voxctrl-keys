@@ -562,6 +562,7 @@ class AgentConversation(
                 ?: app.getString(R.string.agent_not_spoken_server)
             SpeechFailure.Kind.FORMAT -> app.getString(R.string.agent_not_spoken_format)
             SpeechFailure.Kind.PLAYBACK -> app.getString(R.string.agent_not_spoken_playback)
+            SpeechFailure.Kind.EMPTY -> app.getString(R.string.agent_not_spoken_empty)
         }
         // Speech fails while the reply is being spoken; the reply window,
         // which opens after, picks the reason up from speechProblem.
