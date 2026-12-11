@@ -205,7 +205,10 @@ class Prefs(context: Context) {
      * none to talk to) and what its replies may be for.
      */
     fun rememberAgent(status: ai.voxctrl.keys.core.AgentStatus) {
-        agentName = if (status.available) status.name.ifBlank { DEFAULT_AGENT_NAME } else ""
+        // A hosted agent is called what the user calls it now: a check that
+        // began before a rename must not bring the old name back.
+        val name = if (status.hosted != null) hostedName else status.name
+        agentName = if (status.available) name.ifBlank { DEFAULT_AGENT_NAME } else ""
         agentDeliver = status.deliver
         status.hosted?.let {
             hostedLocalActions = it.localActions
@@ -345,8 +348,8 @@ class Prefs(context: Context) {
         private const val CLICK_STRENGTH = "key_click_strength"
         private const val VOICE_ISOLATION = "voice_isolation"
         private const val CLIENT_ID = "client_id"
-        private const val AGENT_ENABLED = "agent_enabled"
-        private const val AGENT_NAME = "agent_name"
+        const val AGENT_ENABLED = "agent_enabled"
+        const val AGENT_NAME = "agent_name"
         private const val AGENT_DELIVER = "agent_deliver"
         private const val REPLY_WINDOW = "agent_reply_window_secs"
         private const val SPEAK_REPLIES = "agent_speak_replies"

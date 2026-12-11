@@ -158,7 +158,8 @@ If your engine writes something these rules miss, the fix is to add those
 words to `AgentCommand.kt` (`afterGarbledWakeWord`) with a test.
 
 The name is the server's: if the server calls its agent something else, that
-is the name to say.
+is the name to say. The keyboard learns a new name the next time it asks the
+server (when it opens, at most every 15 seconds).
 
 These rules are `AgentCommand` in `core`, and they are the desktop app's rules
 (`agent_command.rs` in VoxCtrl's `voxctrl-routing` crate) with the same test
@@ -275,7 +276,7 @@ tap Set up. The format is in
 |---|---|
 | Address | The service's address. `https://` is added when no scheme is typed, and `/v1` when there is no path |
 | Key | Your key for the service: a static key, or an access token such as a tester's from the VoxCtrl dashboard. Kept encrypted on the phone, like the server's API key |
-| What you call it | The name you say ("Hey Vox, tell …") and the panel shows. Default **Agent**, so "Hey Vox, ask the agent …" works |
+| What you call it | The name you say ("Hey Vox, tell …") and the panel shows. Default **Agent**, so "Hey Vox, ask the agent …" works. Saved as you type: the keyboard's "Hold for …" and the agent's replies use the new name at once, even with the keyboard already open |
 
 **Save and test** first checks what can be checked on the phone (an address
 and a key are there, the address is a web address, the key has no spaces),

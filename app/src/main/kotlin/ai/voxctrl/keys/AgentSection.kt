@@ -12,6 +12,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -80,6 +82,16 @@ class AgentSection(
         hostedAddress.setText(prefs.hostedEndpoint)
         hostedKey.setText(prefs.hostedKey.orEmpty())
         hostedName.setText(prefs.hostedName)
+        // Saved as it is typed, so the keyboard shows the new name at once,
+        // even while this screen is still open (its "Try it" box, a split screen).
+        hostedName.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                saveName()
+                render()
+            }
+        })
         hostedTrustTest.isChecked = prefs.hostedTrustTestQuote
         hostedTrustTest.setOnCheckedChangeListener { _, checked ->
             if (checked == prefs.hostedTrustTestQuote) return@setOnCheckedChangeListener
@@ -179,11 +191,15 @@ class AgentSection(
     private fun saveHosted() {
         prefs.hostedEndpoint = hostedAddress.text.toString()
         prefs.hostedKey = hostedKey.text.toString()
+        saveName()
+        hostedAddress.setText(prefs.hostedEndpoint)
+        hostedName.setText(prefs.hostedName)
+    }
+
+    private fun saveName() {
         prefs.hostedName = hostedName.text.toString()
         // A renamed hosted agent answers to its new name at once, not after the next check.
         if (prefs.agentHosted && prefs.agentName.isNotEmpty()) prefs.agentName = prefs.hostedName
-        hostedAddress.setText(prefs.hostedEndpoint)
-        hostedName.setText(prefs.hostedName)
     }
 
     /** Saves the hosted agent's fields, checks what can be checked here, then asks the agent. */

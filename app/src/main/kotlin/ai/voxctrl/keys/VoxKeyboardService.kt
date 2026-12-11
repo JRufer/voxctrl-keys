@@ -19,6 +19,7 @@ import ai.voxctrl.keys.core.WordList
 import ai.voxctrl.keys.core.WordPairs
 import android.Manifest
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
@@ -127,9 +128,24 @@ class VoxKeyboardService : InputMethodService() {
     /** Types for the typing keyboard; see [Typist]. Its word list arrives from a background read. */
     private val typist = Typist(null, FieldEditor())
 
+    /**
+     * The agent renamed, turned on or off in Settings: the bar at rest shows
+     * it at once ("Hold for …"), even when the keyboard is already open.
+     */
+    private val agentListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key != Prefs.AGENT_NAME && key != Prefs.AGENT_ENABLED) return@OnSharedPreferenceChangeListener
+        main.post {
+            // A problem on show stays; the next probe redraws it with the new name.
+            val showsAgent = state is BarState.Idle || state is BarState.AgentBusy ||
+                state is BarState.AgentReply || state is BarState.AgentTalk
+            if (showsAgent) show(restingState())
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        prefs.listen(agentListener)
         conversation =
             AgentConversation(this, prefs, AgentConversation.SOURCE_KEYS, ::onAgentState, TextField(), ::onAgentTyped)
         haptics = Haptics(this, prefs)
@@ -236,6 +252,7 @@ class VoxKeyboardService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        prefs.stopListening(agentListener)
         abandon()
         conversation.release()
         bubble?.dismiss()
@@ -875,10 +892,7 @@ class VoxKeyboardService : InputMethodService() {
                 if (agent != null) prefs.rememberAgent(agent)
                 online = failure == null
                 // Only a bar at rest is updated; a dictation in progress finds out for itself.
-                val atRest = state is BarState.Idle || state is BarState.Problem ||
-                    state is BarState.AgentBusy || state is BarState.AgentReply || state is BarState.AgentTalk ||
-                    (state as? BarState.Unreachable)?.holdsAudio == false
-                if (atRest) {
+                if (atRest()) {
                     show(
                         when {
                             failure == null || localModel() != null -> restingState()
@@ -898,6 +912,11 @@ class VoxKeyboardService : InputMethodService() {
         Failure.INCOMPATIBLE -> BarState.Problem(getString(R.string.update_keyboard))
         else -> BarState.Problem(getString(R.string.check_settings))
     }
+
+    /** Nothing is being recorded, sent or shown for a moment: the bar may change under the user. */
+    private fun atRest() = state is BarState.Idle || state is BarState.Problem ||
+        state is BarState.AgentBusy || state is BarState.AgentReply || state is BarState.AgentTalk ||
+        (state as? BarState.Unreachable)?.holdsAudio == false
 
     /** What the bar shows when nothing is happening. */
     private fun restingState(): BarState = when {
