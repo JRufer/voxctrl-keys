@@ -46,16 +46,19 @@ class SwipeInRealField {
         instrumentation.sendStatus(0, Bundle().apply { putString("stream", "SWIPE $line\n") })
     }
 
-    private fun shell(command: String) {
-        automation.executeShellCommand(command).close()
-    }
+    /** Runs [command] as the shell and waits for it, returning what it printed. */
+    private fun shell(command: String): String =
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use {
+            it.readBytes().toString(Charsets.UTF_8).trim()
+        }
 
     @Test
     fun swipeTypesAWord() {
         val ime = "${context.packageName}/ai.voxctrl.keys.VoxKeyboardService"
-        shell("ime enable $ime")
-        shell("ime set $ime")
+        report("ime enable: ${shell("ime enable $ime")}")
+        report("ime set: ${shell("ime set $ime")}")
         SystemClock.sleep(1000)
+        report("default input method: ${shell("settings get secure default_input_method")}")
 
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             lateinit var field: EditText
@@ -65,11 +68,20 @@ class SwipeInRealField {
                         InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE
                 }
                 activity.addContentView(field, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-                field.requestFocus()
-                activity.getSystemService(InputMethodManager::class.java).showSoftInput(field, 0)
             }
             val started = SystemClock.uptimeMillis()
-            val bar = waitFor(30_000) { node("btn_switch") } ?: error("The keyboard did not appear")
+            // Ask for the keyboard until it shows: the field must be laid out and focused first.
+            val bar = waitFor(30_000) {
+                instrumentation.runOnMainSync {
+                    field.requestFocus()
+                    field.context.getSystemService(InputMethodManager::class.java).showSoftInput(field, InputMethodManager.SHOW_FORCED)
+                }
+                SystemClock.sleep(500)
+                node("btn_switch")
+            } ?: error(
+                "The keyboard did not appear; windows: " +
+                    automation.windows.joinToString { "${it.type}:${it.title}" },
+            )
             report("keyboard shown after ${SystemClock.uptimeMillis() - started} ms")
             bar.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             waitFor(10_000) { keyBounds()['h'] } ?: error("The typing keyboard did not open")
