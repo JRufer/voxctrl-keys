@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On this phone: transcribe dictation with a downloaded model instead of the server. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_on_device"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <Switch android:id="@+id/switch_on_device" style="@style/SettingsSwitch" android:text="@string/on_device_switch" />
+        <TextView style="@style/SettingsBody" android:text="@string/on_device_note" />
+        <TextView
+            android:id="@+id/on_device_status"
+            style="@style/SettingsBody"
+            android:layout_marginTop="10dp"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/settings_text_0" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsHeading" android:text="@string/on_device_models" />
+        <!-- One row per model, added by OnDeviceSection. -->
+        <LinearLayout
+            android:id="@+id/model_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+        <TextView android:id="@+id/models_used" style="@style/SettingsBody" android:layout_marginTop="12dp" />
+        <TextView style="@style/SettingsBody" android:text="@string/on_device_source" />
+    </LinearLayout>
+</LinearLayout>

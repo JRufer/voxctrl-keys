@@ -21,11 +21,13 @@ The app opens on **home**:
 | Connection | **Account** | Nothing yet: kept for signing in to a VoxCtrl account (hosted speech and agent) |
 | Connection | **Speech server** | [Your VoxCtrl server](#your-voxctrl-server) |
 | Dictation and typing | **Dictation** | [Dictation](#dictation): live text, language, names and jargon |
+| Dictation and typing | **On this phone** | [On this phone](#on-this-phone): transcribe on the phone, the model, downloads |
 | Dictation and typing | **Voice** | [Voice isolation](#voice-isolation) and **Reply voice**, the voice agent replies are spoken in ([Server Protocol](./protocol.md#reply-voice)) |
 | Dictation and typing | **Keyboard** | Microphone position, typing keyboard hand, key click |
 | Agent | **AI agent** | [AI agent](#ai-agent) |
 | Agent | **Phone assistant** | [Phone assistant](#phone-assistant) |
 | App | **Updates** | [Updates](#updates) |
+| App | **Model test** | A debug page: speed, CPU, memory and accuracy of each downloaded model ([On-device transcription](./on-device.md#model-test-debug)) |
 | App | **Privacy and about** | What leaves the phone, the version and contract revision |
 
 In a window narrower than 600 dp (a phone, or the Fold's cover screen) a
@@ -67,6 +69,15 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 
 Language, names and jargon save when you leave the field or the screen; the
 rest save as you change them.
+
+### On this phone
+
+| Setting | Default | Meaning |
+|---|---|---|
+| **Transcribe on this phone** | off | Dictation is transcribed on the phone by the chosen model instead of the server, once that model is downloaded. Off, or with the model not downloaded, dictation goes to the server. Disabled on a phone without ARMv8.2 dot-product instructions. See [On-device transcription](./on-device.md) |
+| **Model** | Moonshine Streaming small | Moonshine Streaming small, Moonshine Streaming medium or Cohere Transcribe 2 Nano |
+| **Download / Stop / Resume / Delete** | | Per model. Downloads from Hugging Face; a stopped download resumes |
+| **CPU threads** (on Model test) | 4 | 1, 2, 4, 6 or 8. Chosen on the Model test page and used by the keyboard |
 
 ### AI agent
 

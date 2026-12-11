@@ -94,11 +94,13 @@
                 <include layout="@layout/page_account" />
                 <include layout="@layout/page_server" />
                 <include layout="@layout/page_dictation" />
+                <include layout="@layout/page_on_device" />
                 <include layout="@layout/page_voice" />
                 <include layout="@layout/page_keyboard" />
                 <include layout="@layout/page_agent" />
                 <include layout="@layout/page_assistant" />
                 <include layout="@layout/page_updates" />
+                <include layout="@layout/page_model_test" />
                 <include layout="@layout/page_about" />
             </FrameLayout>
         </ScrollView>

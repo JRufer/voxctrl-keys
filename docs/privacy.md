@@ -6,11 +6,15 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
 ## The short version
 
 - Your voice goes to **one place: the VoxCtrl server whose address you
-  entered**. No analytics, no crash reporting, no account.
+  entered**, or, with **On this phone** turned on, nowhere: it is
+  transcribed on the phone ([On-device transcription](./on-device.md)). No
+  analytics, no crash reporting, no account.
 - **The only other thing the app contacts is GitHub, to check for updates**,
   when you press Check for updates, or once a day if you turn automatic checks
   on (they are off by default). That request says the app's name and version
-  and nothing else. See [Updates](./updates.md).
+  and nothing else. See [Updates](./updates.md). The only other request is
+  a speech model's download from **Hugging Face**, when you press Download on
+  the On this phone page; it carries no identifier either (see below).
 - **What you say to the AI agent goes to your server too**, and from there to
   the agent your server is set up with. Or, if you choose a hosted agent in
   the settings, straight to that service (the one other place the app can
@@ -117,6 +121,13 @@ does not hold any yet.
 `api.github.com` per check, and the download when you press Install. See
 [Updates](./updates.md#what-github-sees).
 
+**Hugging Face** hears from the app only when you press **Download** for a
+model on the On this phone page: one request to `huggingface.co`, redirected
+to its file storage (`*.hf.co`), carrying only a `User-Agent` with the app's
+name and version. Redirects anywhere else, or over plain HTTP, are refused.
+Dictation on the phone sends nothing anywhere. See
+[On-device transcription](./on-device.md#downloading).
+
 ## The connection
 
 Whether the audio is protected in transit depends on the address, and the
@@ -153,6 +164,10 @@ In the app's private preferences (`voxctrl_keys`), readable by this app only:
 | Certificate fingerprint (if paired with an encrypted server) | Plain text; it is not a secret |
 | API key | **Encrypted** with AES-256-GCM under a key held in the Android Keystore, which never leaves the device's secure hardware where the phone has it |
 | Live text on/off, language, names and jargon, microphone position | Plain text |
+| On this phone on/off, the chosen model, its thread count | Plain text |
+
+Downloaded speech models are files in the app's no-backup folder; they hold
+no data of yours.
 
 Nothing is backed up: `allowBackup` is off and the data-extraction rules
 exclude everything from both cloud backup and device-to-device transfer, so a
@@ -195,7 +210,8 @@ phone (see [Talking to the agent](./agent.md#putting-answers-in-your-text)).
 - **Read the code.** Network access is in two classes in `core`:
   `ServerClient.kt` (your server, and a hosted agent you entered; a
   hosted agent's sealed session, `SealedSession.kt`, posts through it too)
-  and `UpdateCheck.kt` (GitHub, for updates).
+  and `UpdateCheck.kt` (GitHub, for updates), and one more for model
+  downloads, `ModelDownload.kt` (Hugging Face, only on Download).
   Search the repository for `openConnection` to confirm there is no other. The manifest (`app/src/main/AndroidManifest.xml`)
   lists the permissions.
 - **Watch the traffic.** With the phone on your tailnet, the server's log shows

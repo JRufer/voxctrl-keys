@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Model test (a debug page): run a downloaded model on a sample clip or a
+  sentence read aloud, and see its latency, CPU, memory and accuracy.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_model_test"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsBody" android:text="@string/test_note" />
+
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_test_model" android:text="@string/test_model" />
+        <Spinner android:id="@+id/spinner_test_model" style="@style/SettingsField" />
+
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_test_threads" android:text="@string/test_threads" />
+        <Spinner android:id="@+id/spinner_test_threads" style="@style/SettingsField" android:entries="@array/test_threads" />
+
+        <TextView android:id="@+id/test_device" style="@style/SettingsBody" android:layout_marginTop="8dp" android:textIsSelectable="true" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsHeading" android:text="@string/test_sample_heading" />
+        <TextView style="@style/SettingsBody" android:text="@string/test_sample_note" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_test_sample" style="@style/SettingsButton" android:text="@string/test_sample" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsHeading" android:text="@string/test_read_heading" />
+        <TextView style="@style/SettingsBody" android:text="@string/test_read_note" />
+        <TextView
+            android:id="@+id/test_sentence"
+            style="@style/SettingsBody"
+            android:layout_marginTop="10dp"
+            android:textColor="@color/settings_text_0"
+            android:textSize="18sp" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_test_record" style="@style/SettingsButton" android:text="@string/test_record" />
+            <Button android:id="@+id/btn_test_next" style="@style/SettingsButton" android:text="@string/test_next" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsHeading" android:text="@string/test_result_heading" />
+        <TextView
+            android:id="@+id/test_status"
+            style="@style/SettingsBody"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/settings_text_0" />
+        <TextView
+            android:id="@+id/test_result"
+            style="@style/SettingsBody"
+            android:fontFamily="monospace"
+            android:textIsSelectable="true"
+            android:textSize="13sp" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_test_copy" style="@style/SettingsButton" android:text="@string/test_copy" />
+            <Button android:id="@+id/btn_test_unload" style="@style/SettingsButton" android:text="@string/test_unload" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsHeading" android:text="@string/test_history_heading" />
+        <TextView
+            android:id="@+id/test_history"
+            style="@style/SettingsBody"
+            android:fontFamily="monospace"
+            android:text="@string/test_history_empty"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

@@ -5,6 +5,12 @@
 - JDK 17.
 - The Android SDK with platform 36 (Android Studio installs it; on the command
   line, `sdkmanager "platforms;android-36"`).
+- The NDK and CMake 3.22.1, for on-device transcription's native library
+  (`app/src/main/cpp`). The Android Gradle Plugin installs its default NDK
+  and the CMake version the first time it needs them, if the SDK licences
+  are accepted; or `sdkmanager "ndk;27.0.12077973" "cmake;3.22.1"`.
+- `git` on the path: the build clones transcribe.cpp v0.6.0 once into
+  `app/build/transcribe.cpp-v0.6.0` and checks its commit.
 - Nothing else: Gradle comes from the wrapper.
 
 ## Building
@@ -29,7 +35,8 @@ See [Architecture](./architecture.md) for the classes. The build itself:
 | `gradle/libs.versions.toml` | Every version in one place |
 | `core/build.gradle.kts` | Kotlin/JVM, JUnit 4 |
 | `gradle.properties` | `VERSION_NAME`, the one place the version is written |
-| `app/build.gradle.kts` | Android application: `compileSdk` 36, `minSdk` 29, release signing from the environment |
+| `app/build.gradle.kts` | Android application: `compileSdk` 36, `minSdk` 29, release signing from the environment, the native build (arm64-v8a and x86_64) and the transcribe.cpp clone |
+| `app/src/main/cpp/CMakeLists.txt` | transcribe.cpp built for the phone's CPU, and the JNI layer |
 | `scripts/build-release.sh` | Builds, signs and verifies the release APK |
 
 ## Tests
@@ -45,6 +52,7 @@ All tests are in `core/src/test` and run on the JVM.
 | `KeyboardLayoutTest`, `KeyboardPlacementTest` | The typing keyboard's pages and hit-testing; where it sits for each hand, width and fold |
 | `SwipeDecoderTest`, `WordListTest`, `WordPairsTest` | Swipes to words against the real word list and word pairs, including simulated sloppy and corner-cutting swipes over the 1,500 most common words and everyday messages swiped word by word |
 | `TypistTest` | Tapping, shift and caps lock, suggestions, next-word predictions, swiping, delete, punctuation spacing, password fields, against a fake text field |
+| `LocalModelsTest`, `ModelDownloadTest`, `TranscriptGuardTest`, `WordErrorRateTest`, `ModelTestTest` | On-device transcription: the model list and language rule, downloads against a stand-in Hugging Face (redirect, checksum, resume, refused hosts), the desktop app's loop and silence checks, word error rate, and the Model test page's measures |
 | `LiveClipsTest`, `LiveTranscriptTest`, `SoundTagsTest`, `TextJoinerTest`, `WavTest`, `JsonTest`, `CompatibilityTest` | The small rules |
 
 `core/src/test/resources/test-server.p12` is a throwaway self-signed
@@ -102,6 +110,7 @@ Be precise about this when changing or releasing anything.
 | Reply voice picker and upload (0.11.0) | `core`: `speechOffer`, `voices`, `putVoice`, `deleteVoice`, `agentVoice` and `setAgentVoice`, the 403 from an older server, and the picker's choices, names and engine choice (`ReplyVoiceTest`), against a stand-in written from the VoxCtrl server's `http.rs`, on a desktop JVM. The server side (1.0.16) is tested in the VoxCtrl repository. **Not built here and not run on a phone**: the settings section, recording, the file picker, and a reply heard in an uploaded voice |
 | Final upload not queued behind a live clip (0.10.2) | **Nothing run.** A change of thread in the app only; not built here (CI builds and lints it) and not timed on a phone |
 | Sealed transport (0.9.0) | `core`: every voxagent-crypto test vector (content, wrapped keys, the session handshake and sealed frames, from `JRufer/voxagent-client` at `ec5c042`) is reproduced and opened by `VoxagentCryptoTest`, with HChaCha20 also checked against the XChaCha draft's vector. The handshake, test-quote check (refused unless "Trust test attestation" is on), sealed requests and event streams, `session_unknown` retry, replay refusal and the refusals (hardware quote, unbound quote, production with a test quote) are `SealedSessionTest`, against a stand-in enclave written from voxagent's `sealed.rs` that opens what the keyboard seals. Run on a desktop JVM. **Not run against a real voxagent** (the stand-in is not the service), **the app was not built where this was written** (CI builds and lints it; Bouncy Castle on Android is checked only by that build), and **not run on a phone**: the new settings switch and panel notes on every Fold 8 screen, and how long a handshake takes on a phone |
+| On-device transcription and Model test (0.14.0) | `core`: the model list, downloads against a stand-in Hugging Face, the loop and silence checks (the desktop app's cases), word error rate and the test page's arithmetic, on a desktop JVM. The JNI layer was built with transcribe.cpp v0.6.0 for Linux x86-64 and called from a JVM: version, a missing file and a broken GGUF refused with transcribe.cpp's messages. **The app was not built where this was written** (no Android SDK or NDK; CI builds the native library for arm64 and x86-64 and lints). **No model has been run anywhere by this code** (Hugging Face could not be reached where this was written), **and nothing has run on a phone**: the downloads, the two settings pages on every Fold 8 screen, a dictation on the phone, the measurements, and memory pressure |
 | The phone assistant (0.5.0) | Compiles and passes lint. **Nothing else is verified.** Whether Android lists the app as a digital assistant once the switch is on, the sheet, listening that ends on a pause, and the side-button behaviour on the Galaxy Z Fold 8 have not been run on any device |
 | Contextual swipe decoding and next words (0.6.0) | `core`: the decoder against simulated straight and corner-cutting swipes and swiped messages (`SwipeDecoderTest`), the word pairs (`WordPairsTest`) and the strip's completions and next words (`TypistTest`), run on a desktop JVM; `core` only, since the app was not built where this was written (CI builds it). **Not yet run on a phone**: real swiping accuracy, how fast decoding is on the phone, next words in real apps and the cursor-move rule that puts them away |
 | Space bar (0.5.7): no second space after a picked suggestion, double space for a full stop | `core`: `TypistTest`. **Not yet run on a phone**: whether 0.4 s suits a real thumb |

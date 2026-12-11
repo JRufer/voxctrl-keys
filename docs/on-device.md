@@ -1,0 +1,144 @@
+# On-device transcription
+
+With **Settings → On this phone** turned on, dictation is turned into text on
+the phone itself, by a speech model downloaded once, and never leaves the
+phone. No VoxCtrl server is needed for it. The AI agent is unaffected: its
+turns still go to your server or hosted agent.
+
+This is new in 0.14.0 and is a test of how well these models do on a phone;
+**Settings → Model test** is the page for measuring them.
+
+---
+
+## The models
+
+Three models, all run by [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp)
+(MIT), the same C library and release (v0.6.0) as the VoxCtrl desktop app's
+Cohere engine, which uses it through the `transcribe-cpp` crate.
+
+| Model | File | Download | Parameters | Languages | Published WER* |
+|---|---|---:|---:|---|---:|
+| Moonshine Streaming small | `moonshine-streaming-small-Q8_0.gguf` | 199 MB | 140M | English | 2.54% |
+| Moonshine Streaming medium | `moonshine-streaming-medium-Q8_0.gguf` | 296 MB | 266M | English | 2.16% |
+| Cohere Transcribe 2 Nano | `cohere-transcribe-2.0-nano-Q5_K_M.gguf` | 386 MB | 456M | 14 | 1.59% |
+
+\* LibriSpeech test-clean, from transcribe.cpp's catalog
+(`catalog/<model>.json`). Clean read audiobooks: a phone in a room will do
+worse, which is what the Model test page is for.
+
+- **Quantisation.** Moonshine is published as F32, F16 and Q8_0; Q8_0 is the
+  smallest and within 0.01 points of F32. Cohere Nano uses Q5_K_M, the
+  desktop app's default (`crates/voxctrl-inference/src/cohere.rs`); its
+  publisher measured every quantisation within 0.03 points of BF16.
+- **Language.** The Dictation page's language is passed to Cohere Nano when
+  it is one of its 14 (read as the desktop's sidecar reads it: `en-US` is
+  `en`, anything else is "detect"). Moonshine is English only and is never
+  given one. **Names and jargon** are not used on the phone.
+- **Transcript style.** Cohere Nano runs in its "clean" style (fillers and
+  false starts dropped), as on the desktop.
+- **After the model.** Every transcript goes through the desktop app's
+  repetition-loop guard and silence check (`TranscriptGuard`, ported from
+  `crates/voxctrl-text` and `crates/voxctrl-inference/src/postprocess.rs`,
+  with the same tests).
+
+The model list, file sizes and published accuracy are `LocalModels` in
+`core`; adding a model is one entry there (and its row in this table).
+
+## Downloading
+
+A model is downloaded only when **Download** is pressed on its row, from
+`https://huggingface.co/handy-computer/<model>-gguf/resolve/main/<file>`,
+which redirects to Hugging Face's file storage (`*.hf.co`). `ModelDownload`
+(in `core`, with tests against a stand-in server):
+
+- follows each redirect itself and refuses anything that is not HTTPS to
+  `huggingface.co`, `hf.co` or their subdomains;
+- sends no account, token or identifier, only a `User-Agent` naming the app
+  and its version;
+- writes `<file>.part`, and resumes it with a `Range` request next time if
+  the download stopped or was stopped;
+- accepts the file only if its size is exactly the catalog's, its SHA-256
+  matches the one Hugging Face states for it on the first answer
+  (`X-Linked-Etag`, the Git LFS object id), and it starts with `GGUF`; then
+  renames it into place.
+
+Hugging Face's checksum guards against a damaged or truncated download, not
+against Hugging Face serving a different file: the expected SHA-256 values
+are not pinned in the app yet (they could not be read where this was
+written). The files are fetched from `main`, not a fixed revision.
+
+Models live in the app's no-backup folder (`noBackupFilesDir/models`), are
+never put in a backup, and are removed with the app. **Delete** removes one
+(and frees it if it is loaded). Downloads run one at a time on a thread of
+the app's own and continue when the settings page is left, but not if
+Android stops the app; pressing **Resume** continues from the part saved.
+
+## Running
+
+- **The engine.** `app/src/main/cpp` builds transcribe.cpp for the phone with
+  the NDK, as a static library inside `libvoxkeys_local.so` with a small JNI
+  layer (`voxkeys_local.cpp`). `LocalEngine` loads one model into one session
+  and keeps it loaded for the next dictation; picking another model or
+  turning the page off frees it. Weights are memory-mapped.
+- **CPU only.** ggml's CPU backend, with ARMv8.2 dot-product and half-float
+  instructions (`-march=armv8.2-a+dotprod+fp16`): every phone core since
+  about 2018, including every Galaxy Z Fold. A phone without them is told so
+  on the page and the switch stays off: `LocalEngine.supported` reads
+  `/proc/cpuinfo` before the library is loaded. No GPU (Vulkan) yet.
+- **Threads.** Four by default. The Model test page's thread choice is saved
+  and used by the keyboard.
+- **A dictation.** The model is loaded (if it is not already) when the mic
+  starts. With live text on, clips are transcribed on the phone like they
+  are sent to the server, except that a clip is skipped while the model is
+  still loading or busy. When the mic stops, any live clip still running is
+  stopped and the whole recording is transcribed. The generation counter
+  works as it does for the server: a late answer is never typed into
+  another field.
+- **Failure.** "On-device transcription failed" on the bar; live text on
+  screen stays as ordinary text. Tapping opens the settings. There is no
+  Retry, since nothing is unreachable.
+- **Memory.** When Android reports it is critically short of memory, the
+  keyboard frees the model; the next dictation loads it again.
+- **The bar.** With a downloaded model chosen, the bar is ready (green dot)
+  whether or not a server is set up or reachable.
+
+## Model test (debug)
+
+**Settings → Model test** runs a downloaded model and measures it:
+
+- **Sample clip**: 11 s of John F. Kennedy's 1961 inaugural address
+  (public domain; transcribe.cpp's `samples/jfk.wav`, bundled as
+  `assets/jfk.wav`), the same audio for every model.
+- **Your voice**: read the sentence shown, then **Stop and test**. Up to 30 s.
+
+Each test frees the model, loads it, runs the clip once ("First run",
+which pays for warming up) and again (what a dictation waits for once the
+keyboard has the model loaded), and shows:
+
+| Line | Meaning |
+|---|---|
+| Latency | The second run, and how many times faster than real time it is |
+| Encode / decode | transcribe.cpp's own split of that run |
+| First run, Load | The first run, and reading the model |
+| CPU | CPU time the app's process used during the second run (`Process.getElapsedCpuTime`), how many cores that kept busy on average, and the share of the phone's CPU |
+| Memory | The most resident memory (`VmRSS` in `/proc/self/status`, sampled every 20 ms) during the runs; how much loading and the first run added ("model"); how much the second run added on top |
+| Accuracy | Word error rate against what was said, with each mistake (`said→heard`, `-missed`, `+added`), beside the published figure |
+
+Word error rate is computed by `WordErrorRate` in `core`, after lower-casing
+and dropping punctuation on both sides. Every run is also added to a list for
+the session, one line each, to compare models and thread counts; **Copy**
+puts the last result and that list on the clipboard.
+
+The keyboard and the settings share one process, so a test frees whatever
+model the keyboard had loaded; the keyboard loads its own again at its next
+dictation.
+
+## What is not done
+
+- **Streaming.** Moonshine Streaming can be fed audio as it arrives
+  (transcribe.cpp's `transcribe_stream_*`); live text here re-runs the
+  recording so far, as with a server.
+- **GPU.** No Vulkan build.
+- **Pinned checksums** for the three files (see Downloading).
+- **Downloads in the background** with a notification (a foreground service);
+  today a download stops if Android stops the app.

@@ -22,7 +22,9 @@ jobs:
   screenshots:
     name: Capture the README screenshots
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Includes downloading the three on-device models (about 900 MB) and
+    # running each on the emulator's CPU (LocalModelRun).
+    timeout-minutes: 75
 
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +52,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
           disable-animations: true
           script: scripts/readme-screenshots.sh build/screenshots
 

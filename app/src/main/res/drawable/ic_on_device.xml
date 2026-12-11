@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings icon: a phone with a sound wave on it; tinted where it is used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M8,2.8h8a1.8,1.8 0,0 1,1.8 1.8v14.8a1.8,1.8 0,0 1,-1.8 1.8h-8a1.8,1.8 0,0 1,-1.8 -1.8v-14.8a1.8,1.8 0,0 1,1.8 -1.8zM9.5,12v0M11,10v4M12.5,8.5v7M14,10.5v3"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
