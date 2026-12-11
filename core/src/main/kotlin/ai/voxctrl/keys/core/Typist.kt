@@ -102,6 +102,9 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
     /** When the space bar was last tapped, for a double tap's full stop. */
     private var lastSpaceTap = Long.MIN_VALUE / 2
 
+    /** The last space typed followed a letter or digit: a quick second tap makes it ". ". */
+    private var spaceAfterWord = false
+
     val canSwipe get() = swipeMode && decoder != null && page == Page.LETTERS
 
     /**
@@ -117,7 +120,7 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
         composing = ""
         source = Source.NONE
         autoSpace = false
-        lastSpaceTap = Long.MIN_VALUE / 2
+        notASpace()
         suggestions = emptyList()
         previous = null
         shift = Shift.OFF
@@ -143,6 +146,7 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
     }
 
     fun tapCharacter(text: String) {
+        notASpace()
         editor.batch {
             val letter = text.length == 1 && text[0].isLetter()
             if (letter && wordMode && page == Page.LETTERS) {
@@ -188,23 +192,31 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
 
     /**
      * The space bar. After a picked suggestion its space is already in the
-     * field, so the tap adds nothing. A second tap within [DOUBLE_TAP_MS] of
-     * the first, straight after a word, turns that space into ". ".
+     * field, so the tap adds nothing. A second tap within [SPACE_PERIOD_MS]
+     * of the first, with nothing else typed between, straight after a word,
+     * turns that space into ". ".
      */
     fun tapSpace(nowMs: Long) {
         editor.batch {
+            // The word this space follows, as the keyboard typed it: some apps do not report their text.
+            val word = composing
             commitComposing()
-            val quick = nowMs - lastSpaceTap < DOUBLE_TAP_MS
+            val quick = nowMs - lastSpaceTap < SPACE_PERIOD_MS
             lastSpaceTap = nowMs
             when {
-                autoSpace -> Unit
-                wordMode && quick && endsWithWordAndSpace(editor.textBeforeCursor(2)) -> {
+                autoSpace -> spaceAfterWord = true
+                wordMode && quick && spaceAfterWord && spaceBeforeCursor() -> {
                     editor.deleteBefore()
                     editor.commit(". ")
                     // A third quick tap is an ordinary space, not another full stop.
                     lastSpaceTap = Long.MIN_VALUE / 2
+                    spaceAfterWord = false
                 }
-                else -> editor.commit(" ")
+                else -> {
+                    val before = word.lastOrNull() ?: editor.textBeforeCursor(1)?.lastOrNull()
+                    spaceAfterWord = before != null && before.isLetterOrDigit()
+                    editor.commit(" ")
+                }
             }
             autoSpace = false
             refreshCaps()
@@ -213,10 +225,20 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
         }
     }
 
-    private fun endsWithWordAndSpace(before: CharSequence?) =
-        before != null && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()
+    /** The space the last tap typed is still before the cursor, or the field does not say. */
+    private fun spaceBeforeCursor(): Boolean {
+        val before = editor.textBeforeCursor(1)
+        return before.isNullOrEmpty() || before.last() == ' '
+    }
+
+    /** Anything but a space typed: the next space is not a double tap. */
+    private fun notASpace() {
+        lastSpaceTap = Long.MIN_VALUE / 2
+        spaceAfterWord = false
+    }
 
     fun tapEnter() {
+        notASpace()
         editor.batch {
             commitComposing()
             autoSpace = false
@@ -227,6 +249,7 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
     }
 
     fun tapDelete() {
+        notASpace()
         editor.batch {
             when (source) {
                 Source.SWIPED -> {
@@ -265,6 +288,7 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
     fun swipe(path: List<SwipeDecoder.Point>, keys: KeyboardLayout.Keys): Boolean {
         val decoder = decoder ?: return false
         if (!canSwipe) return false
+        notASpace()
         // Any word being composed is in the field already, so it is the word before.
         val found = decoder.decode(path, keys, limit = SUGGESTIONS, previous = previousEntry())
         if (found.isEmpty()) return false
@@ -284,6 +308,7 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
 
     /** A tap on the suggestions strip. */
     fun pickSuggestion(index: Int) {
+        notASpace()
         editor.batch {
             val word = suggestions.getOrNull(index) ?: return@batch
             when (source) {
@@ -412,6 +437,9 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
         private const val COMPLETION_POOL = 20
         private const val FOLLOWING_POOL = 400
         const val DOUBLE_TAP_MS = 400L
+
+        /** Two taps on space within this make a full stop: Android's own keyboard allows 1.1 s. */
+        const val SPACE_PERIOD_MS = 1_100L
         private const val CLOSING_PUNCTUATION = ".,!?;:"
         private const val SENTENCE_END = ".!?"
     }
