@@ -148,7 +148,31 @@ A word is only considered if it starts near where the finger went down, ends
 near where it lifted, and each of its letters lies within a key's width of
 the swipe. Distances are in key widths, so a swipe decodes the same on a
 phone's keyboard and on the narrower block of a wide screen. Decoding takes
-2 to 3 milliseconds on a desktop JVM.
+3 to 4 milliseconds on a desktop JVM.
+
+**Misspelled swipes.** A swipe only ever types a word from the list, but a
+swipe drawn through a misspelling's letters comes out as the word that was
+meant, not as whatever other word happens to fit its shape ("recieve" is
+"receive", not "retrieve"; "thier" is "their", not "tier"). Besides its own
+spelling, a word is also matched by the shapes of:
+
+- **Its common misspellings,** from a bundled list of about 41,000
+  (`misspellings_en.txt`, see [below](#common-misspellings)), at a small
+  cost (`SwipeDecoder.LISTED_PENALTY`).
+- **Its one-slip misspellings,** worked out as it is decoded
+  (`SpellingVariants`): two neighbouring letters the wrong way round, one
+  letter left out, or one vowel for another. The first and last letters are
+  never changed, as the swipe's ends are its surest points. Only words at
+  least four letters long and fairly common (Zipf 3.5 or more, about the
+  12,000 most common) get them, at a larger cost
+  (`SwipeDecoder.VARIANT_PENALTY`), since rarer words' variants mostly
+  match other words' shapes.
+
+A misspelling that is itself a word is never used ("form" is never read as
+"from"), and a swipe that fits a real word as well as a misspelling of
+another types the real word. The costs were tuned so that correctly drawn
+swipes lose nothing: simulated swipes of the 1,500 most common words and of
+500 less common ones (ranked 3,000 to 15,000) decode as well as before.
 
 The weights were tuned on simulated swipes (`SwipeDecoderTest`), and checked
 on messages that were not used to tune them:
@@ -157,7 +181,13 @@ on messages that were not used to tune them:
 |---|---|---|
 | Straight lines through each letter, missing its centre by up to a third of a key (1,500 most common words) | 97% first | 97% first, all in the strip |
 | Corners rounded off by most of a key, missing each centre by nearly half a key (1,500 most common words) | 86% first | 92% first, 98% in the strip |
-| The same quick finger, everyday messages swiped word by word | 93.3% first | 96.6% first |
+| The same quick finger, everyday messages swiped word by word | 93.3% first | 96.8% first |
+
+Common misspellings (79 of them, such as "definately", "thier", "becuase",
+"arguement"), each swiped five times by the quick finger, came out as the
+right word first in 63% and somewhere in the strip in 74% before 0.15.0;
+now 83% first and 98% in the strip (76% and 90% with the generated
+variants alone, without the list). They were used to tune the costs.
 
 **A real finger is not this simulation**, and the decoder has not yet been
 measured on a phone; the numbers are a regression guard, not a promise.
@@ -277,6 +307,26 @@ thousand are dropped. The counts come from books, so the pairs lean literary
 credits and SymSpell's licence are in
 `app/src/main/assets/bigrams_en.LICENSE.txt`, packaged next to it.
 
+## Common misspellings
+
+`app/src/main/assets/misspellings_en.txt`: about 41,000 misspellings and the
+word each is meant to be, one `misspelling<TAB>word` per line, read next to
+the word list when the keyboard service starts. It is used only by the swipe
+decoder (see [misspelled swipes](#swiping)); typing a misspelling letter by
+letter still types it as tapped.
+
+It is built by `scripts/build-misspellings.py` from the dictionary of
+[codespell](https://github.com/codespell-project/codespell) 2.4.1, which is
+derived from Wikipedia's lists of common misspellings and is licensed
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); so is
+`misspellings_en.txt`. A line is kept when it has exactly one correction,
+the correction is in `words_en.txt` and not rare (Zipf 3 or more), and the
+misspelling is all letters, at least three, and not itself a word in
+`words_en.txt`. codespell's list is meant for typos in code and prose, so it
+also has many keyboard slips ("qith"), which a swipe rarely makes but which
+cost nothing. The credit and terms are in
+`app/src/main/assets/misspellings_en.LICENSE.txt`, packaged next to it.
+
 ## What is not there yet
 
 - Languages other than English, and layouts other than QWERTY.
@@ -294,6 +344,7 @@ credits and SymSpell's licence are in
 |---|---|
 | `core/.../KeyboardLayout.kt` | The pages, where each key is, hit-testing |
 | `core/.../SwipeDecoder.kt` | Swipe to words |
+| `core/.../Misspellings.kt`, `SpellingVariants.kt` | The bundled misspellings, and one-slip misspellings, that a swipe may also be drawn through |
 | `core/.../SwipeTrail.kt` | The drawn swipe trail: smoothing, fade, place along the line |
 | `core/.../WordList.kt` | Reading the word list, completions |
 | `core/.../WordPairs.kt` | Reading the word pairs, the chance of a word after another, next words |
@@ -302,6 +353,6 @@ credits and SymSpell's licence are in
 | `app/.../KeyboardView.kt` | Drawing the keys and the smoothed trail, touches, screen-reader support |
 | `app/.../Haptics.kt` | The click on every key and button |
 | `app/.../KeyboardBar.kt` | Showing and hiding, placing, the suggestions strip |
-| `app/.../VoxKeyboardService.kt` | The toggle, the field (`FieldEditor`), field types, loading the list |
-| `core/src/test/.../KeyboardLayoutTest.kt`, `SwipeDecoderTest.kt`, `WordPairsTest.kt`, `SwipeTrailTest.kt`, `TypistTest.kt` | The tests |
-| `scripts/build-wordlist.py`, `scripts/build-bigrams.py` | Build the word list and the word pairs |
+| `app/.../VoxKeyboardService.kt` | The toggle, the field (`FieldEditor`), field types, loading the lists |
+| `core/src/test/.../KeyboardLayoutTest.kt`, `SwipeDecoderTest.kt`, `MisspellingsTest.kt`, `WordPairsTest.kt`, `SwipeTrailTest.kt`, `TypistTest.kt` | The tests |
+| `scripts/build-wordlist.py`, `scripts/build-bigrams.py`, `scripts/build-misspellings.py` | Build the word list, the word pairs and the misspellings |

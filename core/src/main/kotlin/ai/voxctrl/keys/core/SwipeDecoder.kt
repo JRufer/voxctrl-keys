@@ -24,6 +24,13 @@ import kotlin.math.ln
  * Distances are measured in key widths, so the same swipe scores the same on
  * a narrow or a wide keyboard.
  *
+ * A swipe drawn through a misspelling's letters still comes out as the word
+ * it was meant to be: each word may also be matched by the shapes of
+ * its common misspellings ([Misspellings], "recieve" for "receive") and of
+ * its one-slip variants ([SpellingVariants], "thier" for "their"), each
+ * scored a little lower than the word's own spelling, so a swipe that fits
+ * a real word as well as a misspelling of another is the real word.
+ *
  * Only plausible candidates are scored: the word must start at a key near
  * where the finger went down, end at a key near where it lifted, and every
  * one of its letters must lie near the swipe.
@@ -33,6 +40,10 @@ class SwipeDecoder(
     private val pairs: WordPairs? = null,
     /** How much the word before counts; see [CONTEXT_WEIGHT]. */
     private val contextWeight: Double = CONTEXT_WEIGHT,
+    /** Common misspellings whose shapes also count for their words; see [LISTED_PENALTY]. */
+    private val misspellings: Misspellings? = null,
+    /** Whether one-slip misspellings of common words count too ([SpellingVariants]); see [VARIANT_PENALTY]. */
+    private val variants: Boolean = true,
 ) {
     data class Point(val x: Float, val y: Float)
 
@@ -45,7 +56,7 @@ class SwipeDecoder(
      * plausible was found.
      */
     fun decode(path: List<Point>, keys: KeyboardLayout.Keys, limit: Int = 3, previous: WordList.Entry? = null): List<Candidate> {
-        if (path.size < 2) return emptyList()
+        if (path.size < 2 || limit < 1) return emptyList()
         val unit = keys.unitDp
         val gesture = resample(path.map { Point(it.x / unit, it.y / unit) }, SAMPLES)
         val gestureLength = length(gesture)
@@ -67,29 +78,63 @@ class SwipeDecoder(
         val starts = centres.filter { dist(start, it.value) <= END_RADIUS }.keys
         val ends = centres.filter { dist(end, it.value) <= END_RADIUS }.keys
 
-        val scored = ArrayList<Candidate>()
-        for (first in starts) for (last in ends) {
-            for (entry in words.startingAndEnding(first, last)) {
-                val letters = entry.letters
-                if (letters.length < 2) continue
-                if (letters.any { (nearest[it] ?: Double.MAX_VALUE) > PASS_RADIUS }) continue
-                val corners = cornersFor(letters, centres) ?: continue
-                val template = if (corners.size < 2) List(SAMPLES) { corners.first() } else resample(corners, SAMPLES)
-                val distance = warpedDistance(gesture, template, BAND)
-                if (distance > MAX_MEAN_DISTANCE) continue
-                // How far the swipe missed the letters it should pass through.
-                val missed = letters.sumOf { nearest[it] ?: 0.0 } / letters.length
-                // Where the finger went down and lifted are the surest points of a swipe.
-                val ends = dist(start, template.first()) + dist(end, template.last())
-                // A finger cuts corners, so a swipe runs a little short of its word's path.
-                val stretch = ln(gestureLength / maxOf(length(corners), MIN_LENGTH)) + LENGTH_SLACK
-                val score = -(distance * distance) / (2 * SIGMA * SIGMA) - MISS_WEIGHT * missed - END_WEIGHT * ends -
-                    LENGTH_WEIGHT * stretch * stretch +
-                    FREQUENCY_WEIGHT * entry.zipf * ln(10.0) + contextWeight * context(previous, entry)
-                scored += Candidate(entry, score)
+        // The best score of each word, whichever of its spellings it came by.
+        val best = HashMap<WordList.Entry, Double>()
+        // The first score of each word in the top [limit] so far, best first: its last is a floor
+        // that a candidate must be able to reach to matter. A word's first score is never above its
+        // best, so the floor is never above the true [limit]th best score, and skipping below it loses nothing.
+        val top = DoubleArray(limit) { Double.NEGATIVE_INFINITY }
+
+        /** Scores [entry] as if spelled [letters], less [penalty] for a misspelling. */
+        fun consider(letters: String, entry: WordList.Entry, penalty: Double) {
+            if (letters.length < 2) return
+            if (letters.any { (nearest[it] ?: Double.MAX_VALUE) > PASS_RADIUS }) return
+            val corners = cornersFor(letters, centres) ?: return
+            // How far the swipe missed the letters it should pass through.
+            val missed = letters.sumOf { nearest[it] ?: 0.0 } / letters.length
+            // Where the finger went down and lifted are the surest points of a swipe.
+            val endsOff = dist(start, corners.first()) + dist(end, corners.last())
+            // A finger cuts corners, so a swipe runs a little short of its word's path.
+            val stretch = ln(gestureLength / maxOf(length(corners), MIN_LENGTH)) + LENGTH_SLACK
+            // Everything but the fit of the shapes, which can only lower it.
+            val most = -MISS_WEIGHT * missed - END_WEIGHT * endsOff - LENGTH_WEIGHT * stretch * stretch +
+                FREQUENCY_WEIGHT * entry.zipf * ln(10.0) + contextWeight * context(previous, entry) - penalty
+            if (most <= top.last()) return
+            val template = if (corners.size < 2) List(SAMPLES) { corners.first() } else resample(corners, SAMPLES)
+            val distance = warpedDistance(gesture, template, BAND)
+            if (distance > MAX_MEAN_DISTANCE) return
+            val score = most - (distance * distance) / (2 * SIGMA * SIGMA)
+            val before = best[entry]
+            if (before == null) {
+                best[entry] = score
+                var i = top.size - 1
+                if (score > top[i]) {
+                    while (i > 0 && top[i - 1] < score) {
+                        top[i] = top[i - 1]
+                        i--
+                    }
+                    top[i] = score
+                }
+            } else if (score > before) {
+                best[entry] = score
             }
         }
-        return scored.sortedByDescending { it.score }.take(limit)
+
+        for (first in starts) for (last in ends) {
+            for (entry in words.startingAndEnding(first, last)) {
+                consider(entry.letters, entry, 0.0)
+                if (variants && entry.zipf >= VARIANT_MIN_ZIPF && entry.letters.length >= VARIANT_MIN_LENGTH) {
+                    // One slip changes at most one letter, so a word with two letters far off the swipe has no variant near it.
+                    if (entry.letters.count { (nearest[it] ?: Double.MAX_VALUE) > PASS_RADIUS } > 1) continue
+                    for (variant in SpellingVariants.of(entry.letters)) {
+                        // A variant that is a word is that word, never a misspelling of this one.
+                        if (words.find(variant) == null) consider(variant, entry, VARIANT_PENALTY)
+                    }
+                }
+            }
+            misspellings?.startingAndEnding(first, last)?.forEach { consider(it.letters, it.entry, LISTED_PENALTY) }
+        }
+        return best.entries.sortedByDescending { it.value }.take(limit).map { Candidate(it.key, it.value) }
     }
 
     /** How much likelier [entry] is after [previous] than in general, as a log: 0 without context. */
@@ -140,6 +185,18 @@ class SwipeDecoder(
 
         /** How much a word's commonness counts against its fit: one Zipf step is a factor of ten. */
         const val FREQUENCY_WEIGHT = 0.40
+
+        /** How much less a swipe matching a listed misspelling ([Misspellings]) counts than one matching the word. */
+        const val LISTED_PENALTY = 1.5
+
+        /** How much less a swipe matching a generated one-slip variant ([SpellingVariants]) counts than one matching the word. */
+        const val VARIANT_PENALTY = 2.0
+
+        /** Only words at least this common (Zipf) get generated variants: rarer words' misspellings would mostly mislead. */
+        const val VARIANT_MIN_ZIPF = 3.5f
+
+        /** Only words at least this long get generated variants: a short word's one-slip variants are mostly other words' shapes. */
+        const val VARIANT_MIN_LENGTH = 4
 
         /** How much the word before counts: see [WordPairs.chance]. */
         const val CONTEXT_WEIGHT = 0.40

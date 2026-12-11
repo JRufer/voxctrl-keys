@@ -48,7 +48,8 @@ class WordListTest {
 
 class SwipeDecoderTest {
     private val keys = KeyboardLayout.keys(Page.LETTERS, 412f)
-    private val decoder = SwipeDecoder(SwipeTesting.words)
+    // As the keyboard decodes: with the bundled misspellings and one-slip variants.
+    private val decoder = SwipeDecoder(SwipeTesting.words, misspellings = SwipeTesting.misspellings)
 
     private fun best(path: List<Point>, on: KeyboardLayout.Keys = keys) = decoder.decode(path, on).map { it.entry.word }
 
@@ -125,7 +126,7 @@ class SwipeDecoderTest {
     @Test
     fun theWordBeforeMakesSentencesMoreAccurate() {
         val pairs = SwipeTesting.pairs
-        val withContext = SwipeDecoder(SwipeTesting.words, pairs)
+        val withContext = SwipeDecoder(SwipeTesting.words, pairs, misspellings = SwipeTesting.misspellings)
         var plain = 0
         var context = 0
         var total = 0

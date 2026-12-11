@@ -4,7 +4,7 @@ import ai.voxctrl.keys.core.SwipeDecoder.Point
 import java.io.File
 import kotlin.random.Random
 
-/** The bundled word list and a way to fake a finger's swipe, shared by the typing tests. */
+/** The bundled word list, pairs and misspellings, and a way to fake a finger's swipe, shared by the typing tests. */
 object SwipeTesting {
     val words: WordList by lazy {
         val path = System.getProperty("voxkeys.wordlist") ?: "../app/src/main/assets/words_en.txt"
@@ -14,6 +14,11 @@ object SwipeTesting {
     val pairs: WordPairs by lazy {
         val path = System.getProperty("voxkeys.wordpairs") ?: "../app/src/main/assets/bigrams_en.txt"
         File(path).bufferedReader().use { WordPairs.read(it, words) }
+    }
+
+    val misspellings: Misspellings by lazy {
+        val path = System.getProperty("voxkeys.misspellings") ?: "../app/src/main/assets/misspellings_en.txt"
+        File(path).bufferedReader().use { Misspellings.read(it, words) }
     }
 
     /**
