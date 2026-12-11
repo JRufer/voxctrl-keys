@@ -91,9 +91,11 @@ class SwipeInRealField {
                 context.getSystemService(InputMethodManager::class.java).restartInput(field)
             }
             SystemClock.sleep(1500)
-            report("no-suggestions field: a swipe for \"hello\" typed \"${swipe("hello", field)}\"")
+            val plain = swipe("hello", field)
+            report("no-suggestions field: a swipe for \"hello\" typed \"$plain\"")
 
             assertTrue("a swipe never typed a word in a minute", typedAWord)
+            assertTrue("a swipe in a no-suggestions field typed \"$plain\"", plain.trim().length > 1)
         }
     }
 
