@@ -93,6 +93,21 @@ object Wav {
         (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8)
 
     /** How long [samples] samples last, in seconds. */
+    /** 16-bit samples as the floats in [-1, 1] a model on the phone takes. */
+    fun toFloats(pcm: ShortArray, length: Int = pcm.size): FloatArray =
+        FloatArray(length) { pcm[it] / 32768f }
+
+    /** A decoded 16 kHz mono WAV's samples as floats, or null for any other format. */
+    fun floatsOf(pcm: Pcm): FloatArray? {
+        if (pcm.sampleRate != SAMPLE_RATE || pcm.channels != 1) return null
+        val n = pcm.data.size / 2
+        return FloatArray(n) {
+            val lo = pcm.data[2 * it].toInt() and 0xff
+            val hi = pcm.data[2 * it + 1].toInt()
+            ((hi shl 8) or lo).toShort() / 32768f
+        }
+    }
+
     fun seconds(samples: Int, sampleRate: Int = SAMPLE_RATE): Double = samples.toDouble() / sampleRate
 
     private fun ascii(out: ByteArray, at: Int, text: String) {

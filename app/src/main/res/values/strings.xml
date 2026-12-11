@@ -377,4 +377,73 @@
     <string name="keyboard_layout_heading">On wide screens</string>
     <string name="keyboard_feel_heading">Touch feedback</string>
     <string name="agent_replies_heading">Replies</string>
+
+    <!-- On this phone: transcription by a downloaded model (docs/on-device.md). -->
+    <string name="page_on_device">On this phone</string>
+    <string name="page_model_test">Model test</string>
+    <string name="sum_on_device_off">Off · dictation goes to your server</string>
+    <string name="sum_on_device_on">%1$s · transcribed on this phone</string>
+    <string name="sum_on_device_waiting">%1$s · not downloaded yet</string>
+    <string name="sum_on_device_unsupported">This phone can\'t run on-device models</string>
+    <string name="sum_model_test">Speed, CPU, memory and accuracy of each model</string>
+    <string name="on_device_switch">Transcribe on this phone</string>
+    <string name="on_device_note">Dictation is turned into text here, with the model picked below, and never leaves the phone. No server is needed for it. The AI agent still goes to your server or hosted agent.</string>
+    <string name="on_device_using">Dictation uses %1$s on this phone.</string>
+    <string name="on_device_needs_model">Download %1$s below first; until then dictation goes to your server.</string>
+    <string name="on_device_off">Dictation goes to your server.</string>
+    <string name="on_device_unsupported">This phone\'s processor lacks the instructions the on-device models need (ARMv8.2 with dot product). Dictation goes to your server.</string>
+    <string name="on_device_models">Models</string>
+    <string name="on_device_source">Models are downloaded from Hugging Face (huggingface.co, files published by the transcribe.cpp project), only when you press Download. Each is checked against its size and Hugging Face\'s checksum before it is used.</string>
+    <string name="models_used">Downloaded models use %1$s.</string>
+    <string name="model_facts">%1$s download · %2$dM parameters · %3$s · %4$s licence</string>
+    <string name="model_english">English only</string>
+    <string name="model_languages">%1$d languages</string>
+    <string name="model_download">Download</string>
+    <string name="model_resume">Resume</string>
+    <string name="model_stop">Stop</string>
+    <string name="model_delete">Delete</string>
+    <string name="model_missing">Not downloaded</string>
+    <string name="model_ready">Downloaded</string>
+    <string name="model_partial">Stopped at %1$s of %2$s</string>
+    <string name="model_downloading">Downloading: %1$s of %2$s</string>
+    <string name="model_failed">Download failed: %1$s</string>
+    <string name="test_note">A debug page. Runs a downloaded model twice on the same audio and measures the second run, as the keyboard runs it with the model already loaded. The model is reloaded for each test, so the keyboard reloads it at its next dictation.</string>
+    <string name="test_model">Model</string>
+    <string name="test_threads">CPU threads</string>
+    <string name="test_device">transcribe.cpp %1$s · %2$s · %3$d cores</string>
+    <string name="test_not_downloaded">%1$s (not downloaded)</string>
+    <string name="test_sample_heading">Sample clip</string>
+    <string name="test_sample_note">Eleven seconds of John F. Kennedy\'s inaugural address, bundled with the app, so every model is compared on the same audio.</string>
+    <string name="test_sample">Run the sample</string>
+    <string name="test_read_heading">Your voice</string>
+    <string name="test_read_note">Read the sentence aloud, then stop: the model\'s words are compared with it.</string>
+    <string name="test_record">Record</string>
+    <string name="test_stop_record">Stop and test</string>
+    <string name="test_next">Another sentence</string>
+    <string name="test_result_heading">Result</string>
+    <string name="test_idle">Pick a model and run a test.</string>
+    <string name="test_loading">Loading %1$s…</string>
+    <string name="test_running">Running %1$s…</string>
+    <string name="test_listening">Listening… read the sentence, then press Stop and test.</string>
+    <string name="test_done">%1$s on %2$s</string>
+    <string name="test_failed">Test failed: %1$s</string>
+    <string name="test_needs_download">Download %1$s on the On this phone page first.</string>
+    <string name="test_needs_mic">Allow the microphone first (on the home page).</string>
+    <string name="test_copy">Copy</string>
+    <string name="test_copied">Copied</string>
+    <string name="test_unload">Unload model</string>
+    <string name="test_unloaded">Model unloaded.</string>
+    <string name="test_history_heading">This session\'s runs</string>
+    <string name="test_history_empty">No runs yet.</string>
+    <string name="test_source_sample">sample</string>
+    <string name="test_source_voice">your voice</string>
+    <string-array name="test_threads">
+        <item>1</item>
+        <item>2</item>
+        <item>4</item>
+        <item>6</item>
+        <item>8</item>
+    </string-array>
+    <string name="local_failed">On-device transcription failed</string>
+    <string name="local_loading">Loading the model…</string>
 </resources>

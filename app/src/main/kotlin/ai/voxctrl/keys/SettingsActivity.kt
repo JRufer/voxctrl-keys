@@ -4,6 +4,7 @@ import ai.voxctrl.keys.core.BarLayout
 import ai.voxctrl.keys.core.Compatibility
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.KeyboardPlacement
+import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.PairingCode
 import ai.voxctrl.keys.core.PairingException
 import ai.voxctrl.keys.core.ServerClient
@@ -66,6 +67,8 @@ class SettingsActivity : Activity() {
     private lateinit var voiceIsolation: VoiceIsolationSection
     private lateinit var replyVoice: ReplyVoiceSection
     private lateinit var agent: AgentSection
+    private lateinit var onDevice: OnDeviceSection
+    private lateinit var modelTest: ModelTestSection
 
     /** True once the user has refused the microphone in a way the system will not ask again about. */
     private var micRefused = false
@@ -77,11 +80,13 @@ class SettingsActivity : Activity() {
         ACCOUNT(R.id.page_account, R.string.page_account, R.drawable.ic_account, R.id.group_connection),
         SERVER(R.id.page_server, R.string.page_server, R.drawable.ic_server, R.id.group_connection),
         DICTATION(R.id.page_dictation, R.string.page_dictation, R.drawable.ic_dictation, R.id.group_typing),
+        ON_DEVICE(R.id.page_on_device, R.string.page_on_device, R.drawable.ic_on_device, R.id.group_typing),
         VOICE(R.id.page_voice, R.string.page_voice, R.drawable.ic_voice, R.id.group_typing),
         KEYBOARD(R.id.page_keyboard, R.string.page_keyboard, R.drawable.ic_keyboard, R.id.group_typing),
         AGENT(R.id.page_agent, R.string.page_agent, R.drawable.ic_agent, R.id.group_agent),
         ASSISTANT(R.id.page_assistant, R.string.page_assistant, R.drawable.ic_assistant, R.id.group_agent),
         UPDATES(R.id.page_updates, R.string.page_updates, R.drawable.ic_update, R.id.group_app),
+        MODEL_TEST(R.id.page_model_test, R.string.page_model_test, R.drawable.ic_model_test, R.id.group_app),
         ABOUT(R.id.page_about, R.string.page_about, R.drawable.ic_privacy, R.id.group_app),
     }
 
@@ -180,6 +185,8 @@ class SettingsActivity : Activity() {
         replyVoice = ReplyVoiceSection(this, prefs, network)
         agent = AgentSection(this, prefs, network, ::offerSetup)
         UpdateSection(this, prefs, network)
+        onDevice = OnDeviceSection(this, prefs)
+        modelTest = ModelTestSection(this, prefs)
         prefs.listen(prefsListener)
 
         showNetworkNote()
@@ -229,6 +236,8 @@ class SettingsActivity : Activity() {
             Page.values().forEach { findViewById<View>(it.view).visibility = if (it == target) View.VISIBLE else View.GONE }
             pageScroll.scrollTo(0, 0)
         }
+        if (target == Page.MODEL_TEST && target != current) modelTest.refreshModels()
+        if (current == Page.MODEL_TEST && target != current) modelTest.stop()
         current = target
         target?.let { pageTitle.setText(it.title) }
         rows.forEach { (p, row) -> row.isActivated = wide && p == target }
@@ -316,6 +325,16 @@ class SettingsActivity : Activity() {
             prefs.agentName.isNotEmpty() -> getString(R.string.sum_agent_server, prefs.agentName)
             else -> getString(R.string.sum_agent_server_unnamed)
         }
+        Page.ON_DEVICE -> {
+            val model = LocalModels.find(prefs.localModel) ?: LocalModels.MOONSHINE_SMALL
+            when {
+                !LocalEngine.supported -> getString(R.string.sum_on_device_unsupported)
+                !prefs.onDevice -> getString(R.string.sum_on_device_off)
+                ModelStore.ready(this, model) -> getString(R.string.sum_on_device_on, model.name)
+                else -> getString(R.string.sum_on_device_waiting, model.name)
+            }
+        }
+        Page.MODEL_TEST -> getString(R.string.sum_model_test)
         Page.ASSISTANT -> getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
         Page.UPDATES -> when {
             prefs.updateAvailable.isNotEmpty() -> getString(R.string.sum_updates_available, prefs.updateAvailable)
@@ -395,6 +414,7 @@ class SettingsActivity : Activity() {
         voiceIsolation.refresh()
         replyVoice.refresh()
         agent.refresh()
+        onDevice.attach(true)
     }
 
     /** A WAV file chosen for a reply voice (the platform's activity results; this app has no AndroidX Activity). */
@@ -415,6 +435,8 @@ class SettingsActivity : Activity() {
         voiceIsolation.pause()
         replyVoice.pause()
         agent.pause()
+        onDevice.attach(false)
+        modelTest.stop()
         super.onPause()
     }
 

@@ -229,6 +229,25 @@ class Prefs(context: Context) {
         get() = prefs.getStringSet(AGENT_DELIVER, emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(AGENT_DELIVER, value).apply()
 
+    /**
+     * Dictation is transcribed on the phone, by [localModel], instead of by
+     * the server. Only takes effect once that model is downloaded; see
+     * [localReady]. The AI agent still goes where it is set up to go.
+     */
+    var onDevice: Boolean
+        get() = prefs.getBoolean(ON_DEVICE, false)
+        set(value) = prefs.edit().putBoolean(ON_DEVICE, value).apply()
+
+    /** The [ai.voxctrl.keys.core.LocalModel] id used on the phone. */
+    var localModel: String
+        get() = prefs.getString(LOCAL_MODEL, null) ?: ai.voxctrl.keys.core.LocalModels.MOONSHINE_SMALL.id
+        set(value) = prefs.edit().putString(LOCAL_MODEL, value).apply()
+
+    /** CPU threads for the phone's model. Four suits most phones' big cores; the Model test page tries others. */
+    var localThreads: Int
+        get() = prefs.getInt(LOCAL_THREADS, DEFAULT_LOCAL_THREADS).coerceIn(1, 8)
+        set(value) = prefs.edit().putInt(LOCAL_THREADS, value.coerceIn(1, 8)).apply()
+
     /** True when agent commands are on and the server has an agent to send them to. */
     val agentUsable: Boolean get() = agentEnabled && agentName.isNotEmpty()
 
@@ -310,6 +329,11 @@ class Prefs(context: Context) {
         const val DEFAULT_AGENT_NAME = "Agent"
         const val DEFAULT_HOSTED_NAME = "Agent"
 
+        const val DEFAULT_LOCAL_THREADS = 4
+
+        private const val ON_DEVICE = "on_device"
+        private const val LOCAL_MODEL = "local_model"
+        private const val LOCAL_THREADS = "local_threads"
         private const val ENDPOINT = "endpoint"
         private const val FINGERPRINT = "fingerprint"
         private const val API_KEY = "api_key_sealed"

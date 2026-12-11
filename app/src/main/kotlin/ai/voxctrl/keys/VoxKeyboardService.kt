@@ -8,6 +8,8 @@ import ai.voxctrl.keys.core.FieldText
 import ai.voxctrl.keys.core.KeyboardLayout
 import ai.voxctrl.keys.core.LiveClips
 import ai.voxctrl.keys.core.LiveTranscript
+import ai.voxctrl.keys.core.LocalModel
+import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.TextJoiner
@@ -62,6 +64,14 @@ class VoxKeyboardService : InputMethodService() {
      * 0.9.20 or newer stops that clip to run the dictation.
      */
     private val liveNetwork: ExecutorService = Executors.newSingleThreadExecutor()
+
+    /**
+     * On-device transcription (Settings → On this phone): loading the model
+     * and the final transcription, one at a time. Live clips run on
+     * [liveNetwork] and are skipped while the engine is busy; the final
+     * transcription stops a live clip in progress rather than wait for it.
+     */
+    private val local: ExecutorService = Executors.newSingleThreadExecutor()
 
     private var bar: KeyboardBar? = null
     private var foldWatcher: FoldWatcher? = null
@@ -232,6 +242,8 @@ class VoxKeyboardService : InputMethodService() {
         foldWatcher?.stop()
         network.shutdownNow()
         liveNetwork.shutdownNow()
+        local.shutdownNow()
+        Thread { LocalEngine.release() }.start()
         super.onDestroy()
     }
 
@@ -497,7 +509,8 @@ class VoxKeyboardService : InputMethodService() {
 
     /** Begins a dictation. [held]: begun by holding the pill, so it goes to the agent whatever the mode. */
     private fun startListening(held: Boolean = false) {
-        if (!prefs.serverConfig().configured) {
+        val onPhone = localModel()
+        if (!prefs.serverConfig().configured && onPhone == null) {
             show(BarState.Setup)
             return
         }
@@ -533,6 +546,8 @@ class VoxKeyboardService : InputMethodService() {
             bubble?.holdCountdown()
         }
         show(BarState.Listening(if (replyDictation) agentName() else null))
+        // Load the phone's model while the user speaks; usually already loaded.
+        if (onPhone != null) preload(onPhone)
     }
 
     private fun onChunk(session: Int, totalSamples: Int, level: Float) {
@@ -553,6 +568,7 @@ class VoxKeyboardService : InputMethodService() {
         val pcm = recorder?.snapshotPcm() ?: return
         liveInFlight = true
         lastLiveSamples = totalSamples
+        val onPhone = localModel()
         val client = ServerClient(prefs.serverConfig())
         val prompt = prefs.dictationPrompt
         val language = prefs.language
@@ -561,7 +577,12 @@ class VoxKeyboardService : InputMethodService() {
             // Nothing said yet: a model given only silence makes words up.
             val end = LiveClips.clipEnd(pcm)
             val text = if (end == null) null else try {
-                client.transcribe(Wav.encode(pcm, end), prompt, language, live = true)
+                if (onPhone != null) {
+                    // Skipped while the model is loading or busy: the next clip carries more anyway.
+                    if (LocalEngine.current == onPhone) LocalEngine.tryTranscribe(Wav.toFloats(pcm, end), language) else null
+                } else {
+                    client.transcribe(Wav.encode(pcm, end), prompt, language, live = true)
+                }
             } catch (_: Exception) {
                 // Live text is a preview; the final upload reports problems. A
                 // busy server (503) skipped this clip on purpose: the next one
@@ -590,7 +611,68 @@ class VoxKeyboardService : InputMethodService() {
             return
         }
         show(BarState.Finishing)
-        upload(recording.snapshotWav())
+        val onPhone = localModel()
+        if (onPhone != null) transcribeOnPhone(onPhone, recording.snapshotPcm()) else upload(recording.snapshotWav())
+    }
+
+    // ── On this phone ─────────────────────────────────────────────────────────
+
+    /** The model to transcribe with on the phone, or null to use the server. */
+    private fun localModel(): LocalModel? {
+        if (!prefs.onDevice) return null
+        val model = LocalModels.find(prefs.localModel) ?: return null
+        return model.takeIf { LocalEngine.supported && ModelStore.ready(this, it) }
+    }
+
+    private fun preload(model: LocalModel) {
+        if (LocalEngine.current == model) return
+        val file = ModelStore.file(this, model)
+        val threads = prefs.localThreads
+        local.execute {
+            try {
+                LocalEngine.load(model, file, threads)
+            } catch (_: Exception) {
+                // Said when the dictation is transcribed.
+            }
+        }
+    }
+
+    /** Transcribes a finished recording with the phone's model and types the answer. */
+    private fun transcribeOnPhone(model: LocalModel, pcm: ShortArray) {
+        val session = generation
+        val file = ModelStore.file(this, model)
+        val threads = prefs.localThreads
+        val language = prefs.language
+        // A live clip still running would only make the final wait.
+        LocalEngine.abort()
+        local.execute {
+            val outcome: Any = try {
+                LocalEngine.load(model, file, threads)
+                LocalEngine.transcribe(Wav.toFloats(pcm), language)
+            } catch (e: Throwable) {
+                e
+            }
+            main.post {
+                if (session != generation) return@post
+                if (outcome is String) {
+                    onTranscribed(outcome)
+                } else {
+                    heldAudio = null
+                    currentInputConnection?.finishComposingText()
+                    endReplyDictation()
+                    show(BarState.Problem(getString(R.string.local_failed)))
+                }
+            }
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // The model is a few hundred megabytes; when Android is short of memory, give it back.
+        @Suppress("DEPRECATION")
+        val short = level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        if (short && recorder == null && state !is BarState.Finishing) local.execute { LocalEngine.release() }
     }
 
     /** Sends a finished recording and types the answer. */
@@ -799,7 +881,7 @@ class VoxKeyboardService : InputMethodService() {
                 if (atRest) {
                     show(
                         when {
-                            failure == null -> restingState()
+                            failure == null || localModel() != null -> restingState()
                             failure.failure == Failure.UNREACHABLE -> BarState.Unreachable(serverName(), holdsAudio = false)
                             else -> problemFor(failure)
                         },
@@ -819,12 +901,14 @@ class VoxKeyboardService : InputMethodService() {
 
     /** What the bar shows when nothing is happening. */
     private fun restingState(): BarState = when {
-        !prefs.serverConfig().configured -> BarState.Setup
+        !prefs.serverConfig().configured && localModel() == null -> BarState.Setup
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> BarState.NeedsMic
         prefs.agentUsable && conversation.busy -> BarState.AgentBusy(agentName())
         prefs.agentUsable && conversation.approvalPending -> BarState.AgentReply(agentName(), approval = true)
         prefs.agentUsable && conversation.replyOpen -> BarState.AgentReply(agentName(), approval = false)
         prefs.agentUsable && agentMode -> BarState.AgentTalk(agentName())
+        // Dictation on the phone does not need the server: the dot shows ready.
+        localModel() != null -> BarState.Idle(serverName(), true, holdFor())
         else -> BarState.Idle(serverName(), online, holdFor())
     }
 

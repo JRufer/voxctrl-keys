@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One downloadable model on the On this phone page: pick it, its facts, its download. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="10dp"
+    android:orientation="vertical">
+
+    <RadioButton
+        android:id="@+id/model_pick"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:textColor="@color/settings_text_0"
+        android:textSize="16sp" />
+
+    <TextView android:id="@+id/model_facts" style="@style/SettingsBody" android:layout_marginStart="32dp" android:layout_width="match_parent" />
+    <TextView
+        android:id="@+id/model_state"
+        style="@style/SettingsBody"
+        android:layout_width="match_parent"
+        android:layout_marginStart="32dp"
+        android:accessibilityLiveRegion="polite" />
+
+    <ProgressBar
+        android:id="@+id/model_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="32dp"
+        android:max="1000"
+        android:visibility="gone" />
+
+    <LinearLayout style="@style/SettingsButtonRow" android:layout_marginStart="28dp" android:layout_width="match_parent">
+        <Button android:id="@+id/model_download" style="@style/SettingsButton" android:text="@string/model_download" />
+        <Button android:id="@+id/model_delete" style="@style/SettingsButton" android:text="@string/model_delete" />
+    </LinearLayout>
+</LinearLayout>
