@@ -131,6 +131,9 @@ that a behaviour can be traced to its number.
 | 3 | `Typist.SUGGESTIONS` | Places in the suggestions strip |
 | 50,000 | `words_en.txt` | Words the typing keyboard knows |
 | about 143,000 | `bigrams_en.txt` | Word pairs it uses for context |
+| about 41,000 | `misspellings_en.txt` | Common misspellings a swipe may be drawn through ("recieve" for "receive") |
+| 1.5 / 2.0 | `SwipeDecoder.LISTED_PENALTY`, `VARIANT_PENALTY` | How much less a swipe counts when it matches a listed misspelling, or a generated one-slip misspelling, rather than the word |
+| Zipf 3.5, 4 letters | `SwipeDecoder.VARIANT_MIN_ZIPF`, `VARIANT_MIN_LENGTH` | Which words get generated one-slip misspellings |
 | 0.40 / 0.40 | `SwipeDecoder.FREQUENCY_WEIGHT`, `CONTEXT_WEIGHT` | How much a word's commonness, and the word before it, count against how well a swipe fits |
 
 ## Where settings are stored

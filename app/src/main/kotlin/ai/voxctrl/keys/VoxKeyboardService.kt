@@ -10,6 +10,7 @@ import ai.voxctrl.keys.core.LiveClips
 import ai.voxctrl.keys.core.LiveTranscript
 import ai.voxctrl.keys.core.LocalModel
 import ai.voxctrl.keys.core.LocalModels
+import ai.voxctrl.keys.core.Misspellings
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.TextJoiner
@@ -150,7 +151,7 @@ class VoxKeyboardService : InputMethodService() {
             AgentConversation(this, prefs, AgentConversation.SOURCE_KEYS, ::onAgentState, TextField(), ::onAgentTyped)
         haptics = Haptics(this, prefs)
         typist.onChange = { bar?.refreshTyping() }
-        // About 50,000 words and 140,000 pairs: read off the main thread so the keyboard appears at once.
+        // About 50,000 words, 140,000 pairs and 41,000 misspellings: read off the main thread so the keyboard appears at once.
         Thread({
             val words = try {
                 assets.open(WORD_LIST).bufferedReader().use { WordList.read(it) }
@@ -164,7 +165,14 @@ class VoxKeyboardService : InputMethodService() {
                     null // words are ranked without context
                 }
             }
-            if (words != null) main.post { typist.useWords(words, pairs) }
+            val misspellings = words?.let {
+                try {
+                    assets.open(MISSPELLINGS).bufferedReader().use { reader -> Misspellings.read(reader, it) }
+                } catch (_: Exception) {
+                    null // misspelled swipes are matched by one-slip variants alone
+                }
+            }
+            if (words != null) main.post { typist.useWords(words, pairs, misspellings) }
         }, "voxctrl-words").start()
     }
 
@@ -959,6 +967,7 @@ class VoxKeyboardService : InputMethodService() {
         const val NOTICE_MS = 1_600L
         const val WORD_LIST = "words_en.txt"
         const val WORD_PAIRS = "bigrams_en.txt"
+        const val MISSPELLINGS = "misspellings_en.txt"
 
         /** The most of a field the agent is given to rewrite: the server's limit for one turn. */
         const val MAX_FIELD_CHARS = 20_000
