@@ -38,7 +38,12 @@ voxctrl-keys/
 │       ├── SealedSession.kt    # A hosted agent's end-to-end encrypted session: handshake, sealed requests and events
 │       ├── SetupLink.kt        # voxkeys://setup#vxsetup_…: a hosted agent (and server) in one link, read and checked
 │       ├── VoxagentCrypto.kt   # voxagent-crypto's formats (HPKE X-Wing, XChaCha20-Poly1305), checked against its vectors
-│       └── UpdateCheck.kt      # GitHub releases: the check, versions, checksums (the only non-server requests)
+│       ├── LocalModels.kt      # The on-device models: files, sizes, languages, published accuracy
+│       ├── ModelDownload.kt    # Fetching a model from Hugging Face: redirects checked, resume, size and SHA-256
+│       ├── TranscriptGuard.kt  # The desktop app's repetition-loop and silence checks, for on-device transcripts
+│       ├── WordErrorRate.kt    # Word error rate and the mistakes behind it, for the Model test page
+│       ├── ModelTest.kt        # The Model test page's measures, its sample clip and sentences
+│       └── UpdateCheck.kt      # GitHub releases: the check, versions, checksums
 │
 └── app/                                    # Android application
     └── src/main/
@@ -63,7 +68,13 @@ voxctrl-keys/
         │   ├── AssistantService.kt     # The three services that make the app selectable as the assistant
         │   ├── AssistantSession.kt     # The assistant sheet: listen, send to the agent, speak, listen again
         │   ├── Updater.kt              # Download, verify and hand an update to Android
-        │   └── UpdateSection.kt        # Settings → Updates
+        │   ├── UpdateSection.kt        # Settings → Updates
+        │   ├── LocalEngine.kt          # On-device transcription: the loaded model, one run at a time (JNI)
+        │   ├── ModelStore.kt           # Downloaded models: where, which are whole, the download running
+        │   ├── OnDeviceSection.kt      # Settings → On this phone
+        │   └── ModelTestSection.kt     # Settings → Model test (debug): latency, CPU, memory, accuracy
+        ├── cpp/                        # transcribe.cpp (fetched at build time, v0.6.0) and its JNI layer
+        ├── assets/jfk.wav              # The Model test page's sample clip (public domain)
         ├── assets/words_en.txt         # The typing keyboard's word list (CC BY-SA 4.0; see docs/typing.md)
         ├── assets/bigrams_en.txt       # Its word pairs (from SymSpell, MIT; see docs/typing.md)
         └── res/                        # Layouts, vector icons, strings, the VoxCtrl palette
@@ -188,14 +199,19 @@ KeyboardView ──taps, swipes──▶ Typist ──edits──▶ Typist.Edit
 | Main | All view work, all `InputConnection` calls, all state |
 | `voxctrl-recorder` | Blocks on `AudioRecord.read`; lives for one recording |
 | `voxctrl-words` | Reads the word list and word pairs once when the service starts |
-| Network (one thread) | Every request to the server, one at a time. The server handles one transcription at a time anyway, and a single thread means a final upload queues behind a live clip instead of racing it |
+| Network (one thread) | Every request to the server, one at a time, except live clips |
+| Live network (one thread) | Live-text clips, so the final upload never waits behind one |
+| Local (one thread) | On-device transcription: loading the model and the final transcription. A live clip runs on the live thread and is skipped while the model is busy; the final stops a live clip in progress. See [On-device transcription](./on-device.md#running) |
+| `voxctrl-models` | Model downloads, one at a time |
 
 State (`state`, `generation`, `recorder`, `heldAudio`) is touched only on the
 main thread. The recorder's buffer is the one shared structure, guarded by a
 lock inside `Recorder`.
 
 There are no coroutines and no third-party libraries in the app beyond
-`androidx.window` (and `androidx.core`, which it needs). The typing keyboard's
+`androidx.window` (and `androidx.core`, which it needs), and transcribe.cpp
+(with the ggml it vendors), built from source by the NDK into
+`libvoxkeys_local.so` for on-device transcription. The typing keyboard's
 TalkBack support uses the framework's `AccessibilityNodeProvider` directly
 rather than adding `androidx.customview`. The keyboard is small
 enough that a handler and one executor are easier to follow than a framework.

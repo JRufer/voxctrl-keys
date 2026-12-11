@@ -17,6 +17,7 @@ contacted.
 | [The Typing Keyboard](./typing.md) | The QWERTY keyboard under the bar: tapping, swiping, suggestions, the word list and its licence |
 | [Talking to the agent](./agent.md) | "Hey Vox, send this to Hermes": what to say, the reply panel and bubble, the reply window, approvals |
 | [The phone assistant](./assistant.md) | Using VoxCtrl Keys as Android's digital assistant, so the assistant shortcut goes straight to the agent |
+| [On-device transcription](./on-device.md) | Transcribing on the phone with a downloaded model (Moonshine Streaming, Cohere Nano), downloads, the Model test page |
 | [Updates](./updates.md) | Checking GitHub for a newer release and installing it, what is verified, what GitHub sees |
 | [Privacy & Security](./privacy.md) | What leaves the phone and where it goes, permissions, how to verify it |
 | [Configuration](./configuration.md) | Every setting, its default, and where it is stored |

@@ -18,8 +18,9 @@ Rules that are easy to break:
   `android.*`.
 - **Known network destinations only.** `ServerClient` opens every
   connection to the VoxCtrl server and to a hosted agent the user entered
-  (`HostedAgent`, docs/protocol.md "Hosted agents"); `UpdateCheck` is the only
-  other, to GitHub. No analytics, no logging of audio or text. Multi-user server logic
+  (`HostedAgent`, docs/protocol.md "Hosted agents"); `UpdateCheck` (GitHub)
+  and `ModelDownload` (Hugging Face, on-device models, docs/on-device.md) are
+  the only others. No analytics, no logging of audio or text. Multi-user server logic
   (accounts, plans, metering) never goes in this public repository: it
   belongs to the hosted service; the keyboard is only its client.
 - **Releases.** Raise `VERSION_NAME` in `gradle.properties` (the only place
