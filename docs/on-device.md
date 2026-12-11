@@ -1,4 +1,4 @@
-# On-device transcription
+# On-device transcription and reply voice
 
 With **Settings → On this phone** turned on, dictation is turned into text on
 the phone itself, by a speech model downloaded once, and never leaves the
@@ -158,6 +158,49 @@ cores are different. On 2026-12-11, 4 threads:
 
 All three heard the clip word for word. The small model being the slowest
 here is not expected and is not understood yet; phone numbers will tell.
+
+## Reply voice on this phone
+
+From 0.18.0, agent replies can be made into speech **on the phone** with
+Gradium's [Phonon](https://github.com/gradium-ai/xn-ptts) 31m English model,
+the same runtime (`ptts` 0.8.5), model and voices as the VoxCtrl desktop app.
+No reply audio crosses the network then.
+
+- **When.** Always while signed in to a VoxCtrl account (Settings → Account):
+  the voice is the account's (`account.reply_voice`, shared with the desktop
+  app), and signing in starts the model download by itself. Otherwise
+  Settings → Voice → **Speak replies on this phone** turns it on. Until the
+  model is downloaded, or on a phone that can't run it, the VoxCtrl server
+  speaks as before (`Phonon.speaksOnPhone`, core).
+- **The files.** `Phonon.MODEL` (core): `config.json`, `tokenizer.json`,
+  `model.q8.gguf` and `default-voice.safetensors` of
+  [`gradium/phonon-31m-en`](https://huggingface.co/gradium/phonon-31m-en) at
+  commit `92741c5`, 65 MB, into `models/phonon-31m-en/`. A catalog voice
+  (24 English voices of [`gradium/phonon-voices`](https://huggingface.co/gradium/phonon-voices)
+  at `a0637be`, 256 KB each) is fetched the first time it speaks. Every file
+  is pinned by size and SHA-256 and checked by `ModelDownload` like the
+  transcription models (a `.json` must start with `{`, a `.safetensors` with
+  its JSON header). All Apache 2.0.
+- **Your own voice** (signed in, when the account offers it): record 20
+  seconds or choose a file, tick that it is your voice or the speaker agreed,
+  and **Record** or **Choose a file**. The recording goes once to the account
+  (`POST /account/v1/me/voices`, docs/protocol.md "Accounts"), which has
+  Gradium make it into a Phonon voice file and does not keep the recording;
+  the phone downloads the file (`GET …/voices/{id}/file`) into
+  `models/phonon-31m-en/voices/custom/` and speaks in it. Phonon itself can't
+  learn a voice from a recording.
+- **The engine.** `native/voxphonon`: a small JNI layer over `ptts`, built by
+  cargo for arm64 (with `+dotprod,+fp16`, the same CPU floor as
+  transcription) and x86-64 (emulators), `libvoxphonon.so`. `PhoneVoice`
+  (app) keeps one model loaded and speaks one sentence at a time with two
+  threads; `ReplyPlayer` plays each piece of 24 kHz audio as it is made
+  (`AudioTrack`, float, streaming), so the first words play before the
+  sentence is finished.
+
+Measured in the spike (Keys PR 46): 8.5x real time and about 95 ms to the
+first audio on a 4-core x86-64 server CPU, 1.8x on the emulator's generic
+build; phone numbers are still to come. `PhoneVoiceRun` (Screenshots
+workflow) downloads the model on the emulator and speaks in three voices.
 
 ## What is not done
 

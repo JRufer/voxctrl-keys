@@ -10,13 +10,13 @@ package ai.voxctrl.keys.core
  */
 data class LocalModel(
     /** Stable id, saved in the settings. */
-    val id: String,
+    override val id: String,
     val name: String,
     /** The Hugging Face repository the file is in. */
     val repo: String,
     val file: String,
     /** The file's exact size, from transcribe.cpp's catalog; a download of any other size is refused. */
-    val bytes: Long,
+    override val bytes: Long,
     /** Parameters, in millions, for the settings page. */
     val millionParams: Int,
     /** The languages it was trained on; a language setting outside these is sent as "detect". */
@@ -31,9 +31,11 @@ data class LocalModel(
      * downloaded bytes. Null would fall back to the checksum Hugging Face
      * states at download time.
      */
-    val sha256: String? = null,
-) {
-    val url: String get() = "https://${LocalModels.HOST}/$repo/resolve/main/$file"
+    override val sha256: String? = null,
+) : ModelFile, ModelPack {
+    override val url: String get() = "https://${LocalModels.HOST}/$repo/resolve/main/$file"
+    override val path: String get() = file
+    override val files: List<ModelFile> get() = listOf(this)
 
     /** "199 MB": what the download costs, in the units a phone's storage settings use. */
     val sizeLabel: String get() = "${(bytes + 500_000) / 1_000_000} MB"

@@ -732,19 +732,70 @@ class ServerClient(
         account("POST", "me/password", "{\"current\":${Json.quote(current)},\"new\":${Json.quote(new)}}")
     }
 
+    /** `GET /account/v1/me/voices`: the account's own voices and its reply voice. */
+    fun accountVoices(): AccountVoices = AccountVoices.parse(account("GET", "me/voices", null))
+
+    /**
+     * `POST /account/v1/me/voices`: has the account make a voice from
+     * [recording] (a WAV; the service uses about 10 seconds of speech) and
+     * answers its `custom:<id>` setting. The user has confirmed it is their
+     * voice or the speaker agreed ([consent]); the request is refused
+     * without it. Gradium takes a while: use a client with
+     * [VOICE_READ_TIMEOUT_MS].
+     */
+    fun accountMakeVoice(name: String, recording: ByteArray, consent: Boolean): String {
+        if (!consent) throw AccountException("Confirm that this is your voice, or that the speaker agreed to it being copied.")
+        val query = "me/voices?name=" + java.net.URLEncoder.encode(name, "UTF-8") + "&consent=true"
+        val body = account("POST", query, null, recording, "audio/wav")
+        val id = Json.parseObject(body)?.get("id") as? String
+        return Phonon.OWN_PREFIX + (id?.takeIf { Phonon.ownVoiceId(Phonon.OWN_PREFIX + it) != null }
+            ?: throw AccountException("The account server sent an answer this app can't read."))
+    }
+
+    /** `GET /account/v1/me/voices/{id}/file`: the own voice's Phonon voice file. */
+    fun accountVoiceFile(id: String): ByteArray {
+        require(Phonon.ownVoiceId(Phonon.OWN_PREFIX + id) != null) { "not a voice id" }
+        val response = try {
+            sendForBytes(Endpoint.apiUrl(config.endpoint, "me/voices/$id/file"), "GET", null, null)
+        } catch (e: ServerException) {
+            throw AccountException("Couldn't reach the account server. Check the address and your connection.")
+        }
+        if (response.status == 401) throw AccountException("Signed out. Sign in again.", signedOut = true)
+        if (response.status != 200) throw AccountException("The account server answered HTTP ${response.status}.")
+        return response.bytes
+    }
+
+    /** `DELETE /account/v1/me/voices/{id}`; answers the voices left. */
+    fun accountDeleteVoice(id: String): AccountVoices {
+        require(Phonon.ownVoiceId(Phonon.OWN_PREFIX + id) != null) { "not a voice id" }
+        return AccountVoices.parse(account("DELETE", "me/voices/$id", null))
+    }
+
+    /** `PUT /account/v1/me/reply-voice`; answers the setting as the account keeps it ("" = the model's own). */
+    fun accountSetReplyVoice(voice: String): String {
+        val body = account("PUT", "me/reply-voice", "{\"voice\":${Json.quote(voice)}}")
+        return (Json.parseObject(body)?.get("reply_voice") as? String)?.trim().orEmpty()
+    }
+
     /** `POST /account/v1/logout`: ends this session on the server. */
     fun accountLogout() {
         account("POST", "logout", "{}")
     }
 
-    private fun account(method: String, path: String, body: String?): String {
+    private fun account(
+        method: String,
+        path: String,
+        body: String?,
+        raw: ByteArray? = null,
+        rawType: String? = null,
+    ): String {
         val response = try {
             send(
                 Endpoint.apiUrl(config.endpoint, path),
                 method,
                 true,
-                if (body == null) null else "application/json",
-                body?.toByteArray(Charsets.UTF_8),
+                if (raw != null) rawType else if (body == null) null else "application/json",
+                raw ?: body?.toByteArray(Charsets.UTF_8),
             )
         } catch (e: ServerException) {
             throw AccountException(
@@ -1079,10 +1130,13 @@ class ServerClient(
          * A client for the account server at [server] (`https://host`, see
          * [AccountRules.server]), signed in with [sessionToken] when there is one.
          */
-        fun forAccount(server: String, sessionToken: String?) =
-            ServerClient(ServerConfig("${server.trimEnd('/')}/account", sessionToken, null), readTimeoutMs = ACCOUNT_READ_TIMEOUT_MS)
+        fun forAccount(server: String, sessionToken: String?, readTimeoutMs: Int = ACCOUNT_READ_TIMEOUT_MS) =
+            ServerClient(ServerConfig("${server.trimEnd('/')}/account", sessionToken, null), readTimeoutMs = readTimeoutMs)
 
         const val ACCOUNT_READ_TIMEOUT_MS = 20_000
+
+        /** Making a voice waits for Gradium: up to two minutes on the service's side. */
+        const val VOICE_READ_TIMEOUT_MS = 180_000
 
         /** SHA-256 of a certificate's DER bytes, in lowercase hex: what a pairing code carries. */
         fun fingerprintOf(certificateDer: ByteArray): String =

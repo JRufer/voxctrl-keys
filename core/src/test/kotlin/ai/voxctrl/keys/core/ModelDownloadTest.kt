@@ -53,7 +53,7 @@ class ModelDownloadTest {
     }
 
     private val download = ModelDownload(
-        urlFor = { "http://127.0.0.1:${server.address.port}/resolve/${it.file}" },
+        urlFor = { "http://127.0.0.1:${server.address.port}/resolve/${it.path}" },
         allowedHost = { it.host == "127.0.0.1" },
         readTimeoutMs = 2_000,
     )
@@ -124,7 +124,7 @@ class ModelDownloadTest {
     @Test
     fun aRedirectAwayFromAllowedHostsIsRefused() {
         val strict = ModelDownload(
-            urlFor = { "http://127.0.0.1:${server.address.port}/resolve/${it.file}" },
+            urlFor = { "http://127.0.0.1:${server.address.port}/resolve/${it.path}" },
             allowedHost = { it.path.startsWith("/resolve") },
         )
         try {

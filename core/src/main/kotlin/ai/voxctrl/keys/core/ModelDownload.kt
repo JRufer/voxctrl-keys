@@ -11,10 +11,36 @@ import java.security.MessageDigest
 class ModelDownloadException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 /**
- * Fetching a [LocalModel] from Hugging Face, only when the user presses
- * Download for it.
+ * A file fetched from Hugging Face: a transcription model ([LocalModel]) or
+ * one of the files of the on-phone reply voice ([Phonon]).
+ */
+interface ModelFile {
+    /** Where the download starts: always `https://huggingface.co/...`. */
+    val url: String
+
+    /** Where it is saved, relative to the models folder ("a.gguf", "phonon-31m-en/config.json"). */
+    val path: String
+
+    /** Its exact size; a download of any other size is refused. */
+    val bytes: Long
+
+    /** Its SHA-256, when pinned; a download is then accepted only if it matches. */
+    val sha256: String?
+}
+
+/** What one Download button fetches: one or more [ModelFile]s. */
+interface ModelPack {
+    /** Stable id, for the settings and the download in progress. */
+    val id: String
+    val files: List<ModelFile>
+    val totalBytes: Long get() = files.sumOf { it.bytes }
+}
+
+/**
+ * Fetching a [ModelFile] from Hugging Face, only when the user presses
+ * Download for it (or, for a reply voice of 256 KB, picks it).
  *
- * The request starts at `https://huggingface.co/<repo>/resolve/main/<file>`,
+ * The request starts at `https://huggingface.co/<repo>/resolve/<rev>/<file>`,
  * which redirects to Hugging Face's file storage. Redirects are followed by
  * hand so every hop is checked: HTTPS only, and only to Hugging Face's own
  * hosts ([allowedHost]). Nothing is sent but the request itself and a
@@ -23,12 +49,13 @@ class ModelDownloadException(message: String, cause: Throwable? = null) : IOExce
  * The file is written beside its final name as `.part` and is only renamed
  * into place once it is whole and checked:
  *
- * - its size is exactly the one in transcribe.cpp's catalog ([LocalModel.bytes]);
- * - its SHA-256 matches the one pinned in [LocalModel.sha256], and the one
+ * - its size is exactly the one pinned ([ModelFile.bytes]);
+ * - its SHA-256 matches the one pinned in [ModelFile.sha256], and the one
  *   Hugging Face states for the file (`X-Linked-Etag`, the Git LFS object
  *   id) when the first answer carries it; a stated checksum that differs
  *   from the pinned one is refused before anything is downloaded;
- * - it begins with `GGUF`.
+ * - it looks like what its name says ([looksRight]): a `.gguf` begins with
+ *   `GGUF`, a `.json` with `{`, a `.safetensors` with its JSON header.
  *
  * A download that stops part way is resumed from where it stopped (a `Range`
  * request) the next time, re-reading the part already saved for the
@@ -38,7 +65,7 @@ class ModelDownloadException(message: String, cause: Throwable? = null) : IOExce
  */
 class ModelDownload(
     /** Tests point this at a local server; the app never changes it. */
-    private val urlFor: (LocalModel) -> String = { it.url },
+    private val urlFor: (ModelFile) -> String = { it.url },
     private val allowedHost: (URL) -> Boolean = ::allowedHost,
     private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 30_000,
@@ -55,7 +82,7 @@ class ModelDownload(
      * for next time. Returns the SHA-256 it checked against, or null when
      * none was pinned or stated (size and header still checked).
      */
-    fun download(model: LocalModel, target: File, progress: Progress, cancelled: () -> Boolean = { false }): String? {
+    fun download(model: ModelFile, target: File, progress: Progress, cancelled: () -> Boolean = { false }): String? {
         target.parentFile?.mkdirs()
         val part = File(target.path + ".part")
         var url = URL(urlFor(model))
@@ -79,7 +106,7 @@ class ModelDownload(
                 if (statedSha == null) {
                     statedSha = sha256Header(connection)
                     if (statedSha != null && model.sha256 != null && statedSha != model.sha256) {
-                        throw ModelDownloadException("Hugging Face now has a different ${model.file}; this version of the app can't use it")
+                        throw ModelDownloadException("Hugging Face now has a different ${model.path}; this version of the app can't use it")
                     }
                 }
                 when (code) {
@@ -99,7 +126,7 @@ class ModelDownload(
                         part.delete()
                         return download(model, target, progress, cancelled)
                     }
-                    404 -> throw ModelDownloadException("${model.file} is no longer on Hugging Face")
+                    404 -> throw ModelDownloadException("${model.path} is no longer on Hugging Face")
                     else -> throw ModelDownloadException("Hugging Face answered $code")
                 }
             } finally {
@@ -118,7 +145,7 @@ class ModelDownload(
             part.delete()
             throw ModelDownloadException("Checksum does not match: the download was damaged")
         }
-        if (!isGguf(part)) {
+        if (!looksRight(part, model.path)) {
             part.delete()
             throw ModelDownloadException("Not a model file")
         }
@@ -130,7 +157,7 @@ class ModelDownload(
         connection: HttpURLConnection,
         part: File,
         append: Boolean,
-        model: LocalModel,
+        model: ModelFile,
         progress: Progress,
         cancelled: () -> Boolean,
     ) {
@@ -200,6 +227,25 @@ class ModelDownload(
         fun isGguf(file: File): Boolean = file.inputStream().use { input ->
             val head = ByteArray(4)
             input.read(head) == 4 && String(head, Charsets.US_ASCII) == "GGUF"
+        }
+
+        /**
+         * Whether [file] is what a file called [name] should be. Anything but
+         * a `.gguf`, `.json` or `.safetensors` is refused.
+         */
+        fun looksRight(file: File, name: String): Boolean = when (name.substringAfterLast('.')) {
+            "gguf" -> isGguf(file)
+            "json" -> file.inputStream().use { input ->
+                generateSequence { input.read().takeIf { it >= 0 } }.firstOrNull { it.toChar() !in " \t\r\n" } == '{'.code
+            }
+            // An 8-byte little-endian header length, then that many bytes of JSON.
+            "safetensors" -> file.inputStream().use { input ->
+                val head = ByteArray(9)
+                if (input.read(head) != 9) return@use false
+                val length = (0 until 8).fold(0L) { acc, i -> acc or ((head[i].toLong() and 0xff) shl (8 * i)) }
+                length in 2..(file.length() - 8) && head[8] == '{'.code.toByte()
+            }
+            else -> false
         }
     }
 }

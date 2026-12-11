@@ -58,6 +58,15 @@ echo "::group::Model results"
 adb exec-out run-as "$app" cat files/screenshots/model-results.txt || true
 echo "::endgroup::"
 
+# The on-phone reply voice: download Phonon and speak with it (PhoneVoiceRun).
+voice=$(adb shell am instrument -w -e class "$app.PhoneVoiceRun" "$app.test/androidx.test.runner.AndroidJUnitRunner")
+echo "$voice"
+voice_ok=true
+grep -q "^OK (" <<<"$voice" || voice_ok=false
+echo "::group::Voice results"
+adb exec-out run-as "$app" cat files/screenshots/voice-results.txt || true
+echo "::endgroup::"
+
 # The settings screen at the Galaxy Z Fold's two screen sizes, light and dark:
 # the cover screen (1080x2520, about 411 dp wide) and the unfolded inner
 # screen (1968x2184, about 750 dp wide: home and the open page side by side).
@@ -131,7 +140,7 @@ for f in "$out"/*.png; do
 done
 echo "::endgroup::"
 
-if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ] || [ "$models_ok" != true ]; then
+if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ] || [ "$models_ok" != true ] || [ "$voice_ok" != true ]; then
   echo "Some screenshots failed; see above." >&2
   exit 1
 fi

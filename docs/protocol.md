@@ -402,6 +402,9 @@ played; anything else is skipped and the reply stays on screen.
 
 ## Reply voice
 
+Replies spoken on the phone (0.18.0, docs/on-device.md) make no speech
+request to the server. What follows is for replies the server speaks.
+
 From 0.11.0, Settings → AI agent → **Reply voice** (Settings → Voice from 0.12.0) picks the voice agent
 replies are spoken in, and adds new voices, without the VoxCtrl desktop app.
 It is for hosted subscribers above all, who have a per-user key (`vxu_…`) and
@@ -685,10 +688,18 @@ and `Account.kt` (core) reads them; `Accounts` (app) keeps the settings in step.
 | `GET /account/v1/me` with `Authorization: Bearer vxs_…` | `{account, hosted}`, with a fresh agent token |
 | `PUT /account/v1/me/agent-name` `{name}` | `{agent_name}` |
 | `POST /account/v1/me/password` `{current, new}` | `{changed: true}`; the account's other sessions end |
+| `GET /account/v1/me/voices` | `{reply_voice, cloning, max, voices: [{id, name, setting, created_at, sha256, bytes}]}` |
+| `POST /account/v1/me/voices?name=…&consent=true`, body: the recording (`audio/wav`) | `201 {id, name, setting, …}`; Gradium makes the voice, which can take a minute |
+| `GET /account/v1/me/voices/{id}/file` | The Phonon voice file (`.safetensors`, about 256 KB) |
+| `DELETE /account/v1/me/voices/{id}` | The `GET …/voices` answer; a reply voice set to it goes back to the default |
+| `PUT /account/v1/me/reply-voice` `{voice}` | `{reply_voice}`: `""` (the model's own), a Phonon voice name, or `custom:<id>` |
 | `POST /account/v1/logout` | `{}` |
 
 - `account` is `{username, name, email, plan, status, subscriber,
-  agent_name}`; `status` is `active` or `paused`.
+  agent_name, reply_voice, voice_cloning}`; `status` is `active` or `paused`.
+  `reply_voice` is the voice replies are spoken in on the phone (0.18.0,
+  docs/on-device.md "Reply voice on this phone"); `voice_cloning` says
+  whether the account can make a voice from a recording.
 - `hosted` is `null` unless the account is a subscriber. Otherwise it is
   `{agent: {url, token, expires_at, trust_test_attestation}, speech: {url,
   key, fingerprint}}`; either part may be `null`, and `speech_error` says why
@@ -726,6 +737,13 @@ dictation stays on the phone and the service runs the agent and reply voices.
 renewal is 6 hours old, or the token runs out within a day, `GET /me` fetches
 fresh credentials in the background; after a failure it tries again 15
 minutes later. Settings → Account → **Check now** asks at once.
+
+**The reply voice.** Signed in, replies are spoken on the phone (Phonon), in
+the account's `reply_voice`; Settings → Voice picks it with `PUT
+/me/reply-voice`, so the desktop app speaks in it too, and the server's reply
+voice cards are hidden. Making a voice sends the recording with
+`consent=true` only after the user ticks that it is their voice or the
+speaker agreed; the call waits up to 3 minutes.
 
 **The agent's name, both ways.** The account's `agent_name` is taken at each
 renewal. A name changed under Settings → AI agent while signed in is sent with

@@ -106,6 +106,8 @@ class AgentConversation(
         { prefs.agentConfig() },
         ::onSpeechIdle,
         ::onSpeechFailed,
+        context = context.applicationContext,
+        prefs = prefs,
     )
 
     /** Why this turn's reply is not being heard; blank while it is. */
@@ -562,6 +564,8 @@ class AgentConversation(
                 ?: app.getString(R.string.agent_not_spoken_server)
             SpeechFailure.Kind.FORMAT -> app.getString(R.string.agent_not_spoken_format)
             SpeechFailure.Kind.PLAYBACK -> app.getString(R.string.agent_not_spoken_playback)
+            SpeechFailure.Kind.PHONE -> failure.serverMessage?.let { app.getString(R.string.agent_not_spoken_phone_because, it) }
+                ?: app.getString(R.string.agent_not_spoken_phone)
             SpeechFailure.Kind.EMPTY -> app.getString(R.string.agent_not_spoken_empty)
         }
         // Speech fails while the reply is being spoken; the reply window,
