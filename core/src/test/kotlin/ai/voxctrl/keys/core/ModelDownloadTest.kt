@@ -20,7 +20,7 @@ class ModelDownloadTest {
         "GGUF".toByteArray().copyInto(it)
     }
     private val sha = MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it) }
-    private val model = LocalModels.MOONSHINE_SMALL.copy(bytes = body.size.toLong())
+    private var model = LocalModels.MOONSHINE_SMALL.copy(bytes = body.size.toLong(), sha256 = null)
     private val dir: File = Files.createTempDirectory("models").toFile()
     private val target = File(dir, "model.gguf")
     private val ranges = mutableListOf<String?>()
@@ -132,6 +132,34 @@ class ModelDownloadTest {
             fail("followed a redirect to a host that is not allowed")
         } catch (e: ModelDownloadException) {
             assertTrue(e.message!!.startsWith("Refused"))
+        }
+    }
+
+    @Test
+    fun aPinnedChecksumDecidesAndAChangedFileIsRefusedUpFront() {
+        model = model.copy(sha256 = sha)
+        statedSha = null
+        assertEquals(sha, download.download(model, target, { _, _ -> }))
+        target.delete()
+
+        // Hugging Face says the file is now something else: nothing is downloaded.
+        statedSha = "0".repeat(64)
+        try {
+            download.download(model, target, { _, _ -> })
+            fail("a changed file was accepted")
+        } catch (e: ModelDownloadException) {
+            assertTrue(e.message!!.contains("different"))
+        }
+        assertEquals(1, ranges.size)
+
+        // Served bytes that do not match the pin, with no checksum stated.
+        statedSha = null
+        served = body.copyOf().also { it[5] = (it[5] + 1).toByte() }
+        try {
+            download.download(model, target, { _, _ -> })
+            fail("bytes not matching the pinned checksum were accepted")
+        } catch (e: ModelDownloadException) {
+            assertTrue(e.message!!.contains("Checksum"))
         }
     }
 

@@ -24,6 +24,14 @@ data class LocalModel(
     val license: String,
     /** Word error rate its publisher measured on LibriSpeech test-clean, in percent, for this quantisation. */
     val publishedWer: Double,
+    /**
+     * The file's SHA-256: a download is accepted only if it matches. Read
+     * from Hugging Face's `X-Linked-Etag` when the files were first fetched
+     * (LocalModelRun on the CI emulator, 2026-12-11) and checked against the
+     * downloaded bytes. Null would fall back to the checksum Hugging Face
+     * states at download time.
+     */
+    val sha256: String? = null,
 ) {
     val url: String get() = "https://${LocalModels.HOST}/$repo/resolve/main/$file"
 
@@ -61,6 +69,7 @@ object LocalModels {
         languages = listOf("en"),
         license = "MIT",
         publishedWer = 2.54,
+        sha256 = "d03670f69629b649085d0f44a63d97668b4119117cc9611a4e4ad94341713dfc",
     )
 
     /** Moonshine Streaming medium: more accurate, about twice the work. English only. Q8_0. */
@@ -74,6 +83,7 @@ object LocalModels {
         languages = listOf("en"),
         license = "MIT",
         publishedWer = 2.16,
+        sha256 = "f7c9564249b508f6012927ec4f9e536087da53a7047f858ca9975bea5f75299e",
     )
 
     /**
@@ -93,6 +103,7 @@ object LocalModels {
         languages = listOf("ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"),
         license = "Apache-2.0",
         publishedWer = 1.59,
+        sha256 = "b4777c482d026ef4f9b9df26692e41abf0a214cf4324ebbee86756e97c16286f",
     )
 
     /** In the order the settings list them: smallest first. */

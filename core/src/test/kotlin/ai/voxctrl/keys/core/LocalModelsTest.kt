@@ -27,6 +27,7 @@ class LocalModelsTest {
         )
         LocalModels.ALL.forEach {
             assertTrue(it.file.endsWith(".gguf"))
+            assertEquals(64, it.sha256!!.length)
             assertTrue(ModelDownload.allowedHost(URL(it.url)))
         }
         assertEquals("199 MB", LocalModels.MOONSHINE_SMALL.sizeLabel)

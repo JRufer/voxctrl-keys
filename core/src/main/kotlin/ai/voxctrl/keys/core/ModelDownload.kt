@@ -24,8 +24,10 @@ class ModelDownloadException(message: String, cause: Throwable? = null) : IOExce
  * into place once it is whole and checked:
  *
  * - its size is exactly the one in transcribe.cpp's catalog ([LocalModel.bytes]);
- * - its SHA-256 matches the one Hugging Face states for the file
- *   (`X-Linked-Etag`, the Git LFS object id), when the first answer carries it;
+ * - its SHA-256 matches the one pinned in [LocalModel.sha256], and the one
+ *   Hugging Face states for the file (`X-Linked-Etag`, the Git LFS object
+ *   id) when the first answer carries it; a stated checksum that differs
+ *   from the pinned one is refused before anything is downloaded;
  * - it begins with `GGUF`.
  *
  * A download that stops part way is resumed from where it stopped (a `Range`
@@ -51,7 +53,7 @@ class ModelDownload(
      * Downloads [model] to [target]. Blocks: call it off the main thread.
      * [cancelled] is asked between reads; a cancelled download keeps its part
      * for next time. Returns the SHA-256 it checked against, or null when
-     * Hugging Face did not state one (size and header still checked).
+     * none was pinned or stated (size and header still checked).
      */
     fun download(model: LocalModel, target: File, progress: Progress, cancelled: () -> Boolean = { false }): String? {
         target.parentFile?.mkdirs()
@@ -74,7 +76,12 @@ class ModelDownload(
             try {
                 val code = connection.responseCode
                 // Hugging Face states the file's SHA-256 on its first answer, the redirect.
-                if (statedSha == null) statedSha = sha256Header(connection)
+                if (statedSha == null) {
+                    statedSha = sha256Header(connection)
+                    if (statedSha != null && model.sha256 != null && statedSha != model.sha256) {
+                        throw ModelDownloadException("Hugging Face now has a different ${model.file}; this version of the app can't use it")
+                    }
+                }
                 when (code) {
                     in 300..399 -> {
                         val location = connection.getHeaderField("Location")
@@ -106,7 +113,8 @@ class ModelDownload(
             throw ModelDownloadException("Got ${part.length()} of ${model.bytes} bytes")
         }
         val sha = sha256(part)
-        if (statedSha != null && sha != statedSha) {
+        val expected = model.sha256 ?: statedSha
+        if (expected != null && sha != expected) {
             part.delete()
             throw ModelDownloadException("Checksum does not match: the download was damaged")
         }
@@ -115,7 +123,7 @@ class ModelDownload(
             throw ModelDownloadException("Not a model file")
         }
         if (!part.renameTo(target)) throw ModelDownloadException("Could not save the model")
-        return statedSha
+        return expected
     }
 
     private fun save(

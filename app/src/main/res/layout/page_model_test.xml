@@ -55,9 +55,7 @@
         <TextView
             android:id="@+id/test_result"
             style="@style/SettingsBody"
-            android:fontFamily="monospace"
-            android:textIsSelectable="true"
-            android:textSize="13sp" />
+            android:textIsSelectable="true" />
         <LinearLayout style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_test_copy" style="@style/SettingsButton" android:text="@string/test_copy" />
             <Button android:id="@+id/btn_test_unload" style="@style/SettingsButton" android:text="@string/test_unload" />

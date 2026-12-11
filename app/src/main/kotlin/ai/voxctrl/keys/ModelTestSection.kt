@@ -251,24 +251,24 @@ class ModelTestSection(private val activity: Activity, private val prefs: Prefs)
     private fun show(run: ModelTest.Run, source: String) {
         last = run
         status.text = activity.getString(R.string.test_done, run.model.name, source)
-        val width = run.lines().maxOf { it.first.length }
         result.text = buildString {
-            run.lines().forEach { (label, value) -> append(label.padEnd(width)).append("  ").append(value).append('\n') }
+            run.lines().forEach { (label, value) -> append(label).append(": ").append(value).append('\n') }
             append('\n').append("Heard: ").append(run.transcript.ifEmpty { "(nothing)" })
         }
-        val wer = run.accuracy?.let { String.format(Locale.ROOT, "%5.1f%%", it.percent) } ?: "    -"
+        val wer = run.accuracy?.let { String.format(Locale.ROOT, "%4.1f%%", it.percent) } ?: "   -"
         runs.add(
             0,
             String.format(
                 Locale.ROOT,
-                "%-10s t%d %-6s %6s %5.1fx cpu%4.0f%% %s wer%s",
+                "%-6s t%d %-6s %6s %4.1fx %3.0f%% %s %s",
                 run.model.id.removePrefix("moonshine-streaming-").removePrefix("cohere-transcribe-2.0-"),
+                // Columns: model, threads, clip, latency, speed, CPU share, peak memory, WER.
                 run.threads,
                 source.take(6),
-                ModelTest.ms(run.latencyMs),
+                ModelTest.ms(run.latencyMs).replace(" ", ""),
                 run.speed,
                 run.cpuPercent,
-                ModelTest.mb(run.rssPeakKb),
+                ModelTest.mb(run.rssPeakKb).replace(" ", ""),
                 wer,
             ),
         )
