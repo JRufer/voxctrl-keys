@@ -1,9 +1,11 @@
 package ai.voxctrl.keys
 
+import ai.voxctrl.keys.core.AccountInfo
 import ai.voxctrl.keys.core.AgentBackend
 import ai.voxctrl.keys.core.BarLayout
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.HostedAgent
+import ai.voxctrl.keys.core.HostedSettings
 import ai.voxctrl.keys.core.LocalTarget
 import ai.voxctrl.keys.core.ServerAgent
 import ai.voxctrl.keys.core.ServerClient
@@ -291,6 +293,93 @@ class Prefs(context: Context) {
     /** The server settings for managing the voice sample, which always need the client id. */
     fun voiceSampleConfig() = ServerConfig(endpoint, apiKey, fingerprint, clientId = clientId)
 
+    // ── A VoxCtrl account (docs/configuration.md, "Account") ────────────────
+
+    /** The account server last signed in to (`https://host`), kept after signing out for next time. */
+    var accountServer: String
+        get() = prefs.getString(ACCOUNT_SERVER, "") ?: ""
+        set(value) = prefs.edit().putString(ACCOUNT_SERVER, value.trim()).apply()
+
+    /** The session token while signed in, encrypted like [apiKey]; null when signed out. */
+    var accountSession: String?
+        get() = prefs.getString(ACCOUNT_SESSION, null)?.let { decrypt(it) }
+        set(value) {
+            val stored = value?.trim()?.takeIf { it.isNotEmpty() }?.let { encrypt(it) }
+            prefs.edit().putString(ACCOUNT_SESSION, stored).apply()
+        }
+
+    val signedIn: Boolean get() = prefs.getString(ACCOUNT_SESSION, null) != null
+
+    /** Who is signed in, as the account server last said. */
+    var accountInfo: AccountInfo?
+        get() = prefs.getString(ACCOUNT_INFO, null)?.let { AccountInfo.fromJson(it) }
+        set(value) = prefs.edit().putString(ACCOUNT_INFO, value?.let { AccountInfo.toJson(it) }).apply()
+
+    /** The user's own settings that signing in replaced, encrypted (they hold keys); null when none were. */
+    var accountBackup: HostedSettings?
+        get() = prefs.getString(ACCOUNT_BACKUP, null)?.let { decrypt(it) }?.let { HostedSettings.fromJson(it) }
+        set(value) = prefs.edit().putString(ACCOUNT_BACKUP, value?.let { encrypt(it.toJson()) }).apply()
+
+    /** Dictation and voices go to the account's speech server: Settings → Server is the account's. */
+    var accountManagesSpeech: Boolean
+        get() = prefs.getBoolean(ACCOUNT_SPEECH, false)
+        set(value) = prefs.edit().putBoolean(ACCOUNT_SPEECH, value).apply()
+
+    /** Agent turns go to the account's hosted agent: its address and key are the account's. */
+    var accountManagesAgent: Boolean
+        get() = prefs.getBoolean(ACCOUNT_AGENT, false)
+        set(value) = prefs.edit().putBoolean(ACCOUNT_AGENT, value).apply()
+
+    /** When the account was last asked for fresh credentials (ms since the epoch). */
+    var accountRenewedAt: Long
+        get() = prefs.getLong(ACCOUNT_RENEWED, 0L)
+        set(value) = prefs.edit().putLong(ACCOUNT_RENEWED, value).apply()
+
+    /** When the agent token from the account runs out (RFC 3339), if it said. */
+    var accountAgentExpires: String?
+        get() = prefs.getString(ACCOUNT_AGENT_EXPIRES, null)
+        set(value) = prefs.edit().putString(ACCOUNT_AGENT_EXPIRES, value).apply()
+
+    /** Why the last account check failed, or why the account ended (for Settings → Account). */
+    var accountProblem: String
+        get() = prefs.getString(ACCOUNT_PROBLEM, "") ?: ""
+        set(value) = prefs.edit().putString(ACCOUNT_PROBLEM, value).apply()
+
+    /** The account server's word on why hosted speech is missing for now. */
+    var accountSpeechProblem: String
+        get() = prefs.getString(ACCOUNT_SPEECH_PROBLEM, "") ?: ""
+        set(value) = prefs.edit().putString(ACCOUNT_SPEECH_PROBLEM, value).apply()
+
+    /** The settings an account replaces, as they are now. */
+    fun hostedSettings() = HostedSettings(
+        speechEndpoint = endpoint,
+        speechKey = apiKey,
+        speechFingerprint = fingerprint,
+        agentHosted = agentHosted,
+        agentEndpoint = hostedEndpoint,
+        agentKey = hostedKey,
+        trustTestAttestation = hostedTrustTestQuote,
+    )
+
+    /** Puts [s] in place; what an agent said about itself is forgotten when the agent changes. */
+    fun applyHostedSettings(s: HostedSettings) {
+        val before = hostedSettings()
+        if (s == before) return
+        val agentChanged = s.agentHosted != before.agentHosted || s.agentEndpoint != before.agentEndpoint
+        endpoint = s.speechEndpoint
+        apiKey = s.speechKey
+        fingerprint = s.speechFingerprint
+        agentHosted = s.agentHosted
+        hostedEndpoint = s.agentEndpoint
+        hostedKey = s.agentKey
+        hostedTrustTestQuote = s.trustTestAttestation
+        if (agentChanged) {
+            // Asked again at the next check; a hosted agent is taken to be there until then.
+            agentName = if (s.agentHosted && s.agentEndpoint.isNotBlank()) hostedName else ""
+            agentDeliver = emptySet()
+        }
+    }
+
     private fun secretKey(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
@@ -369,6 +458,17 @@ class Prefs(context: Context) {
         private const val HOSTED_DEV_MODE = "hosted_dev_mode"
         private const val HOSTED_SEALED = "hosted_sealed"
         private const val HOSTED_TRUST_TEST_QUOTE = "hosted_trust_test_attestation"
+
+        private const val ACCOUNT_SERVER = "account_server"
+        private const val ACCOUNT_SESSION = "account_session_sealed"
+        private const val ACCOUNT_INFO = "account_info"
+        private const val ACCOUNT_BACKUP = "account_backup_sealed"
+        private const val ACCOUNT_SPEECH = "account_manages_speech"
+        private const val ACCOUNT_AGENT = "account_manages_agent"
+        private const val ACCOUNT_RENEWED = "account_renewed_at"
+        private const val ACCOUNT_AGENT_EXPIRES = "account_agent_expires"
+        private const val ACCOUNT_PROBLEM = "account_problem"
+        private const val ACCOUNT_SPEECH_PROBLEM = "account_speech_problem"
 
         private const val KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "voxctrl_keys_api_key"

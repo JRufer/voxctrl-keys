@@ -8,7 +8,9 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
 - Your voice goes to **one place: the VoxCtrl server whose address you
   entered**, or, with **On this phone** turned on, nowhere: it is
   transcribed on the phone ([On-device transcription](./on-device.md)). No
-  analytics, no crash reporting, no account.
+  analytics, no crash reporting, and no account unless you sign in to one
+  ([VoxCtrl account](#voxctrl-account)); then that server is the VoxCtrl
+  service's.
 - **The only other thing the app contacts is GitHub, to check for updates**,
   when you press Check for updates, or once a day if you turn automatic checks
   on (they are off by default). That request says the app's name and version
@@ -38,8 +40,9 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
 
 ## What leaves the phone
 
-Every request below goes to the configured server. The update check, at the
-end of this section, is the only thing that goes anywhere else.
+Every request below goes to the configured server. A hosted agent, a VoxCtrl
+account, the update check and model downloads, below, are the only things that
+go anywhere else.
 
 | When | What is sent | Why |
 |---|---|---|
@@ -128,6 +131,29 @@ name and version. Redirects anywhere else, or over plain HTTP, are refused.
 Dictation on the phone sends nothing anywhere. See
 [On-device transcription](./on-device.md#downloading).
 
+## VoxCtrl account
+
+Signing in under Settings → Account is optional. The requests are listed in
+[Server Protocol](./protocol.md#accounts). What goes to the account server:
+
+- your username and password, **once**, when you press Sign in, and only over
+  `https://` (or to this phone itself, for development). The password is not
+  stored;
+- a device name, `VoxCtrl Keys on <phone model>`, so the account's list of
+  sessions can tell this phone apart;
+- afterwards only the session token: about every 6 hours while you use the
+  keyboard, to fetch a fresh agent token; the agent's name when you change it;
+  and your current and new password when you change it.
+
+The account answers with your name, email and plan, and the hosted speech
+server's address and key and the hosted agent's address and token. From then
+on dictation and reply voices go to that speech server (or stay on the phone,
+with On this phone on), and agent turns go to that agent, exactly as described
+above and under [Hosted agents](#hosted-agents). The session token and the
+copy of your own settings kept for signing out are encrypted like the API key
+and not backed up. Signing out tells the account server to end the session and
+deletes both.
+
 ## The connection
 
 Whether the audio is protected in transit depends on the address, and the
@@ -163,6 +189,8 @@ In the app's private preferences (`voxctrl_keys`), readable by this app only:
 | Server address | Plain text |
 | Certificate fingerprint (if paired with an encrypted server) | Plain text; it is not a secret |
 | API key | **Encrypted** with AES-256-GCM under a key held in the Android Keystore, which never leaves the device's secure hardware where the phone has it |
+| Account session token, and the copy of your own settings kept while signed in | **Encrypted**, the same way |
+| Who is signed in (username, name, email, plan) | Plain text, while signed in |
 | Live text on/off, language, names and jargon, microphone position | Plain text |
 | On this phone on/off, the chosen model, its thread count | Plain text |
 
@@ -184,7 +212,7 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | Permission | Why |
 |---|---|
 | `RECORD_AUDIO` | To record a dictation |
-| `INTERNET` | To reach your server, and GitHub for updates. Android has no narrower permission |
+| `INTERNET` | To reach your server (or your account's), a hosted agent, GitHub for updates and Hugging Face for model downloads. Android has no narrower permission |
 | `SYSTEM_ALERT_WINDOW` ("Display over other apps") | Only for the floating reply bubble. Not granted until you turn that on and allow it on Android's own screen; without it replies show in the keyboard's panel |
 | `REQUEST_INSTALL_PACKAGES` | To hand a downloaded, verified update to Android, which asks you before installing it |
 | `VIBRATE` | The keys' touch feedback, which is a stronger click than Android's own key tap (see [The Typing Keyboard](./typing.md#touch-feedback)). Granted at install, with no prompt |
@@ -208,8 +236,9 @@ phone (see [Talking to the agent](./agent.md#putting-answers-in-your-text)).
 ## How to verify
 
 - **Read the code.** Network access is in two classes in `core`:
-  `ServerClient.kt` (your server, and a hosted agent you entered; a
-  hosted agent's sealed session, `SealedSession.kt`, posts through it too)
+  `ServerClient.kt` (your server, a hosted agent you entered, and the
+  account server you sign in to; a hosted agent's sealed session,
+  `SealedSession.kt`, posts through it too)
   and `UpdateCheck.kt` (GitHub, for updates), and one more for model
   downloads, `ModelDownload.kt` (Hugging Face, only on Download).
   Search the repository for `openConnection` to confirm there is no other. The manifest (`app/src/main/AndroidManifest.xml`)

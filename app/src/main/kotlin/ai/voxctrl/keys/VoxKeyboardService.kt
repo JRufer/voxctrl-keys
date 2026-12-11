@@ -215,6 +215,8 @@ class VoxKeyboardService : InputMethodService() {
             show(restingState())
             probe(force = false)
         }
+        // Signed in to an account: a fresh agent token every few hours (the next probe uses it).
+        Accounts.renewIfDue(this)
         Updater.checkQuietly(this, prefs, network) { version ->
             if (state is BarState.Idle) notice(getString(R.string.update_available_notice, version))
         }

@@ -304,7 +304,7 @@
     <string name="update_auto">Check automatically</string>
     <string name="update_auto_note">Off, GitHub is contacted only when you press Check for updates. On, the keyboard asks once a day whether a newer release is out and tells you; nothing is installed until you choose to. The request carries the app\'s name and version and nothing else.</string>
 
-    <string name="privacy_summary">This keyboard talks only to the server you set up, and to GitHub when you check for updates. It has no analytics, no crash reporting and no account. Audio is held in memory while you dictate and is never written to storage; text is typed into the app you are using and not kept. With voice isolation on, your voice sample is kept on your server, and only there, until you turn it off. The API key is encrypted on this device and left out of backups.</string>
+    <string name="privacy_summary">This keyboard talks only to the server and agent you set up (or your VoxCtrl account, if you sign in to one), to GitHub when you check for updates, and to Hugging Face when you download an on-device model. It has no analytics and no crash reporting. Audio is held in memory while you dictate and is never written to storage; text is typed into the app you are using and not kept. With voice isolation on, your voice sample is kept on your server, and only there, until you turn it off. Keys and the account session are encrypted on this device and left out of backups.</string>
     <string name="version_line">VoxCtrl Keys %1$s · client contract revision %2$d</string>
     <!-- Settings: the home page and its navigation -->
     <string name="settings_tagline">Voice keyboard for your VoxCtrl server</string>
@@ -347,7 +347,7 @@
     <string name="page_updates">Updates</string>
     <string name="page_about">Privacy and about</string>
 
-    <string name="sum_account">Not signed in · coming soon</string>
+    <string name="sum_account">Not signed in</string>
     <string name="sum_server_none">Not set up</string>
     <string name="sum_net_encrypted">encrypted</string>
     <string name="sum_net_https">HTTPS</string>
@@ -375,7 +375,52 @@
     <string name="sum_updates_available">Version %1$s is available</string>
     <string name="sum_about">What leaves the phone, and where</string>
 
-    <string name="account_intro">Sign in to a VoxCtrl account to use hosted speech and a hosted agent without running a server of your own. Not available yet: this page is where it will go.</string>
+    <string name="account_intro">Sign in to your VoxCtrl account to use the VoxCtrl service: dictation, reply voices and your AI agent run for you, with nothing to set up. Your own server and agent settings are kept, and come back when you sign out.</string>
+    <string name="account_sign_in_heading">Sign in</string>
+    <string name="account_server">Account server</string>
+    <string name="account_server_hint">vox.example.com</string>
+    <string name="account_username">Username</string>
+    <string name="account_password">Password</string>
+    <string name="account_sign_in">Sign in</string>
+    <string name="account_signing_in">Signing in…</string>
+    <string name="account_invite_note">During the beta, accounts are invite only. Ask for access at the service\'s address followed by /account. Your password is sent once, over HTTPS, and is not kept on this phone.</string>
+    <string name="account_enter_both">Enter your username and password.</string>
+    <string name="account_signed_out">Not signed in.</string>
+    <string name="account_signed_in_as">Signed in as %1$s</string>
+    <string name="account_signed_in_as_named">Signed in as %1$s (%2$s)</string>
+    <string name="account_subscriber">Subscriber · %1$s plan · %2$s</string>
+    <string name="account_subscriber_no_plan">Subscriber · %1$s</string>
+    <string name="account_paused">Access paused · %1$s. The keyboard uses your own settings.</string>
+    <string name="account_not_subscriber">Not a subscriber · %1$s. The keyboard uses your own settings.</string>
+    <string name="account_hosted_all">Dictation, reply voices and your agent use the VoxCtrl service. Settings → Server and the agent\'s address are your account\'s while you are signed in.</string>
+    <string name="account_hosted_agent_only">Your agent uses the VoxCtrl service. Dictation uses your own server for now.</string>
+    <string name="account_hosted_speech_only">Dictation and reply voices use the VoxCtrl service. Your agent is set up as before.</string>
+    <string name="account_hosted_none">The service isn\'t offering hosted speech or an agent to this account right now.</string>
+    <string name="account_on_device_note">On this phone is on, so dictation stays on the phone; the service runs your agent and reply voices.</string>
+    <string name="account_refresh">Check now</string>
+    <string name="account_checking">Checking…</string>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_signing_out">Signing out…</string>
+    <string name="account_sign_out_title">Sign out?</string>
+    <string name="account_sign_out_message">The keyboard goes back to your own server and agent settings, as they were before you signed in.</string>
+    <string name="account_password_heading">Change password</string>
+    <string name="account_password_current">Current password</string>
+    <string name="account_password_new">New password</string>
+    <string name="account_password_note">At least 10 characters. Your other devices are signed out.</string>
+    <string name="account_password_change">Change password</string>
+    <string name="account_password_changing">Changing…</string>
+    <string name="account_password_changed">Password changed. Your other devices are signed out.</string>
+    <string name="account_password_short">The new password must be at least %1$d characters.</string>
+    <string name="account_sign_in_first">Sign in first.</string>
+    <string name="account_signed_out_because">You were signed out: %1$s</string>
+    <string name="account_ended_paused">Your access is paused, so the keyboard is back on your own settings.</string>
+    <string name="account_ended_not_offered">The account no longer offers the VoxCtrl service, so the keyboard is back on your own settings.</string>
+    <string name="account_name_not_saved">The new name was not saved to your account: %1$s</string>
+    <string name="account_managed_server">Dictation and reply voices come from the VoxCtrl service through your account (%1$s). To use your own server, sign out under Account.</string>
+    <string name="account_managed_agent">Set up by your VoxCtrl account (%1$s). Its name is saved to your account, so the VoxCtrl app answers to it too.</string>
+    <string name="account_setup_link_refused">You are signed in to a VoxCtrl account, which sets up the server and agent. Sign out under Settings → Account to use a setup link.</string>
+    <string name="sum_account_signed_in">Signed in as %1$s</string>
+    <string name="sum_account_paused">%1$s · access paused</string>
     <string name="server_pair_heading">Pair with a code</string>
     <string name="server_manual_heading">Address and key</string>
     <string name="voice_your_voice">Only your voice</string>

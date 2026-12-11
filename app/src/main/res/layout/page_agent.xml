@@ -16,6 +16,8 @@
     <!-- Which agent: the one behind the VoxCtrl server, or a hosted one reached directly. -->
     <TextView style="@style/SettingsHeading" android:text="@string/agent_provider" />
     <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+        <!-- Signed in to an account that runs the agent: the agent is the account's. -->
+        <TextView android:id="@+id/agent_account_note" style="@style/SettingsBody" android:layout_marginTop="10dp" android:visibility="gone" />
         <RadioGroup
             android:id="@+id/agent_provider"
             android:layout_width="match_parent"
@@ -45,20 +47,27 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:visibility="gone">
-            <TextView style="@style/SettingsBody" android:text="@string/hosted_intro" />
-            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_address" android:text="@string/hosted_address" />
-            <EditText
-                android:id="@+id/edit_hosted_address"
-                style="@style/SettingsField"
-                android:hint="@string/hosted_address_hint"
-                android:importantForAutofill="no"
-                android:inputType="textUri" />
-            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_key" android:text="@string/hosted_key" />
-            <EditText
-                android:id="@+id/edit_hosted_key"
-                style="@style/SettingsField"
-                android:importantForAutofill="no"
-                android:inputType="textPassword" />
+            <!-- Address and key: the account's while signed in. -->
+            <LinearLayout
+                android:id="@+id/hosted_connection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView style="@style/SettingsBody" android:text="@string/hosted_intro" />
+                <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_address" android:text="@string/hosted_address" />
+                <EditText
+                    android:id="@+id/edit_hosted_address"
+                    style="@style/SettingsField"
+                    android:hint="@string/hosted_address_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri" />
+                <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_key" android:text="@string/hosted_key" />
+                <EditText
+                    android:id="@+id/edit_hosted_key"
+                    style="@style/SettingsField"
+                    android:importantForAutofill="no"
+                    android:inputType="textPassword" />
+            </LinearLayout>
             <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_name" android:text="@string/hosted_name" />
             <EditText
                 android:id="@+id/edit_hosted_name"
@@ -67,10 +76,17 @@
                 android:inputType="textCapWords"
                 android:maxLength="40" />
             <TextView style="@style/SettingsBody" android:text="@string/hosted_name_note" />
-            <Switch android:id="@+id/switch_hosted_trust_test" style="@style/SettingsSwitch" android:text="@string/hosted_trust_test" />
-            <TextView style="@style/SettingsBody" android:text="@string/hosted_trust_test_note" />
-            <LinearLayout style="@style/SettingsButtonRow">
-                <Button android:id="@+id/btn_hosted_check" style="@style/SettingsButton" android:text="@string/save_and_test" />
+            <!-- Test attestation and Save and test: only for an agent set up by hand. -->
+            <LinearLayout
+                android:id="@+id/hosted_own_checks"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <Switch android:id="@+id/switch_hosted_trust_test" style="@style/SettingsSwitch" android:text="@string/hosted_trust_test" />
+                <TextView style="@style/SettingsBody" android:text="@string/hosted_trust_test_note" />
+                <LinearLayout style="@style/SettingsButtonRow">
+                    <Button android:id="@+id/btn_hosted_check" style="@style/SettingsButton" android:text="@string/save_and_test" />
+                </LinearLayout>
             </LinearLayout>
             <!-- Save and test's answer: green when the settings work, red with the reason when not. -->
             <TextView

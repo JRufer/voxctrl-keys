@@ -17,8 +17,9 @@ Rules that are easy to break:
 - **Logic goes in `core/` with a JVM test.** `core` must not import
   `android.*`.
 - **Known network destinations only.** `ServerClient` opens every
-  connection to the VoxCtrl server and to a hosted agent the user entered
-  (`HostedAgent`, docs/protocol.md "Hosted agents"); `UpdateCheck` (GitHub)
+  connection to the VoxCtrl server, to a hosted agent the user entered
+  (`HostedAgent`, docs/protocol.md "Hosted agents") and to the account server
+  the user signs in to (docs/protocol.md "Accounts"); `UpdateCheck` (GitHub)
   and `ModelDownload` (Hugging Face, on-device models, docs/on-device.md) are
   the only others. No analytics, no logging of audio or text. Multi-user server logic
   (accounts, plans, metering) never goes in this public repository: it

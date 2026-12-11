@@ -67,6 +67,7 @@ class SettingsActivity : Activity() {
     private lateinit var voiceIsolation: VoiceIsolationSection
     private lateinit var replyVoice: ReplyVoiceSection
     private lateinit var agent: AgentSection
+    private lateinit var account: AccountSection
     private lateinit var onDevice: OnDeviceSection
     private lateinit var modelTest: ModelTestSection
 
@@ -184,12 +185,14 @@ class SettingsActivity : Activity() {
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
         replyVoice = ReplyVoiceSection(this, prefs, network)
         agent = AgentSection(this, prefs, network, ::offerSetup)
+        account = AccountSection(this, prefs, ::onAccountChanged)
         UpdateSection(this, prefs, network)
         onDevice = OnDeviceSection(this, prefs)
         modelTest = ModelTestSection(this, prefs)
         prefs.listen(prefsListener)
 
         showNetworkNote()
+        showManaged()
         val saved = savedInstanceState?.getString(STATE_PAGE)?.let { name -> Page.values().find { it.name == name } }
         show(saved ?: if (twoPane) Page.SERVER else null)
         if (prefs.endpoint.isNotEmpty()) test() else showSetup()
@@ -286,7 +289,14 @@ class SettingsActivity : Activity() {
     }
 
     private fun summary(page: Page): String = when (page) {
-        Page.ACCOUNT -> getString(R.string.sum_account)
+        Page.ACCOUNT -> {
+            val info = prefs.accountInfo
+            when {
+                !prefs.signedIn || info == null -> getString(R.string.sum_account)
+                info.paused || !info.subscriber -> getString(R.string.sum_account_paused, info.username)
+                else -> getString(R.string.sum_account_signed_in, info.username)
+            }
+        }
         Page.SERVER -> {
             val endpoint = prefs.endpoint
             if (endpoint.isEmpty()) {
@@ -364,6 +374,15 @@ class SettingsActivity : Activity() {
      * (docs/protocol.md, "Setup links"). Nothing is changed or sent before.
      */
     private fun offerSetup(text: String) {
+        // The account sets up the server and agent while signed in; a link would fight it.
+        if (prefs.signedIn) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.setup_title)
+                .setMessage(R.string.account_setup_link_refused)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
         val link = try {
             SetupLink.parse(text)
         } catch (e: SetupException) {
@@ -414,7 +433,39 @@ class SettingsActivity : Activity() {
         voiceIsolation.refresh()
         replyVoice.refresh()
         agent.refresh()
+        account.resume()
         onDevice.attach(true)
+    }
+
+    // ── Account ───────────────────────────────────────────────────────────────
+
+    /**
+     * Signing in or out, or the account renewing, may have changed the
+     * server and the agent: the pages show the settings as they are now.
+     */
+    private fun onAccountChanged() {
+        address.setText(prefs.endpoint)
+        apiKey.setText(prefs.apiKey.orEmpty())
+        showNetworkNote()
+        showManaged()
+        agent.reload()
+        if (prefs.endpoint.isNotEmpty()) {
+            test()
+        } else {
+            serverStatus.setText(R.string.not_set_up)
+            serverState = ServerState.None
+            showSetup()
+        }
+        showSummaries()
+    }
+
+    /** Settings → Server while an account runs speech: the account's server, with no fields to change it. */
+    private fun showManaged() {
+        val managed = prefs.accountManagesSpeech
+        findViewById<View>(R.id.server_own).visibility = if (managed) View.GONE else View.VISIBLE
+        val note = findViewById<TextView>(R.id.server_managed_note)
+        note.visibility = if (managed) View.VISIBLE else View.GONE
+        if (managed) note.text = getString(R.string.account_managed_server, Endpoint.displayName(prefs.accountServer))
     }
 
     /** A WAV file chosen for a reply voice (the platform's activity results; this app has no AndroidX Activity). */
