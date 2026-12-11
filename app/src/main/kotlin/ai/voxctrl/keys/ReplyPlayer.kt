@@ -130,6 +130,7 @@ class ReplyPlayer(
         // In the voice picked in the VoxCtrl desktop app, which shares it with the server.
         val wav = ServerClient(config(), readTimeoutMs = SPEECH_READ_TIMEOUT_MS).speech(sentence, agentVoice = true)
         val pcm = Wav.decode(wav) ?: return SpeechFailure(SpeechFailure.Kind.FORMAT, null)
+        if (Wav.isEmptySpeech(pcm)) return SpeechFailure(SpeechFailure.Kind.EMPTY, null)
         if (made != generation.get()) return null
         requestFocus()
         val frames = pcm.data.size / (2 * pcm.channels)
@@ -205,5 +206,12 @@ data class SpeechFailure(val kind: Kind, val serverMessage: String?) {
 
         /** Android would not play it. */
         PLAYBACK,
+
+        /**
+         * The server sent audio with nothing to hear (a fraction of a second,
+         * or silence): its engine could not speak in the voice, most often an
+         * uploaded clip it could not clone.
+         */
+        EMPTY,
     }
 }
