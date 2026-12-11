@@ -50,6 +50,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="48dp" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_test_reply_voice" style="@style/SettingsButton" android:text="@string/reply_voice_test" />
+        </LinearLayout>
     </LinearLayout>
     <LinearLayout style="@style/SettingsPageCard">
         <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/reply_voice_add_note" />

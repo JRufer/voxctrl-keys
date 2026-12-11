@@ -238,6 +238,10 @@
     <string name="agent_speak_note">Replies are spoken by your VoxCtrl server\'s text-to-speech, in the reply voice below. Text-to-speech has to be turned on on the server.</string>
     <string name="reply_voice">Reply voice</string>
     <string name="reply_voice_default">The server\'s default voice</string>
+    <string name="reply_voice_checking_short">Checking…</string>
+    <string name="reply_voice_none">No voices to pick from</string>
+    <string name="reply_voice_test">Play a sample</string>
+    <string name="reply_voice_test_sentence">Hi! This is how my replies will sound.</string>
     <string name="reply_voice_checking">Checking the server\'s voices…</string>
     <string name="reply_voice_needs_server">Set up the VoxCtrl server above to pick a reply voice.</string>
     <string name="reply_voice_no_tts">This server has no text-to-speech, so replies are not spoken.</string>
