@@ -1,0 +1,99 @@
+name: Phonon spike
+
+# A one-off measurement, not part of the app: how fast Phonon (gradium-ai/xn-ptts)
+# speaks on a desktop CPU and on Android, and what its English voices sound like,
+# before deciding to build on-device reply voice. See scripts/phonon-spike/.
+#
+# Artifacts: "phonon-voices" (a WAV and a small Ogg per English voice),
+# "phonon-fold-kit" (the arm64 benchmark, the model and fold-bench.sh, to run
+# on a phone over adb), and the timings in each job's log.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-l6v189]
+    paths:
+      - scripts/phonon-spike/**
+      - .github/workflows/phonon-spike.yml
+
+concurrency:
+  group: phonon-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Desktop CPU speed and voice samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
+      - name: Measure and record
+        run: scripts/phonon-spike/desktop.sh build/phonon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phonon-voices
+          path: build/phonon/
+          if-no-files-found: warn
+
+  android:
+    name: Android build, emulator speed, phone kit
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch xn-ptts
+        run: |
+          . scripts/phonon-spike/common.sh
+          git clone --depth 1 --branch "v$PTTS_VERSION" https://github.com/gradium-ai/xn-ptts build/xn-ptts
+      - name: Build the benchmark for Android
+        working-directory: build/xn-ptts
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo install cargo-ndk --locked
+          rustup target add aarch64-linux-android x86_64-linux-android
+          # The same flags as xn-ptts' android/build.sh: arm64 with dotprod and
+          # fp16 (as transcribe.cpp in this app), x86_64 baseline for the emulator.
+          COMMON="-C strip=symbols -C link-arg=-Wl,-z,max-page-size=16384"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="$COMMON -C target-cpu=generic -C target-feature=+dotprod,+fp16"
+          export CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS="$COMMON -C target-cpu=x86-64"
+          unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
+          cargo ndk -t arm64-v8a -t x86_64 build --release -p ptts --example bench --features hf
+          # The library the app would load, for its size.
+          cargo ndk -t arm64-v8a build --release -p ptts-ffi
+          ls -la target/*/release/examples/bench target/aarch64-linux-android/release/libptts_ffi.so
+      - name: Make the phone kit
+        run: |
+          . scripts/phonon-spike/common.sh
+          kit=build/phonon-fold-kit
+          mkdir -p "$kit"
+          cp build/xn-ptts/target/aarch64-linux-android/release/examples/bench "$kit/bench-arm64"
+          cp build/xn-ptts/target/x86_64-linux-android/release/examples/bench "$kit/bench-x86_64"
+          cp scripts/phonon-spike/common.sh scripts/phonon-spike/fold-bench.sh "$kit/"
+          fetch_model "$kit/model"
+          echo "libptts_ffi.so (arm64): $(stat -c %s build/xn-ptts/target/aarch64-linux-android/release/libptts_ffi.so) bytes" | tee "$kit/sizes.txt"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          script: scripts/phonon-spike/emulator.sh build/phonon-fold-kit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phonon-fold-kit
+          path: |
+            build/phonon-fold-kit/
+            !build/phonon-fold-kit/bench-x86_64
+          if-no-files-found: warn
