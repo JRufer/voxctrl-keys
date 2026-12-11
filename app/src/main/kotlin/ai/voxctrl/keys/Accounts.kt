@@ -3,6 +3,7 @@ package ai.voxctrl.keys
 import ai.voxctrl.keys.core.AccountException
 import ai.voxctrl.keys.core.AccountReply
 import ai.voxctrl.keys.core.AccountRules
+import ai.voxctrl.keys.core.AccountVoices
 import ai.voxctrl.keys.core.HostedMode
 import ai.voxctrl.keys.core.ServerClient
 import android.content.Context
@@ -138,10 +139,79 @@ object Accounts {
                 if (prefs.agentName.isNotEmpty()) prefs.agentName = name
             }
         }
+        prepareVoice(context, prefs, reply)
         if (result.ended) {
             prefs.accountProblem = context.getString(
                 if (reply.account.paused) R.string.account_ended_paused else R.string.account_ended_not_offered,
             )
+        }
+    }
+
+    /**
+     * Signed in, replies are spoken on the phone (docs/on-device.md): fetch
+     * the voice model (65 MB) once, and the account's own reply voice when it
+     * is one. Until the model is here the VoxCtrl server speaks.
+     */
+    private fun prepareVoice(context: Context, prefs: Prefs, reply: AccountReply) {
+        if (!reply.account.subscriber || !PhoneVoice.supported) return
+        val app = context.applicationContext
+        main.post { ModelStore.download(app, ai.voxctrl.keys.core.Phonon.MODEL) }
+        ai.voxctrl.keys.core.Phonon.ownVoiceId(reply.account.replyVoice)?.let { id ->
+            try {
+                PhoneVoice.fetchOwnVoice(app, prefs, id)
+            } catch (_: Exception) {
+                // Tried again when the voice is first used.
+            }
+        }
+    }
+
+    /** Picks the reply voice on the account (the desktop app follows it) and fetches it for this phone. */
+    fun setReplyVoice(context: Context, setting: String, done: (String?) -> Unit) {
+        val prefs = Prefs(context)
+        background(done) {
+            val session = prefs.accountSession ?: throw AccountException(context.getString(R.string.account_sign_in_first))
+            val saved = ServerClient.forAccount(prefs.accountServer, session).accountSetReplyVoice(setting)
+            prefs.accountInfo = prefs.accountInfo?.copy(replyVoice = saved)
+            ai.voxctrl.keys.core.Phonon.ownVoiceId(saved)?.let { PhoneVoice.fetchOwnVoice(context.applicationContext, prefs, it) }
+        }
+    }
+
+    /** The account's own voices, for Settings. */
+    fun voices(context: Context, done: (AccountVoices?, String?) -> Unit) {
+        val prefs = Prefs(context)
+        var answer: AccountVoices? = null
+        background({ error -> done(answer, error) }) {
+            val session = prefs.accountSession ?: return@background
+            answer = ServerClient.forAccount(prefs.accountServer, session).accountVoices()
+        }
+    }
+
+    /**
+     * Has the account make a voice from [recording] (with the user's
+     * [consent]) and makes it the reply voice. The recording goes to the
+     * account service once, which has Gradium make the voice and does not
+     * keep the recording.
+     */
+    fun makeVoice(context: Context, name: String, recording: ByteArray, consent: Boolean, done: (String?) -> Unit) {
+        val prefs = Prefs(context)
+        background(done) {
+            val session = prefs.accountSession ?: throw AccountException(context.getString(R.string.account_sign_in_first))
+            val setting = ServerClient.forAccount(prefs.accountServer, session, ServerClient.VOICE_READ_TIMEOUT_MS)
+                .accountMakeVoice(name, recording, consent)
+            val saved = ServerClient.forAccount(prefs.accountServer, session).accountSetReplyVoice(setting)
+            prefs.accountInfo = prefs.accountInfo?.copy(replyVoice = saved)
+            ai.voxctrl.keys.core.Phonon.ownVoiceId(saved)?.let { PhoneVoice.fetchOwnVoice(context.applicationContext, prefs, it) }
+        }
+    }
+
+    /** Removes one of the account's own voices, here and on the account. */
+    fun deleteVoice(context: Context, id: String, done: (String?) -> Unit) {
+        val prefs = Prefs(context)
+        background(done) {
+            val session = prefs.accountSession ?: throw AccountException(context.getString(R.string.account_sign_in_first))
+            val left = ServerClient.forAccount(prefs.accountServer, session).accountDeleteVoice(id)
+            prefs.accountInfo = prefs.accountInfo?.copy(replyVoice = left.replyVoice)
+            PhoneVoice.ownVoiceFile(context.applicationContext, id).delete()
         }
     }
 

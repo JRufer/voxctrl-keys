@@ -4,6 +4,7 @@ import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerConfig
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.Wav
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -14,11 +15,15 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Speaks an agent's reply: each sentence is sent to the user's VoxCtrl server
- * for speech (`POST /v1/audio/speech`, in the voice picked in the VoxCtrl
- * desktop app, else the server's default) and
- * played in order, so the first sentence is heard while the rest is still
- * being written.
+ * Speaks an agent's reply, a sentence at a time and in order, so the first
+ * sentence is heard while the rest is still being written.
+ *
+ * Each sentence is made into speech on this phone ([PhoneVoice], Phonon)
+ * when that is in use (signed in to a VoxCtrl account, or turned on in
+ * Settings → Voice, and the model downloaded): it plays as it is made and
+ * no audio crosses the network. Otherwise it is sent to the user's VoxCtrl
+ * server (`POST /v1/audio/speech`, in the voice picked in the VoxCtrl
+ * desktop app, else the server's default).
  *
  * The audio is held in memory for as long as it plays and nowhere else. Other
  * sound is asked to lower itself while a reply plays.
@@ -33,6 +38,9 @@ class ReplyPlayer(
      * cannot be spoken since the last [stop]. The rest are still tried.
      */
     private val onFailure: (SpeechFailure) -> Unit = {},
+    /** With these, replies are spoken on the phone when [PhoneVoice.speaksHere] says so. */
+    private val context: Context? = null,
+    private val prefs: Prefs? = null,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val queue = LinkedBlockingQueue<Pair<Int, String>>()
@@ -102,6 +110,9 @@ class ReplyPlayer(
                     play(made, sentence)
                 } catch (e: ServerException) {
                     SpeechFailure(SpeechFailure.Kind.SERVER, e.message?.takeIf { it.isNotBlank() })
+                } catch (e: java.io.IOException) {
+                    // The phone's own voice failed (its model, or a voice file).
+                    SpeechFailure(SpeechFailure.Kind.PHONE, e.message?.takeIf { it.isNotBlank() })
                 } catch (_: InterruptedException) {
                     return
                 } catch (_: Exception) {
@@ -127,6 +138,70 @@ class ReplyPlayer(
 
     /** Null when the sentence was played, or stopped; otherwise why it could not be. */
     private fun play(made: Int, sentence: String): SpeechFailure? {
+        val ctx = context
+        val p = prefs
+        if (ctx != null && p != null && PhoneVoice.speaksHere(ctx, p)) return playOnPhone(ctx, p, made, sentence)
+        return playFromServer(made, sentence)
+    }
+
+    /**
+     * Speaks [sentence] on the phone, playing each piece as it is made
+     * (Phonon makes speech several times faster than it plays).
+     */
+    private fun playOnPhone(ctx: Context, p: Prefs, made: Int, sentence: String): SpeechFailure? {
+        val rate = ai.voxctrl.keys.core.Phonon.SAMPLE_RATE
+        val minBuffer = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                    .setSampleRate(rate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            // Half a second: enough to ride out a slow piece, small enough that stop is quick.
+            .setBufferSizeInBytes(maxOf(minBuffer, rate * 4 / 2))
+            .build()
+        var frames = 0L
+        try {
+            current = track
+            var started = false
+            PhoneVoice.speak(ctx, p, PhoneVoice.setting(p), sentence) { pcm ->
+                if (made != generation.get()) return@speak false
+                if (!started) {
+                    requestFocus()
+                    track.play()
+                    started = true
+                }
+                val wrote = track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+                if (wrote < 0) return@speak false
+                frames += wrote
+                made == generation.get()
+            }
+            if (!started) return if (made == generation.get()) SpeechFailure(SpeechFailure.Kind.EMPTY, null) else null
+            // Let what is buffered finish playing.
+            val deadline = System.currentTimeMillis() + frames * 1000L / rate + 1500
+            while (made == generation.get() && track.playbackHeadPosition < frames && System.currentTimeMillis() < deadline) {
+                Thread.sleep(40)
+            }
+        } finally {
+            current = null
+            try {
+                track.release()
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
+    private fun playFromServer(made: Int, sentence: String): SpeechFailure? {
         // In the voice picked in the VoxCtrl desktop app, which shares it with the server.
         val wav = ServerClient(config(), readTimeoutMs = SPEECH_READ_TIMEOUT_MS).speech(sentence, agentVoice = true)
         val pcm = Wav.decode(wav) ?: return SpeechFailure(SpeechFailure.Kind.FORMAT, null)
@@ -206,6 +281,9 @@ data class SpeechFailure(val kind: Kind, val serverMessage: String?) {
 
         /** Android would not play it. */
         PLAYBACK,
+
+        /** The phone's own voice could not speak it; [serverMessage] holds why, when known. */
+        PHONE,
 
         /**
          * The server sent audio with nothing to hear (a fraction of a second,

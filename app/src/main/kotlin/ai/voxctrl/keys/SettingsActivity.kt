@@ -66,6 +66,7 @@ class SettingsActivity : Activity() {
     private lateinit var networkNote: TextView
     private lateinit var voiceIsolation: VoiceIsolationSection
     private lateinit var replyVoice: ReplyVoiceSection
+    private lateinit var phoneVoice: PhoneVoiceSection
     private lateinit var agent: AgentSection
     private lateinit var account: AccountSection
     private lateinit var onDevice: OnDeviceSection
@@ -184,6 +185,7 @@ class SettingsActivity : Activity() {
 
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
         replyVoice = ReplyVoiceSection(this, prefs, network)
+        phoneVoice = PhoneVoiceSection(this, prefs, network)
         agent = AgentSection(this, prefs, network, ::offerSetup)
         account = AccountSection(this, prefs, ::onAccountChanged)
         UpdateSection(this, prefs, network)
@@ -432,6 +434,8 @@ class SettingsActivity : Activity() {
         showSummaries()
         voiceIsolation.refresh()
         replyVoice.refresh()
+        phoneVoice.refresh()
+        phoneVoice.attach(true)
         agent.refresh()
         account.resume()
         onDevice.attach(true)
@@ -449,6 +453,7 @@ class SettingsActivity : Activity() {
         showNetworkNote()
         showManaged()
         agent.reload()
+        phoneVoice.refresh()
         if (prefs.endpoint.isNotEmpty()) {
             test()
         } else {
@@ -470,7 +475,11 @@ class SettingsActivity : Activity() {
 
     /** A WAV file chosen for a reply voice (the platform's activity results; this app has no AndroidX Activity). */
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (!replyVoice.onActivityResult(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
+        if (!replyVoice.onActivityResult(requestCode, resultCode, data) &&
+            !phoneVoice.onActivityResult(requestCode, resultCode, data)
+        ) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -485,6 +494,8 @@ class SettingsActivity : Activity() {
         prefs.vocabulary = findViewById<EditText>(R.id.edit_vocabulary).text.toString()
         voiceIsolation.pause()
         replyVoice.pause()
+        phoneVoice.pause()
+        phoneVoice.attach(false)
         agent.pause()
         onDevice.attach(false)
         modelTest.stop()
@@ -494,6 +505,7 @@ class SettingsActivity : Activity() {
     override fun onDestroy() {
         prefs.stopListening(prefsListener)
         replyVoice.release()
+        phoneVoice.release()
         network.shutdownNow()
         super.onDestroy()
     }

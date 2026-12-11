@@ -1,8 +1,9 @@
 package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.LocalModel
-import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.ModelDownload
+import ai.voxctrl.keys.core.ModelFile
+import ai.voxctrl.keys.core.ModelPack
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -11,7 +12,9 @@ import java.util.concurrent.Executors
 
 /**
  * The phone's downloaded models: where they are, which are whole, and the
- * one download that may be running.
+ * one download that may be running. A model is a [ModelPack]: one file for
+ * a transcription model, the four files of the on-phone reply voice
+ * ([ai.voxctrl.keys.core.Phonon.MODEL]), or one catalog voice.
  *
  * Models live in the app's no-backup folder (`noBackupFilesDir/models`): a
  * few hundred megabytes that can be downloaded again are never put in a
@@ -40,25 +43,33 @@ object ModelStore {
     @Volatile
     private var cancelled: String? = null
 
-    private fun dir(context: Context) = File(context.noBackupFilesDir, "models")
+    /** The models folder. */
+    fun root(context: Context) = File(context.noBackupFilesDir, "models")
 
-    fun file(context: Context, model: LocalModel) = File(dir(context), model.file)
+    fun file(context: Context, file: ModelFile) = File(root(context), file.path)
 
-    private fun part(context: Context, model: LocalModel) = File(dir(context), model.file + ".part")
+    private fun part(context: Context, file: ModelFile) = File(root(context), file.path + ".part")
 
-    fun ready(context: Context, model: LocalModel): Boolean = file(context, model).length() == model.bytes
+    private fun whole(context: Context, file: ModelFile) = file(context, file).length() == file.bytes
+
+    fun ready(context: Context, model: ModelPack): Boolean = model.files.all { whole(context, it) }
+
+    /** Bytes of [model] on the phone: whole files and parts. */
+    private fun have(context: Context, model: ModelPack): Long =
+        model.files.sumOf { if (whole(context, it)) it.bytes else part(context, it).length() }
 
     /** Main thread. */
-    fun state(context: Context, model: LocalModel): State {
+    fun state(context: Context, model: ModelPack): State {
         running[model.id]?.let { return it }
         failed[model.id]?.let { return State.Failed(it) }
         if (ready(context, model)) return State.Ready
-        val part = part(context, model).length()
-        return if (part > 0) State.Partial(part, model.bytes) else State.Missing
+        val have = have(context, model)
+        return if (have > 0) State.Partial(have, model.totalBytes) else State.Missing
     }
 
-    /** Space the downloaded models take, in bytes. */
-    fun used(context: Context): Long = LocalModels.ALL.sumOf { file(context, it).length() + part(context, it).length() }
+    /** Space the downloaded models and voices take, in bytes. */
+    fun used(context: Context): Long =
+        root(context).walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     /** Main thread. Called on the main thread after any change, until [unlisten]. */
     fun listen(listener: () -> Unit) {
@@ -72,21 +83,34 @@ object ModelStore {
     private fun changed() = listeners.toList().forEach { it() }
 
     /** Main thread. Starts (or resumes) [model]'s download, queued behind any other. */
-    fun download(context: Context, model: LocalModel) {
+    fun download(context: Context, model: ModelPack) {
         if (running.containsKey(model.id) || ready(context, model)) return
         val app = context.applicationContext
         failed.remove(model.id)
-        running[model.id] = State.Downloading(part(app, model).length(), model.bytes)
+        running[model.id] = State.Downloading(have(app, model), model.totalBytes)
         if (cancelled == model.id) cancelled = null
         changed()
         worker.execute {
             val error = try {
-                ModelDownload(userAgent = "VoxCtrl-Keys/${Updater.currentVersion(app)}").download(
-                    model,
-                    file(app, model),
-                    { done, total -> main.post { if (running.containsKey(model.id)) running[model.id] = State.Downloading(done, total); changed() } },
-                    { cancelled == model.id },
-                )
+                val download = ModelDownload(userAgent = "VoxCtrl-Keys/${Updater.currentVersion(app)}")
+                var before = 0L
+                for (f in model.files) {
+                    if (!whole(app, f)) {
+                        val earlier = before
+                        download.download(
+                            f,
+                            file(app, f),
+                            { done, _ ->
+                                main.post {
+                                    if (running.containsKey(model.id)) running[model.id] = State.Downloading(earlier + done, model.totalBytes)
+                                    changed()
+                                }
+                            },
+                            { cancelled == model.id },
+                        )
+                    }
+                    before += f.bytes
+                }
                 null
             } catch (e: Exception) {
                 if (cancelled == model.id) null else e.message ?: e.javaClass.simpleName
@@ -101,21 +125,22 @@ object ModelStore {
     }
 
     /** Main thread. Stops [model]'s download; what it got so far is kept for next time. */
-    fun cancel(model: LocalModel) {
+    fun cancel(model: ModelPack) {
         if (!running.containsKey(model.id)) return
         cancelled = model.id
     }
 
     /** Main thread. Deletes [model] and any part of it, freeing it first if it is loaded. */
-    fun delete(context: Context, model: LocalModel) {
+    fun delete(context: Context, model: ModelPack) {
         cancel(model)
         val app = context.applicationContext
         failed.remove(model.id)
         worker.execute {
-            val file = file(app, model)
-            LocalEngine.releaseIfLoaded(file)
-            file.delete()
-            part(app, model).delete()
+            if (model is LocalModel) LocalEngine.releaseIfLoaded(file(app, model)) else PhoneVoice.release()
+            for (f in model.files) {
+                file(app, f).delete()
+                part(app, f).delete()
+            }
             main.post { changed() }
         }
     }

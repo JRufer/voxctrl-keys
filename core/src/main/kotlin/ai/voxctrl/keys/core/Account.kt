@@ -21,6 +21,14 @@ data class AccountInfo(
     val subscriber: Boolean,
     /** The account's name for the agent; empty when none is set. */
     val agentName: String,
+    /**
+     * The voice replies are spoken in, on the phone: empty (the model's own),
+     * a [Phonon] catalog voice name, or `custom:<id>` for one of the
+     * account's own voices ([AccountVoices]). Shared with the desktop app.
+     */
+    val replyVoice: String = "",
+    /** The account can make a voice from a recording. */
+    val voiceCloning: Boolean = false,
 ) {
     val paused: Boolean get() = status == "paused"
 
@@ -33,6 +41,8 @@ data class AccountInfo(
             status = (fields["status"] as? String) ?: "active",
             subscriber = fields["subscriber"] == true,
             agentName = (fields["agent_name"] as? String)?.trim().orEmpty(),
+            replyVoice = (fields["reply_voice"] as? String)?.trim().orEmpty(),
+            voiceCloning = fields["voice_cloning"] == true,
         )
 
         /** Kept on the phone between checks, so Settings can show who is signed in offline. */
@@ -44,6 +54,8 @@ data class AccountInfo(
             "\"status\":${Json.quote(a.status)}",
             "\"subscriber\":${a.subscriber}",
             "\"agent_name\":${Json.quote(a.agentName)}",
+            "\"reply_voice\":${Json.quote(a.replyVoice)}",
+            "\"voice_cloning\":${a.voiceCloning}",
         ).joinToString(",", "{", "}")
 
         fun fromJson(text: String): AccountInfo? = Json.parseObject(text)?.let(::of)

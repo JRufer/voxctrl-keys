@@ -290,6 +290,20 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(SPEAK_REPLIES, true)
         set(value) = prefs.edit().putBoolean(SPEAK_REPLIES, value).apply()
 
+    /**
+     * Speak agent replies on this phone (Phonon) rather than on the VoxCtrl
+     * server. Always the case while signed in to a VoxCtrl account; this is
+     * the user's own choice otherwise (docs/on-device.md).
+     */
+    var phoneVoice: Boolean
+        get() = prefs.getBoolean(PHONE_VOICE, false)
+        set(value) = prefs.edit().putBoolean(PHONE_VOICE, value).apply()
+
+    /** The on-phone voice picked when not signed in: "" (the model's own) or a catalog voice name. */
+    var phoneVoiceName: String
+        get() = prefs.getString(PHONE_VOICE_NAME, "").orEmpty()
+        set(value) = prefs.edit().putString(PHONE_VOICE_NAME, value).apply()
+
     /** Show replies in a floating bubble over other apps instead of a panel in the keyboard. */
     var replyBubble: Boolean
         get() = prefs.getBoolean(REPLY_BUBBLE, false)
@@ -472,6 +486,8 @@ class Prefs(context: Context) {
         private const val REPLY_WINDOW = "agent_reply_window_secs"
         private const val SPEAK_REPLIES = "agent_speak_replies"
         private const val REPLY_BUBBLE = "agent_reply_bubble"
+        private const val PHONE_VOICE = "phone_voice"
+        private const val PHONE_VOICE_NAME = "phone_voice_name"
         private const val ASSISTANT = "assistant_enabled"
         private const val AUTO_UPDATE = "update_check_automatically"
         private const val LAST_UPDATE_CHECK = "update_last_check"

@@ -1,0 +1,33 @@
+# On-phone reply voice: Gradium's Phonon text-to-speech (the `ptts` crate,
+# MIT/Apache) behind a small JNI layer for `PhononNative.kt`. See
+# docs/on-device.md "Reply voice on this phone".
+#
+# Built for the phone's ABIs by app/build.gradle.kts (with the NDK's linker).
+# The model and voice files are downloaded by the app (ModelDownload), never
+# by this library: the `hf` feature only adds the tokenizer reader.
+[package]
+name = "voxphonon"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+# libvoxphonon.so: loaded by System.loadLibrary("voxphonon").
+crate-type = ["cdylib"]
+
+[dependencies]
+# Same versions as VoxCtrl desktop (crates/voxctrl-tts), so both speak alike.
+ptts = { version = "=0.8.5", default-features = false, features = ["hf"] }
+xn = { version = "=0.2.15" }
+jni = { version = "0.21", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "unwind"
+
+# Not part of any other workspace.
+[workspace]

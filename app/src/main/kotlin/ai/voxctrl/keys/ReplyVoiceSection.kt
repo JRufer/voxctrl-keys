@@ -212,6 +212,8 @@ class ReplyVoiceSection(
                 ?: activity.getString(R.string.agent_not_spoken_server)
             SpeechFailure.Kind.FORMAT -> activity.getString(R.string.agent_not_spoken_format)
             SpeechFailure.Kind.PLAYBACK -> activity.getString(R.string.agent_not_spoken_playback)
+            SpeechFailure.Kind.PHONE -> failure.serverMessage?.let { activity.getString(R.string.agent_not_spoken_phone_because, it) }
+                ?: activity.getString(R.string.agent_not_spoken_phone)
             SpeechFailure.Kind.EMPTY -> activity.getString(R.string.agent_not_spoken_empty)
         }
     }

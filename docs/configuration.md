@@ -22,7 +22,7 @@ The app opens on **home**:
 | Connection | **Speech server** | [Your VoxCtrl server](#your-voxctrl-server) |
 | Dictation and typing | **Dictation** | [Dictation](#dictation): live text, language, names and jargon |
 | Dictation and typing | **On this phone** | [On this phone](#on-this-phone): transcribe on the phone, the model, downloads |
-| Dictation and typing | **Voice** | [Voice isolation](#voice-isolation) and **Reply voice**, the voice agent replies are spoken in ([Server Protocol](./protocol.md#reply-voice)) |
+| Dictation and typing | **Voice** | [Voice isolation](#voice-isolation), **Speak replies on this phone** and the phone's voice ([On-device](./on-device.md#reply-voice-on-this-phone); always on while signed in, with your own voices), and **Reply voice**, the server's voice for replies ([Server Protocol](./protocol.md#reply-voice)) |
 | Dictation and typing | **Keyboard** | Microphone position, typing keyboard hand, key click |
 | Agent | **AI agent** | [AI agent](#ai-agent) |
 | Agent | **Phone assistant** | [Phone assistant](#phone-assistant) |

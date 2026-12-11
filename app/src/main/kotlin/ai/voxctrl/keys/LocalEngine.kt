@@ -54,6 +54,9 @@ object LocalEngine {
         }
     }
 
+    /** Whether the CPU lists every one of [features] in /proc/cpuinfo. */
+    fun cpuHas(vararg features: String): Boolean = cpuFeatures().let { found -> features.all { it in found } }
+
     private fun cpuFeatures(): Set<String> = try {
         File("/proc/cpuinfo").readLines()
             .filter { it.startsWith("Features") }

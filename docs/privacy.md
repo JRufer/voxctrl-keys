@@ -15,8 +15,9 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
   when you press Check for updates, or once a day if you turn automatic checks
   on (they are off by default). That request says the app's name and version
   and nothing else. See [Updates](./updates.md). The only other request is
-  a speech model's download from **Hugging Face**, when you press Download on
-  the On this phone page; it carries no identifier either (see below).
+  a speech or voice model's download from **Hugging Face**, when you press
+  Download, turn on the on-phone reply voice, or sign in to an account; it
+  carries no identifier either (see below).
 - **What you say to the AI agent goes to your server too**, and from there to
   the agent your server is set up with. Or, if you choose a hosted agent in
   the settings, straight to that service (the one other place the app can
@@ -124,8 +125,11 @@ does not hold any yet.
 `api.github.com` per check, and the download when you press Install. See
 [Updates](./updates.md#what-github-sees).
 
-**Hugging Face** hears from the app only when you press **Download** for a
-model on the On this phone page: one request to `huggingface.co`, redirected
+**Hugging Face** hears from the app only when it downloads a model: when you
+press **Download** on the On this phone page or for the reply voice, turn on
+**Speak replies on this phone**, sign in to an account (which speaks replies
+on the phone), or a reply first uses a catalog voice (256 KB). Each file is
+one request to `huggingface.co`, redirected
 to its file storage (`*.hf.co`), carrying only a `User-Agent` with the app's
 name and version. Redirects anywhere else, or over plain HTTP, are refused.
 Dictation on the phone sends nothing anywhere. See
@@ -143,12 +147,23 @@ Signing in under Settings → Account is optional. The requests are listed in
   sessions can tell this phone apart;
 - afterwards only the session token: about every 6 hours while you use the
   keyboard, to fetch a fresh agent token; the agent's name when you change it;
-  and your current and new password when you change it.
+  the reply voice when you pick one; and your current and new password when
+  you change it;
+- a recording of a voice, **only** when you make a voice of your own under
+  Settings → Voice and tick that it is your voice or the speaker agreed. The
+  account sends it to Gradium, which makes it into a voice file; the account
+  keeps the file (about 256 KB) and not the recording, and the phone downloads
+  the file to speak in it.
+
+Signed in, agent replies are spoken **on the phone** (docs/on-device.md,
+"Reply voice on this phone"): the text of a reply is not sent anywhere to be
+spoken, and no reply audio crosses the network, once the voice model is
+downloaded.
 
 The account answers with your name, email and plan, and the hosted speech
 server's address and key and the hosted agent's address and token. From then
-on dictation and reply voices go to that speech server (or stay on the phone,
-with On this phone on), and agent turns go to that agent, exactly as described
+on dictation goes to that speech server (or stays on the phone, with On this
+phone on), replies are spoken on the phone, and agent turns go to that agent, exactly as described
 above and under [Hosted agents](#hosted-agents). The session token and the
 copy of your own settings kept for signing out are encrypted like the API key
 and not backed up. Signing out tells the account server to end the session and
