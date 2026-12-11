@@ -55,7 +55,11 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            sleep 5
+            ime=ai.voxctrl.keys/ai.voxctrl.keys.VoxKeyboardService
+            for i in $(seq 1 15); do adb shell ime list -a -s | grep -q VoxKeyboardService && break; sleep 2; done
+            adb shell ime enable $ime
+            adb shell ime set $ime
+            adb shell settings get secure default_input_method
             adb shell am instrument -w -e class ai.voxctrl.keys.SwipeInRealField ai.voxctrl.keys.test/androidx.test.runner.AndroidJUnitRunner | tee swipe.txt
             adb logcat -d -s AndroidRuntime:E VoxKeys:* SwipeInRealField:* System.err:W | tail -100
             grep -q "^OK (" swipe.txt
