@@ -22,6 +22,8 @@ voxctrl-keys/
 │       ├── KeyboardPlacement.kt # Width and side of the typing keyboard
 │       ├── KeyboardLayout.kt   # The typing keyboard's pages, key positions, hit-testing
 │       ├── SwipeDecoder.kt     # A swipe's path to words
+│       ├── Misspellings.kt     # Common misspellings a swipe may be drawn through
+│       ├── SpellingVariants.kt # One-slip misspellings of a word: swapped, left out, wrong vowel
 │       ├── SwipeTrail.kt       # The drawn swipe trail: smoothing, fade, gradient positions
 │       ├── WordList.kt         # The word list: lookup, completions
 │       ├── WordPairs.kt        # Which words follow which: context for swipes and suggestions
@@ -77,6 +79,7 @@ voxctrl-keys/
         ├── assets/jfk.wav              # The Model test page's sample clip (public domain)
         ├── assets/words_en.txt         # The typing keyboard's word list (CC BY-SA 4.0; see docs/typing.md)
         ├── assets/bigrams_en.txt       # Its word pairs (from SymSpell, MIT; see docs/typing.md)
+        ├── assets/misspellings_en.txt  # Common misspellings for swipes (from codespell, CC BY-SA 3.0; see docs/typing.md)
         └── res/                        # Layouts, vector icons, strings, the VoxCtrl palette
 ```
 

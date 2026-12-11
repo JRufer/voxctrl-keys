@@ -51,14 +51,16 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
     private var decoder: SwipeDecoder? = words?.let { SwipeDecoder(it, pairs) }
 
     /**
-     * The word list and word pairs, once they have been read: until then
-     * letters type but there is no swipe or suggestions. Without pairs there
-     * is no context: words are ranked by how common they are alone.
+     * The word list, word pairs and common misspellings, once they have been
+     * read: until then letters type but there is no swipe or suggestions.
+     * Without pairs there is no context: words are ranked by how common they
+     * are alone. Without misspellings a swipe through a listed misspelling's
+     * letters is matched only by one-slip variants ([SpellingVariants]).
      */
-    fun useWords(list: WordList, pairs: WordPairs? = null) {
+    fun useWords(list: WordList, pairs: WordPairs? = null, misspellings: Misspellings? = null) {
         words = list
         this.pairs = pairs
-        decoder = SwipeDecoder(list, pairs)
+        decoder = SwipeDecoder(list, pairs, misspellings = misspellings)
         onChange()
     }
 

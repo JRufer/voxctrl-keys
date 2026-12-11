@@ -1,0 +1,22 @@
+misspellings_en.txt: common misspellings for the VoxCtrl Keys swipe decoder
+============================================================================
+
+misspellings_en.txt is built by scripts/build-misspellings.py in the VoxCtrl
+Keys repository. It is not covered by the repository's MIT licence.
+
+Source: codespell 2.4.1, codespell_lib/data/dictionary.txt
+-----------------------------------------------------------
+
+The misspellings and their corrections come from the dictionary of codespell
+(https://github.com/codespell-project/codespell), which is a derivative work
+of English Wikipedia (in particular its lists of common misspellings,
+https://en.wikipedia.org/wiki/Wikipedia:Lists_of_common_misspellings) and is
+released under the Creative Commons Attribution-ShareAlike 3.0 licence
+(https://creativecommons.org/licenses/by-sa/3.0/).
+
+misspellings_en.txt is an adaptation of it: only misspellings with one
+correction that is a common word in words_en.txt are kept, and corrections
+are written as words_en.txt writes them. It is licensed under the same terms,
+CC BY-SA 3.0.
+
+codespell's own program code (GPL 2.0) is not used or included.
