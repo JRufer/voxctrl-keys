@@ -1,0 +1,32 @@
+# The voice command rules for the keyboard: VoxCtrl's `voxctrl-commands`
+# crate, the same code the desktop app runs, behind a small JNI layer for
+# `VoxCommands.kt`. See docs/voice-commands.md.
+#
+# The crate is not copied here. `:core:fetchVoxctrlCommands` checks out
+# crates/voxctrl-commands at the commit pinned in core/build.gradle.kts into
+# build/voxctrl-commands, which the path below points at. Built for the
+# computer running the core tests by core/build.gradle.kts, and for the
+# phone's ABIs by app/build.gradle.kts (with the NDK's linker).
+[package]
+name = "voxcommands"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+# libvoxcommands.so (.dylib, .dll): loaded by System.loadLibrary("voxcommands").
+crate-type = ["cdylib"]
+
+[dependencies]
+voxctrl-commands = { path = "../../build/voxctrl-commands/crates/voxctrl-commands" }
+jni = { version = "0.21", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+# Not part of any other workspace.
+[workspace]

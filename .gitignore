@@ -27,3 +27,6 @@ Thumbs.db
 
 # Release build output (scripts/build-release.sh)
 dist/
+
+# Rust (native/voxcommands)
+native/*/target/

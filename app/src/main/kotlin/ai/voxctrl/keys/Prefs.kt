@@ -13,6 +13,7 @@ import ai.voxctrl.keys.core.KeyboardPlacement
 import ai.voxctrl.keys.core.RecognitionPrompt
 import ai.voxctrl.keys.core.ServerConfig
 import ai.voxctrl.keys.core.VoiceSample
+import ai.voxctrl.keys.core.VoxCommands
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -31,6 +32,17 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class Prefs(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("voxctrl_keys", Context.MODE_PRIVATE)
+
+    init {
+        // Before 0.17.0 an unnamed hosted agent was "Agent", and Settings
+        // could save that placeholder as if the user had typed it. An agent
+        // with no name is Vox now, so the old placeholder is cleared once.
+        if (!prefs.getBoolean(LEGACY_NAME_CHECKED, false)) {
+            val edit = prefs.edit().putBoolean(LEGACY_NAME_CHECKED, true)
+            if (prefs.getString(HOSTED_NAME, null)?.trim() == LEGACY_DEFAULT_NAME) edit.remove(HOSTED_NAME)
+            edit.apply()
+        }
+    }
 
     /** Calls [listener] after any setting changes, until [stopListening]. The caller keeps the reference. */
     fun listen(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
@@ -142,7 +154,7 @@ class Prefs(context: Context) {
             prefs.edit().putString(HOSTED_KEY, stored).apply()
         }
 
-    /** What the user calls the hosted agent ("Hey Vox, tell …"). */
+    /** What the user calls the hosted agent ("Hey Carl, …"); Vox when they have not named it. */
     var hostedName: String
         get() = prefs.getString(HOSTED_NAME, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_HOSTED_NAME
         set(value) = prefs.edit().putString(HOSTED_NAME, value.trim()).apply()
@@ -219,7 +231,7 @@ class Prefs(context: Context) {
         }
     }
 
-    /** Send "Hey Vox, send this to …" to the agent. Only matters when there is one. */
+    /** Send "Hey <agent name>, …" to the agent. Only matters when there is one. */
     var agentEnabled: Boolean
         get() = prefs.getBoolean(AGENT_ENABLED, true)
         set(value) = prefs.edit().putBoolean(AGENT_ENABLED, value).apply()
@@ -228,6 +240,19 @@ class Prefs(context: Context) {
     var agentName: String
         get() = prefs.getString(AGENT_NAME, "") ?: ""
         set(value) = prefs.edit().putString(AGENT_NAME, value.trim()).apply()
+
+    /**
+     * Other spellings the speech engine writes for the agent's name ("Karl"
+     * for Carl), as the user typed them, comma separated. "Hey Karl" then
+     * wakes the agent too.
+     */
+    var agentAlsoHeardText: String
+        get() = prefs.getString(AGENT_ALSO_HEARD, "") ?: ""
+        set(value) = prefs.edit().putString(AGENT_ALSO_HEARD, value.trim()).apply()
+
+    /** [agentAlsoHeardText] as a list. */
+    val agentAlsoHeard: List<String>
+        get() = agentAlsoHeardText.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }
 
     /** What the server's agent replies may be for besides speech (`type`, `rewrite`); empty for an older server. */
     var agentDeliver: Set<String>
@@ -418,8 +443,12 @@ class Prefs(context: Context) {
 
     companion object {
         /** The name used when an agent gives none: never a product's name. */
-        const val DEFAULT_AGENT_NAME = "Agent"
-        const val DEFAULT_HOSTED_NAME = "Agent"
+        const val DEFAULT_AGENT_NAME = VoxCommands.DEFAULT_NAME
+        const val DEFAULT_HOSTED_NAME = VoxCommands.DEFAULT_NAME
+
+        /** The name an unnamed hosted agent had before 0.17.0. */
+        private const val LEGACY_DEFAULT_NAME = "Agent"
+        private const val LEGACY_NAME_CHECKED = "legacy_agent_name_checked"
 
         const val DEFAULT_LOCAL_THREADS = 4
 
@@ -454,6 +483,7 @@ class Prefs(context: Context) {
         private const val HOSTED_ENDPOINT = "hosted_endpoint"
         private const val HOSTED_KEY = "hosted_key_sealed"
         private const val HOSTED_NAME = "hosted_name"
+        const val AGENT_ALSO_HEARD = "agent_also_heard"
         private const val HOSTED_LOCAL_ACTIONS = "hosted_local_actions"
         private const val HOSTED_DEV_MODE = "hosted_dev_mode"
         private const val HOSTED_SEALED = "hosted_sealed"

@@ -56,7 +56,7 @@ go anywhere else.
 | After each successful check of the server | `GET /v1/agent` with the client id | To know whether the server has an AI agent and what it is called |
 | A dictation is for the agent | The transcript, as text, with the client id and where it was said (`keys` or `assistant`) | The server passes it to its agent and streams the reply back |
 | A reply is read aloud | Each sentence of the reply, as text | The server turns it into speech |
-| You say yes or no to an approval, stop, or "done with Hermes" | That answer | To approve or deny a command, stop the run, or end the conversation |
+| You say yes or no to an approval, stop, or "Hey Carl, we're done" | That answer | To approve or deny a command, stop the run, or end the conversation |
 
 The requests carry a `User-Agent` of `voxctrl-keys` and nothing that
 identifies you or the device. With voice isolation on they also carry

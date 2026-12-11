@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 /**
  * The phone-assistant sheet. Called up with the phone's assistant shortcut,
  * it listens straight away and sends everything said to the AI agent behind
- * the user's VoxCtrl server: no "Hey Vox", no "tell the agent". The reply is
+ * the user's VoxCtrl server: no "Hey Carl", no "tell Carl". The reply is
  * spoken and shown, and the sheet listens again for an answer.
  *
  * As everywhere in this app, the microphone is open only while the sheet

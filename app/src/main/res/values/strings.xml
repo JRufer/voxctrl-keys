@@ -198,7 +198,7 @@
     <string name="try_hint">Tap here, switch to the VoxCtrl keyboard and speak</string>
 
     <!-- Settings: AI agent -->
-    <string name="agent_intro">Say “Hey Vox, send this to” and the agent\'s name, and your message goes to an AI agent instead of being typed. Its reply is read aloud and shown; reply by voice while the bar is green. The agent can be the one behind your VoxCtrl server, or a hosted agent the phone talks to directly.</string>
+    <string name="agent_intro">Say “Hey” and the agent\'s name (“Hey Vox” until it has one), and your message goes to an AI agent instead of being typed. “Vox Control, tell” and its name works too. Its reply is read aloud and shown; reply by voice while the bar is green. The agent can be the one behind your VoxCtrl server, or a hosted agent the phone talks to directly.</string>
     <string name="agent_provider">Which agent</string>
     <string name="agent_provider_server">The agent on my VoxCtrl server</string>
     <string name="agent_provider_hosted">A hosted agent</string>
@@ -220,7 +220,7 @@
     <string name="hosted_check_failed">The test could not be finished.</string>
     <string name="hosted_trust_test">Trust test attestation</string>
     <string name="hosted_trust_test_note">Only for a test service you run or trust. A test service cannot prove with hardware what it runs, so anyone between your phone and it could pretend to be it. Leave this off for VoxCtrl\'s hosted agent.</string>
-    <string name="hosted_name_note">The name you say after “Hey Vox, tell …”, and the name the panel shows.</string>
+    <string name="hosted_name_note">The name you wake it with (“Hey Carl, …”), the name it answers to when you ask, and the name the panel shows. Left empty, it is Vox. A name of five letters or more is still recognised when one letter is misheard; a shorter one must be heard exactly.</string>
     <string name="hosted_needs_setup">Enter the hosted agent\'s address and key, then Save and test.</string>
     <string name="hosted_unreachable">The hosted agent did not answer: %1$s</string>
     <string name="hosted_not_usable">%1$s can\'t be used: %2$s</string>
@@ -278,10 +278,12 @@
     <string name="agent_not_on_server">Your server has no agent set up. Turn it on there: see “Talking to an AI agent” in the VoxCtrl documentation.</string>
     <string name="agent_off">Your server has %1$s, but agent commands are turned off here.</string>
     <string name="hosted_off">%1$s is set up, but agent commands are turned off here.</string>
-    <string name="agent_ready">Ready: say “Hey Vox, send this to %1$s”.</string>
+    <string name="agent_ready">Ready: say “Hey %1$s, …”.</string>
+    <string name="agent_also_heard">Also heard as</string>
+    <string name="agent_also_heard_note">Other spellings your speech engine writes for %1$s, separated by commas (“Karl” for Carl). “Hey” and any of them wakes the agent too.</string>
 
     <!-- Settings: phone assistant -->
-    <string name="assistant_intro">Let the phone\'s assistant shortcut (a long press on the side or home button, or the corner swipe) open a line straight to the agent. Everything you say there goes to it: no “Hey Vox”, no name.</string>
+    <string name="assistant_intro">Let the phone\'s assistant shortcut (a long press on the side or home button, or the corner swipe) open a line straight to the agent. Everything you say there goes to it: no “Hey” and no name.</string>
     <string name="assistant_use">Use as phone assistant</string>
     <string name="assistant_off">Off. VoxCtrl Keys is not offered to Android as an assistant.</string>
     <string name="assistant_not_chosen">On, but not chosen yet. In Android\'s settings, pick VoxCtrl Keys as the digital assistant app. On Samsung phones, also set the side button\'s long press to the digital assistant.</string>

@@ -29,8 +29,9 @@ voxctrl-keys/
 │       ├── WordPairs.kt        # Which words follow which: context for swipes and suggestions
 │       ├── Typist.kt           # What taps, swipes and suggestions do to the field
 │       ├── VoiceSample.kt      # Whether a voice sample is good enough; the random client id
-│       ├── AgentCommand.kt     # Which dictations are for the AI agent: wake word, name, send / reply / stop
-│       ├── FieldCommand.kt     # "Type that", "type a shorter version", "make it shorter": the agent's words into the field
+│       ├── VoxCommands.kt      # VoxCtrl's voice command rules (libvoxcommands, JNI): the desktop app's own code
+│       ├── AgentCommand.kt     # Which dictations are for the AI agent ("Hey Carl", "Vox Control"), via VoxCommands
+│       ├── FieldCommand.kt     # "Type that", "type a shorter version", "make it shorter", via VoxCommands
 │       ├── FieldText.kt        # The agent's text as typed, and where a rewrite goes in the field
 │       ├── FieldMarker.kt      # The agent's [[type]] / [[rewrite]] markers on a reply
 │       ├── Speakable.kt        # A reply as speech: sentences as they complete, no markdown or code

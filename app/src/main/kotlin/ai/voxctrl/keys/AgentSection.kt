@@ -57,6 +57,8 @@ class AgentSection(
     private val hostedUsage: TextView = activity.findViewById(R.id.hosted_usage)
     private val hostedResult: TextView = activity.findViewById(R.id.hosted_result)
     private val hostedTrustTest: Switch = activity.findViewById(R.id.switch_hosted_trust_test)
+    private val alsoHeard: EditText = activity.findViewById(R.id.edit_agent_also_heard)
+    private val alsoHeardNote: TextView = activity.findViewById(R.id.agent_also_heard_note)
     private val accountNote: TextView = activity.findViewById(R.id.agent_account_note)
     private val hostedConnection: View = activity.findViewById(R.id.hosted_connection)
     private val hostedOwnChecks: View = activity.findViewById(R.id.hosted_own_checks)
@@ -93,6 +95,15 @@ class AgentSection(
             override fun afterTextChanged(s: Editable?) {
                 saveName()
                 render()
+            }
+        })
+        alsoHeard.setText(prefs.agentAlsoHeardText)
+        // Saved as it is typed, like the name: the keyboard reads it for every dictation.
+        alsoHeard.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                prefs.agentAlsoHeardText = s?.toString().orEmpty()
             }
         })
         // Signed in, the name is the account's too: sent when the field is left (and when the screen is).
@@ -314,6 +325,8 @@ class AgentSection(
     private fun render(reached: Boolean = true) {
         val name = prefs.agentName
         val hosted = prefs.agentHosted
+        val wakeName = name.ifEmpty { if (hosted) prefs.hostedName else Prefs.DEFAULT_AGENT_NAME }
+        alsoHeardNote.text = activity.getString(R.string.agent_also_heard_note, wakeName)
         hostedGroup.visibility = if (hosted) View.VISIBLE else View.GONE
         val managed = prefs.accountManagesAgent
         provider.visibility = if (managed) View.GONE else View.VISIBLE

@@ -9,7 +9,9 @@ package ai.voxctrl.keys.core
  * Every text here is copied from `crates/voxctrl-agent/src/lib.rs` in the
  * VoxCtrl repository (`DEFAULT_INSTRUCTIONS`, `TYPE_INSTRUCTIONS`,
  * `REWRITE_INSTRUCTIONS`, `FieldAccess::instructions`, `FieldContext::describe`,
- * `Deliver::compose`). Change both together (docs/sync-with-voxctrl.md).
+ * `Deliver::compose`, `turn_instructions`). Change both together
+ * (docs/sync-with-voxctrl.md). The sentence naming the agent is not copied:
+ * it comes from the shared `voxctrl-commands` crate ([VoxCommands.identity]).
  */
 object HostedPrompt {
     const val DEFAULT_INSTRUCTIONS = "Your reply will be spoken aloud by VoxCtrl, on the device the " +
@@ -96,4 +98,11 @@ object HostedPrompt {
         val instructions = if (extra == null) DEFAULT_INSTRUCTIONS else "$DEFAULT_INSTRUCTIONS\n\n$extra"
         return input to instructions
     }
+
+    /**
+     * [instructions] led by the sentence that tells the agent its name, as
+     * the desktop's `turn_instructions` does on every turn, so asking "what's
+     * your name?" gets the name the user chose ([name]; Vox when blank).
+     */
+    fun named(name: String, instructions: String): String = "${VoxCommands.identity(name)}\n\n$instructions"
 }

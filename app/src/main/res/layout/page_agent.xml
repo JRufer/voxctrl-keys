@@ -11,6 +11,15 @@
         <Switch android:id="@+id/switch_agent" style="@style/SettingsSwitch" android:text="@string/agent_commands" />
         <TextView style="@style/SettingsBody" android:text="@string/agent_intro" />
         <TextView android:id="@+id/agent_status" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
+        <!-- Other spellings of the agent's name, so "Hey Karl" wakes an agent called Carl. -->
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_agent_also_heard" android:text="@string/agent_also_heard" />
+        <EditText
+            android:id="@+id/edit_agent_also_heard"
+            style="@style/SettingsField"
+            android:importantForAutofill="no"
+            android:inputType="textCapWords"
+            android:maxLength="200" />
+        <TextView android:id="@+id/agent_also_heard_note" style="@style/SettingsBody" />
     </LinearLayout>
 
     <!-- Which agent: the one behind the VoxCtrl server, or a hosted one reached directly. -->

@@ -83,7 +83,7 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 |---|---|---|
 | **Show words as I speak** | on | Live text. Off: the words appear only when you stop, with one request per dictation instead of several a second |
 | **Language** | empty | A language code (`en`, `de`, …) sent with each request. Empty uses the server's own setting. Only whisper.cpp models honour it |
-| **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Hey Vox", "VoxCtrl" and the agent's name are sent ahead of them without being listed here. Only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it |
+| **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Vox Control" and "Hey" with the agent's name ("Hey Vox" for an agent with no name) are sent ahead of them without being listed here. Only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it |
 | **Microphone position on wide screens** | Centre | Where the microphone pill sits when the keyboard is 600 dp or wider: Left, Centre or Right. See [The Keyboard Bar](./ui.md#layout-rules) |
 | **Key click** | Firm | The vibration when you touch a key, a suggestion or a bar button. Firm is Android's heavy click; Standard is its ordinary click, close to the system's key tap. The phone's touch-vibration setting still applies to both. See [The Typing Keyboard](./typing.md#touch-feedback) |
 | **Typing keyboard on wide screens** | Right-handed | Which edge the typing keyboard sits against when the keyboard is 600 dp or wider: Right-handed or Left-handed. Narrower screens always get a full-width keyboard. See [The Keyboard Bar](./ui.md#the-typing-keyboard) |
@@ -107,7 +107,8 @@ Shown for every server; they only matter when the server has an agent. See
 
 | Setting | Default | Meaning |
 |---|---|---|
-| **Agent commands** | on | Send "Hey Vox, send this to Hermes" to the server's agent. Off: it is typed like any other dictation |
+| **Agent commands** | on | Send "Hey Carl, …" (the agent's name) to the agent. Off: it is typed like any other dictation |
+| **Also heard as** | empty | Other spellings your speech engine writes for the agent's name, comma separated; "Hey" and any of them wakes the agent too |
 | **Read replies aloud** | on | Speak the agent's replies with the server's text-to-speech |
 | **Reply window (seconds)** | 15 | How long after a reply the next dictation goes back to the agent. 0 to 120; 0 turns it off |
 | **Show replies in a floating bubble** | off | Replies float over other apps instead of showing above the bar. Needs "Display over other apps" |
@@ -174,6 +175,8 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `key_click_strength` | `heavy` (Firm, the default) or `standard` |
 | `voice_isolation` | boolean: send `X-VoxCtrl-Client` so the server keeps only your voice |
 | `client_id` | 32 random hex digits; this keyboard's id on the server for voice isolation, made on first use |
+| `agent_also_heard` | **Also heard as**, as typed (comma separated) |
+| `legacy_agent_name_checked` | boolean: the old "Agent" placeholder for an unnamed hosted agent has been cleared (0.17.0) |
 | `account_server` | The account server's `scheme://host[:port]`, kept after signing out |
 | `account_session_sealed` | The session token while signed in, encrypted like the API key |
 | `account_info` | JSON: who is signed in, as the account last said |

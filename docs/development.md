@@ -10,7 +10,15 @@
   and the CMake version the first time it needs them, if the SDK licences
   are accepted; or `sdkmanager "ndk;27.0.12077973" "cmake;3.22.1"`.
 - `git` on the path: the build clones transcribe.cpp v0.6.0 once into
-  `app/build/transcribe.cpp-v0.6.0` and checks its commit.
+  `app/build/transcribe.cpp-v0.6.0` and checks its commit, and fetches
+  VoxCtrl's `crates/voxctrl-commands` at `VOXCTRL_COMMANDS_COMMIT`
+  (gradle.properties) into `build/voxctrl-commands`.
+- Rust (`cargo` and `rustup`, stable), for the voice command library
+  (`native/voxcommands`, [Voice commands](./voice-commands.md)): the core
+  tests build it for the computer they run on, and the app builds it for
+  `aarch64-linux-android` and `x86_64-linux-android` with the NDK's clang as
+  linker (the build runs `rustup target add` for them). GitHub's runners
+  already have Rust.
 - Nothing else: Gradle comes from the wrapper.
 
 ## Building
@@ -33,9 +41,10 @@ See [Architecture](./architecture.md) for the classes. The build itself:
 |---|---|
 | `settings.gradle.kts` | The two modules and the repositories (Google, Maven Central) |
 | `gradle/libs.versions.toml` | Every version in one place |
-| `core/build.gradle.kts` | Kotlin/JVM, JUnit 4 |
-| `gradle.properties` | `VERSION_NAME`, the one place the version is written |
-| `app/build.gradle.kts` | Android application: `compileSdk` 36, `minSdk` 29, release signing from the environment, the native build (arm64-v8a and x86_64) and the transcribe.cpp clone |
+| `core/build.gradle.kts` | Kotlin/JVM, JUnit 4; fetches `voxctrl-commands` and builds `libvoxcommands` for the tests |
+| `gradle.properties` | `VERSION_NAME`, the one place the version is written; `VOXCTRL_COMMANDS_COMMIT` |
+| `native/voxcommands/` | The JNI layer (Rust) over VoxCtrl's `voxctrl-commands` crate; `Cargo.lock` pins its one dependency, `jni` |
+| `app/build.gradle.kts` | Android application: `compileSdk` 36, `minSdk` 29, release signing from the environment, the native build (arm64-v8a and x86_64) and the transcribe.cpp clone, and `libvoxcommands.so` for each ABI (cargo, the NDK's clang) |
 | `app/src/main/cpp/CMakeLists.txt` | transcribe.cpp built for the phone's CPU, and the JNI layer |
 | `scripts/build-release.sh` | Builds, signs and verifies the release APK |
 
@@ -123,6 +132,7 @@ Be precise about this when changing or releasing anything.
 | Misspelled swipes (0.15.0) | `core`: the decoder against simulated quick-finger swipes of 79 common misspellings, the 1,500 most common words, 500 less common words and swiped messages (`MisspelledSwipeTest`, `SwipeDecoderTest`), run on a desktop JVM (`core` only; the app was not built where this was written, CI builds it). **Not yet run on a phone**: whether real misspelled swipes come out right, how long decoding takes on a phone (about 3.4 ms per swipe on a desktop JVM, up from about 0.8 ms), and how long the keyboard takes to read the extra list when it starts |
 | Double space for a full stop, 1.1 s and apps that do not report their text (0.15.3) | `core`: `TypistTest` (after typed, swiped and picked words, in a field that reports no text, a letter between the taps). **Not yet run on a phone** |
 | Space bar (0.5.7): no second space after a picked suggestion, double space for a full stop | `core`: `TypistTest`. **Not yet run on a phone**: whether 0.4 s suits a real thumb |
+| "Hey <agent name>", shared voice command rules (0.17.0) | `core`: the JNI library built from VoxCtrl's `voxctrl-commands` (at the pinned commit, VoxCtrl 1.0.21's merge) for the desktop JVM, and every `core` test run against it, including `AgentCommandTest`, `FieldCommandTest`, `RecognitionPromptTest` and `HostedAgentTest` (the name sentence in a hosted turn's instructions). The rules themselves are the crate's tests in VoxCtrl. `native/voxcommands` was type-checked for `aarch64-linux-android`. **The app was not built where this was written** (no Android SDK; CI builds the Android libraries and lints). **Not run on a phone or emulator**: the library loading in the APK, "Hey Carl" by voice, Also heard as, and the "Agent" placeholder being cleared on upgrade |
 | Updates (0.5.0) | `core`: reading a release, version comparison, checksums (`UpdateCheckTest`). **Not yet run**: the request to GitHub, the download, the signature comparison, and Android's install prompt. The first real test is updating 0.5.0 to the release after it |
 
 When one of these is verified, update this table.

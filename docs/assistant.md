@@ -2,7 +2,7 @@
 
 VoxCtrl Keys can be the phone's digital assistant. The phone's assistant
 shortcut then opens a small sheet where **everything you say goes to the AI
-agent** behind your VoxCtrl server: no "Hey Vox", no "tell Hermes".
+agent** behind your VoxCtrl server: no "Hey" and no name.
 
 It is off until you turn it on, and Android asks you to choose it as well.
 

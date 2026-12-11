@@ -5,8 +5,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * The same cases as `field_command.rs` in the VoxCtrl repository: a phrase
- * that types the agent's answer on the desktop must type it on the phone.
+ * The same cases as `field.rs` in VoxCtrl's `voxctrl-commands` crate, which
+ * the keyboard runs through JNI ([VoxCommands]).
  */
 class FieldCommandTest {
     private fun parse(text: String, hasTyped: Boolean = false, canRewrite: Boolean = true) =
@@ -74,11 +74,14 @@ class FieldCommandTest {
     }
 
     @Test
-    fun afterTheWakeWordOnlyTypeThatCounts() {
-        assertEquals(FieldCommand.TypeLast, FieldCommand.parseAfterWakeWord("Hey Vox, type that.", "Hermes"))
-        assertEquals(FieldCommand.TypeLast, FieldCommand.parseAfterWakeWord("Hey Vox, paste Hermes's answer", "Hermes"))
-        assertNull(FieldCommand.parseAfterWakeWord("Hey Vox, type a shorter version", "Hermes"))
+    fun afterTheWakePhraseOnlyTypeThatCounts() {
+        assertEquals(FieldCommand.TypeLast, FieldCommand.parseAfterWakeWord("Hey Hermes, type that.", "Hermes"))
+        assertEquals(FieldCommand.TypeLast, FieldCommand.parseAfterWakeWord("Vox Control, paste Hermes's answer", "Hermes"))
+        assertEquals(FieldCommand.TypeLast, FieldCommand.parseAfterWakeWord("Hey Karl, type that", "Carl", listOf("Karl")))
+        assertEquals(FieldCommand.TypeLast, FieldCommand.parseAfterWakeWord("Hey Vox, type that", ""))
+        assertNull(FieldCommand.parseAfterWakeWord("Hey Vox, type that", "Hermes"))
+        assertNull(FieldCommand.parseAfterWakeWord("Hey Hermes, type a shorter version", "Hermes"))
         assertNull(FieldCommand.parseAfterWakeWord("type that", "Hermes"))
-        assertNull(FieldCommand.parseAfterWakeWord("Hey Vox, notes buy milk", "Hermes"))
+        assertNull(FieldCommand.parseAfterWakeWord("Vox Control, notes buy milk", "Hermes"))
     }
 }
