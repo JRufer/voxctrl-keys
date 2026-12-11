@@ -5,16 +5,17 @@ package ai.voxctrl.keys.core
  * engine should expect, so it spells them the way the keyboard looks for them.
  *
  * Without an agent it is the user's "Names and jargon" and nothing else. With
- * one, it opens with the wake phrases and the agent's name, because a command
- * such as "Hey Vox, send this to Hermes" only works when those words come back
- * spelled that way. The opening sentence is the desktop app's own
- * (`BASE_PROMPT` in VoxCtrl's `voxctrl-inference/src/finalize.rs`).
+ * one, it opens with the wake phrases ("Hey Carl" for an agent called Carl,
+ * "Vox Control"), because a command only works when those words come back
+ * spelled that way. The opening sentence is the desktop app's own: both come
+ * from `recognition_opening` in VoxCtrl's `voxctrl-commands` ([VoxCommands]).
  *
  * Only engines that take a prompt use it: whisper.cpp does, Parakeet and
- * Moonshine do not. For those, [AgentCommand.afterWakeWord] recognising the
- * usual mishearings is what makes a command work.
+ * Moonshine do not. For those, recognising the usual mishearings and the
+ * spellings in "Also heard as" is what makes a command work.
  */
 object RecognitionPrompt {
+    /** The opening with no agent name, as VoxCtrl has always sent it. */
     const val WAKE_PHRASES =
         "VoxCtrl is a voice control assistant application. VoxCtrl commands start with Vox Control or Hey Vox."
 
@@ -44,7 +45,7 @@ object RecognitionPrompt {
             budget -= term.length + 2
             terms.add(term)
         }
-        val opening = "$WAKE_PHRASES Hey Vox, send this to $agent."
+        val opening = VoxCommands.recognitionOpening(agent) ?: WAKE_PHRASES
         return if (terms.isEmpty()) opening else "$opening Vocabulary: ${terms.joinToString(", ")}."
     }
 }

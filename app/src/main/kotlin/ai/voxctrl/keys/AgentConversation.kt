@@ -215,12 +215,12 @@ class AgentConversation(
                 return true
             }
         }
-        // "Hey Vox, type that": the last reply, at the cursor.
-        if (textField != null && FieldCommand.parseAfterWakeWord(text, name) != null) {
+        // "Hey Carl, type that": the last reply, at the cursor.
+        if (textField != null && FieldCommand.parseAfterWakeWord(text, name, prefs.agentAlsoHeard) != null) {
             typeLast()
             return true
         }
-        when (val command = AgentCommand.parse(text, name)) {
+        when (val command = AgentCommand.parse(text, name, prefs.agentAlsoHeard)) {
             is AgentCommand.Stop -> {
                 if (!busy && !player.speaking && ui is AgentUi.Hidden) return toAgent
                 stop()
@@ -246,7 +246,7 @@ class AgentConversation(
             return true
         }
         // Everything said while the bar shows the agent as the target goes
-        // to it, a wake word that led nowhere included ("Hey Vox, tell her
+        // to it, a wake phrase that led nowhere included ("Vox Control, tell her
         // knees …"): typing it into the field would contradict the bar.
         forAgent(text.trim(), newConversation = false)
         return true

@@ -57,6 +57,8 @@ class AgentSection(
     private val hostedUsage: TextView = activity.findViewById(R.id.hosted_usage)
     private val hostedResult: TextView = activity.findViewById(R.id.hosted_result)
     private val hostedTrustTest: Switch = activity.findViewById(R.id.switch_hosted_trust_test)
+    private val alsoHeard: EditText = activity.findViewById(R.id.edit_agent_also_heard)
+    private val alsoHeardNote: TextView = activity.findViewById(R.id.agent_also_heard_note)
 
     /** What the last check found: why the agent can't be used, when it can't. */
     private var lastProblem: String? = null
@@ -90,6 +92,15 @@ class AgentSection(
             override fun afterTextChanged(s: Editable?) {
                 saveName()
                 render()
+            }
+        })
+        alsoHeard.setText(prefs.agentAlsoHeardText)
+        // Saved as it is typed, like the name: the keyboard reads it for every dictation.
+        alsoHeard.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                prefs.agentAlsoHeardText = s?.toString().orEmpty()
             }
         })
         hostedTrustTest.isChecked = prefs.hostedTrustTestQuote
@@ -276,6 +287,8 @@ class AgentSection(
     private fun render(reached: Boolean = true) {
         val name = prefs.agentName
         val hosted = prefs.agentHosted
+        val wakeName = name.ifEmpty { if (hosted) prefs.hostedName else Prefs.DEFAULT_AGENT_NAME }
+        alsoHeardNote.text = activity.getString(R.string.agent_also_heard_note, wakeName)
         hostedGroup.visibility = if (hosted) View.VISIBLE else View.GONE
         status.text = if (hosted) {
             val notes = mutableListOf(

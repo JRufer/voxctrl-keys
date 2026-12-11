@@ -15,7 +15,8 @@ contacted.
 | [Installation & Setup](./installation.md) | Preparing the server, Tailscale, installing the APK, pairing, turning the keyboard on |
 | [The Keyboard Bar](./ui.md) | The bar's parts and states, layout rules, where the typing keyboard goes, foldables, the Galaxy Z Fold 8 in every posture |
 | [The Typing Keyboard](./typing.md) | The QWERTY keyboard under the bar: tapping, swiping, suggestions, the word list and its licence |
-| [Talking to the agent](./agent.md) | "Hey Vox, send this to Hermes": what to say, the reply panel and bubble, the reply window, approvals |
+| [Talking to the agent](./agent.md) | "Hey Carl, …": what to say, the reply panel and bubble, the reply window, approvals |
+| [Voice commands](./voice-commands.md) | The rules for wake phrases and commands: VoxCtrl's own code (`voxctrl-commands`), built into the keyboard |
 | [The phone assistant](./assistant.md) | Using VoxCtrl Keys as Android's digital assistant, so the assistant shortcut goes straight to the agent |
 | [On-device transcription](./on-device.md) | Transcribing on the phone with a downloaded model (Moonshine Streaming, Cohere Nano), downloads, the Model test page |
 | [Updates](./updates.md) | Checking GitHub for a newer release and installing it, what is verified, what GitHub sees |

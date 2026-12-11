@@ -156,7 +156,9 @@ class HostedAgentTest {
         val body = Json.parseObject(create.body)!!
         assertEquals("What's the weather?", body["input"])
         assertEquals("voxctrl-session1", body["session_id"])
-        assertEquals(HostedPrompt.DEFAULT_INSTRUCTIONS, body["instructions"])
+        assertEquals(HostedPrompt.named("Vox agent", HostedPrompt.DEFAULT_INSTRUCTIONS), body["instructions"])
+        // The agent is told the name the user gave it.
+        assertTrue((body["instructions"] as String).startsWith("Your name is Vox agent."))
         // Local targets go only to a service that takes local actions; this one does.
         assertEquals(listOf(mapOf("name" to "clipboard", "description" to LocalTarget.PHONE[0].description)), body["local_targets"])
 

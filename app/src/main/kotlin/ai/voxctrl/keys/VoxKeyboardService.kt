@@ -763,7 +763,7 @@ class VoxKeyboardService : InputMethodService() {
             notice(getString(R.string.nothing_heard))
             return
         }
-        // "Hey Vox, send this to Hermes …", a reply inside the reply window,
+        // "Hey Carl, …" or "Vox Control, tell Carl …", a reply inside the reply window,
         // or a yes or no to an approval: sent to the agent and never typed.
         if (prefs.agentUsable && conversation.handleTranscript(text, toAgent, held)) {
             replyDictation = false

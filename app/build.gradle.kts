@@ -51,6 +51,63 @@ val fetchTranscribe by tasks.registering {
     }
 }
 
+// The voice command rules (docs/voice-commands.md): native/voxcommands, the
+// JNI layer over VoxCtrl's voxctrl-commands crate (fetched by
+// :core:fetchVoxctrlCommands), built with cargo for each ABI and linked with
+// the NDK's clang. Needs Rust; rustup adds the Android targets on first use.
+val voxcommandsDir = rootProject.file("native/voxcommands")
+val voxcommandsJniLibs = layout.buildDirectory.dir("voxcommands-jni").get().asFile
+val voxcommandsMinSdk = 29
+val voxcommandsAbis = mapOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "x86_64-linux-android")
+
+val buildVoxcommands by tasks.registering {
+    description = "Builds libvoxcommands.so for the phone's ABIs."
+    dependsOn(":core:fetchVoxctrlCommands")
+    inputs.dir(voxcommandsDir.resolve("src"))
+    inputs.file(voxcommandsDir.resolve("Cargo.toml"))
+    inputs.file(voxcommandsDir.resolve("Cargo.lock"))
+    inputs.dir(rootProject.layout.buildDirectory.dir("voxctrl-commands"))
+    outputs.dir(voxcommandsJniLibs)
+    val ndk = androidComponents.sdkComponents.ndkDirectory
+    doLast {
+        fun run(vararg args: String, env: Map<String, String> = emptyMap()) {
+            val builder = ProcessBuilder(*args).redirectErrorStream(true)
+            builder.environment().putAll(env)
+            val process = builder.start()
+            val out = process.inputStream.bufferedReader().readText()
+            check(process.waitFor() == 0) { "${args.joinToString(" ")} failed:\n$out" }
+        }
+        val os = System.getProperty("os.name").lowercase()
+        val host = when {
+            os.contains("mac") -> "darwin-x86_64" // the NDK ships x86-64 host tools only, run by Rosetta on Apple silicon
+            os.contains("win") -> "windows-x86_64"
+            else -> "linux-x86_64"
+        }
+        val bin = ndk.get().asFile.resolve("toolchains/llvm/prebuilt/$host/bin")
+        val targetDir = layout.buildDirectory.dir("voxcommands-target").get().asFile
+        // Already there on a machine that has built before; quick when it is.
+        runCatching { run("rustup", "target", "add", *voxcommandsAbis.values.toTypedArray()) }
+        for ((abi, triple) in voxcommandsAbis) {
+            val clang = bin.resolve("$triple$voxcommandsMinSdk-clang" + if (host.startsWith("windows")) ".cmd" else "")
+            val prefix = "CARGO_TARGET_${triple.uppercase().replace('-', '_')}"
+            run(
+                "cargo", "build", "--release", "--locked", "--target", triple,
+                "--manifest-path", voxcommandsDir.resolve("Cargo.toml").path,
+                "--target-dir", targetDir.path,
+                env = mapOf(
+                    "${prefix}_LINKER" to clang.path,
+                    // 16 KB pages, as for the on-device engine (CMakeLists.txt).
+                    "${prefix}_RUSTFLAGS" to "-C link-arg=-Wl,-z,max-page-size=16384",
+                    "CC_$triple" to clang.path,
+                    "AR_$triple" to bin.resolve("llvm-ar").path,
+                ),
+            )
+            val out = voxcommandsJniLibs.resolve(abi).apply { mkdirs() }
+            targetDir.resolve("$triple/release/libvoxcommands.so").copyTo(out.resolve("libvoxcommands.so"), overwrite = true)
+        }
+    }
+}
+
 android {
     namespace = "ai.voxctrl.keys"
     compileSdk = 36
@@ -124,6 +181,7 @@ android {
 
     sourceSets {
         getByName("main").java.srcDirs("src/main/kotlin")
+        getByName("main").jniLibs.srcDir(voxcommandsJniLibs)
         getByName("androidTest").java.srcDirs("src/androidTest/kotlin")
     }
 }
@@ -134,6 +192,10 @@ kotlin {
 
 tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }.configureEach {
     dependsOn(fetchTranscribe)
+}
+
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach {
+    dependsOn(buildVoxcommands)
 }
 
 dependencies {

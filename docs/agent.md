@@ -13,8 +13,8 @@ either of two kinds (Settings → AI agent → **Agent**):
 - **A hosted agent.** A hosted agent service the phone talks to directly,
   such as VoxCtrl's hosted agent: see [Hosted agents](#hosted-agents).
 
-Everything below works the same with either. The examples say "Hermes"; say
-whatever your agent is called.
+Everything below works the same with either. The examples call the agent
+Carl; say whatever your agent is called. An agent with no name is **Vox**.
 
 - [What to say](#what-to-say)
 - [Putting answers in your text](#putting-answers-in-your-text)
@@ -28,38 +28,51 @@ whatever your agent is called.
 ## What to say
 
 Dictate as usual: tap the microphone, speak, tap again. A dictation that
-starts with the wake word and names the agent is sent to it and **not typed**.
+starts with "Hey" and the agent's name is sent to it and **not typed**.
 
 | Say | What happens |
 |---|---|
-| "Hey Vox, send this to Hermes …" (also "tell Hermes", "ask Hermes") | Sends the rest, continuing the conversation or starting one |
+| "Hey Carl, …" | Sends the rest, continuing the conversation or starting one |
 | Anything, while the button is green | A reply in the same conversation |
-| "Hey Vox, reply to Hermes …" | A reply to the last conversation, at any time |
-| "Hey Vox, new Hermes conversation …" | Starts fresh with the rest of the phrase |
+| "Hey Carl, new conversation …" | Starts fresh with the rest of the phrase |
 | "Yes" / "no" | Answers when the agent asks to approve a command |
-| "Hey Vox, stop" | Stops the speech, the rest of the reply included; said again, stops the agent's run |
-| "Hey Vox, done with Hermes" | Closes the reply window and ends the conversation |
+| "Hey Carl, stop" | Stops the speech, the rest of the reply included; said again, stops the agent's run |
+| "Hey Carl, we're done" (also "goodbye", "end the conversation") | Closes the reply window and ends the conversation |
+| "Vox Control, tell Carl …", "reply to Carl …", "done with Carl" | The long form: works for any name, as a backup |
 
-Common mishearings of "Vox" and of "Hermes" ("hey box", "her mess",
-"Hermies") are recognised. Without the wake word nothing is sent to the agent,
-so a sentence that merely mentions Hermes is typed like any other.
+"Hey Carl" counts only at the start of what you say (after "okay" or "so" at
+most), so "I said hey Carl to him" is typed, and so is a bare "Carl, …"
+without the "Hey". "Vox Control" (or "VoxCtrl") always works. "Hey Vox" wakes
+the agent only while it has no name: once it is called Carl, "Hey Vox" is
+typed like any other words.
+
+Names of five letters or more are still recognised with one letter misheard;
+a shorter name must come back spelled exactly. If your speech engine writes
+the name another way ("Karl"), add that spelling to **Also heard as** in
+Settings → AI agent. Common mishearings of "Vox" ("hey box") are recognised
+too. Without a wake phrase nothing is sent to the agent, so a sentence that
+merely mentions it is typed.
+
+The keyboard has no output targets of its own, so after "Hey Carl" everything
+that is not a command for the agent goes to the agent (on the desktop, "Hey
+Carl, notes, …" still goes to a notes target).
 
 ### Agent mode
 
 **Double-tap the microphone button** to send everything you say to the agent,
 with no wake word. The button turns green, shows a speech bubble in place of
-the VoxCtrl icon and reads "Talk to Hermes"; while you record it stays green
+the VoxCtrl icon and reads "Talk to Carl"; while you record it stays green
 and nothing appears in the text field. Double-tap again to go back to typing.
 
 The mode outlasts the reply window and the keyboard closing; it ends when you
-double-tap, or when Android restarts the keyboard. "Hey Vox, stop", "done with
-Hermes" and yes or no to an approval work as usual in it.
+double-tap, or when Android restarts the keyboard. "Hey Carl, stop", "Hey
+Carl, we're done" and yes or no to an approval work as usual in it.
 
 ### Hold for the agent
 
 For one question, **press and hold the microphone button** instead. Under
-"Tap to speak" the button says "Hold for Hermes" (the agent's name, or
-"Agent" when the agent gives none) whenever an agent is set up. Once the press
+"Tap to speak" the button says "Hold for Carl" (the agent's name, or
+"Vox" when it has none) whenever an agent is set up. Once the press
 counts as a hold (Android's long-press time, about half a second) the button
 clicks and turns green, and it records for as long as your finger stays down.
 Lifting the finger sends what you said to the agent; nothing is typed. It is
@@ -68,7 +81,7 @@ in one gesture.
 
 Afterwards the button is back to typing: there is no reply window, so your
 next tap types as usual. The reply stays on the panel for the reply window's
-length so it can be read, marked "Hold the mic to reply to Hermes"; hold again
+length so it can be read, marked "Hold the mic to reply to Carl"; hold again
 to answer it. An approval still waits for a tapped yes or no. Holding works
 in agent mode and in the reply window too, and a hold too short to record
 anything (under a third of a second of sound) is dropped. Double-tapping works
@@ -83,7 +96,7 @@ The keyboard owns the text field you are writing in, so it can type the
 agent's answer for you, or have the agent rewrite what is there. The agent
 itself never touches the field: it only writes text, which works with any
 agent behind the server. While talking to the agent (agent mode, the reply
-window, or after "Hey Vox, tell Hermes …"):
+window, or after "Hey Carl, …"):
 
 | Say | What happens |
 |---|---|
@@ -92,7 +105,7 @@ window, or after "Hey Vox, tell Hermes …"):
 | "Make it shorter", "rephrase that", "change Tuesday to Wednesday in it" | After the agent has typed something: a rewrite of what it typed |
 | "Rewrite my text to sound more formal", "fix the spelling", "clean up everything I wrote" | A rewrite of everything in the field |
 
-"Hey Vox, type that" also works from typing mode, right after an answer.
+"Hey Carl, type that" also works from typing mode, right after an answer.
 
 **In any other words, the agent decides.** Every spoken turn tells the agent
 (through the server, VoxCtrl 1.0.4) that this keyboard can type into the
@@ -114,14 +127,14 @@ from your words, typed at the cursor; with an empty field the agent writes
 from your request alone.
 
 **After text is typed, the mic goes back to typing**, so you can carry on
-dictating the sentence. The panel shows **TYPED FROM HERMES** with the text
+dictating the sentence. The panel shows **TYPED FROM CARL** with the text
 and a draining line for the reply-window time (at least 5 seconds):
 **double-tap the mic** within it, or any time later, to go back to the agent
 and ask it to change what it wrote, or to rewrite the whole field.
 
 **A rewrite is read out before it goes in.** The agent is given the text to
 change (and, for a part, the rest of the field for context), and its rewrite
-is spoken and shown as **REWRITE FROM HERMES** (amber). Tap the mic and say
+is spoken and shown as **REWRITE FROM CARL** (amber). Tap the mic and say
 **yes** to put it in place of the old text, or **no** to keep yours; the reply
 window then opens to ask for something else. Silence for about half a minute,
 **Close**, or a double-tap back to typing keeps your text. If the text it
@@ -134,36 +147,38 @@ password field, and it is not kept on the phone. "Type a shorter version" and re
 VoxCtrl server 1.0.3 or newer; "type that" works with any. The phone-assistant
 sheet has no text field, so there these are ordinary messages.
 
-These rules are `FieldCommand` in `core`. "Type that" and "type …" are the
-same as `field_command.rs` in VoxCtrl's `voxctrl-routing` crate, with the
-same test cases; rewrites are the keyboard's own, since the desktop app cannot
-read another app's text field.
+"Type that", "type …" and which requests are rewrites are decided by VoxCtrl's
+`voxctrl-commands` crate, the desktop app's own code, which the keyboard runs
+([Voice commands](./voice-commands.md)); acting on a rewrite is the keyboard's
+own, since the desktop app cannot read another app's text field.
 
 ### When the wake phrase comes back as other words
 
-"Vox" is not a word most speech engines know, so two things help it through:
+A name like "Carl" or "Vox" is not always spelled the way you mean it, so
+three things help it through:
 
 - **A hint to the server.** While commands for the agent are on, every
-  dictation carries a recognition prompt naming "VoxCtrl", "Vox Control",
-  "Hey Vox" and the agent, ahead of your **Names and jargon**. whisper.cpp
-  models use it. Parakeet and Moonshine ignore prompts altogether.
-- **A looser match on the phone.** At the start of a dictation the keyboard
-  also accepts a garbled wake phrase: "hey" (or "hay") and any one word, a
-  short word that sounds like "vox" before "control", and run-together forms
-  such as "Hayvox" or "Boxcontrol". Because that is loose, it only counts
-  when a sending word and the agent's name follow at once: "Hey Vaughn, tell
-  Hermes …" is sent, "Hey Sam, Hermes is down" and "Hey Sam, stop" are typed.
+  dictation carries a recognition prompt naming "Vox Control" and "Hey Carl"
+  ("Hey Vox" for an agent with no name), ahead of your **Names and jargon**.
+  whisper.cpp models use it. Parakeet and Moonshine ignore prompts altogether.
+- **Also heard as.** The spellings your engine writes for the name, which
+  you add in Settings → AI agent.
+- **A looser match for "Vox".** At the start of a dictation the keyboard
+  also accepts a garbled "Hey Vox" or "Vox Control": "hey" (or "hay") and
+  any one word, a short word that sounds like "vox" before "control", and
+  run-together forms such as "Hayvox" or "Boxcontrol". Because that is loose,
+  it only counts when a sending word and the agent's name follow at once:
+  "Hey Vaughn, tell Carl …" is sent, "Hey Sam, Carl is down" and "Hey Sam,
+  stop" are typed.
 
-If your engine writes something these rules miss, the fix is to add those
-words to `AgentCommand.kt` (`afterGarbledWakeWord`) with a test.
+The name is the server's when the agent is behind your server: if the server
+calls its agent something else, that is the name to say. The keyboard learns
+a new name the next time it asks the server (when it opens, at most every 15
+seconds). A hosted agent is called what you type in **What you call it**.
 
-The name is the server's: if the server calls its agent something else, that
-is the name to say. The keyboard learns a new name the next time it asks the
-server (when it opens, at most every 15 seconds).
-
-These rules are `AgentCommand` in `core`, and they are the desktop app's rules
-(`agent_command.rs` in VoxCtrl's `voxctrl-routing` crate) with the same test
-cases. See [Keeping in Sync with VoxCtrl](./sync-with-voxctrl.md).
+All of these rules are VoxCtrl's `voxctrl-commands` crate: the same code the
+desktop app runs, built into the keyboard. See
+[Voice commands](./voice-commands.md).
 
 ## What you see
 
@@ -175,7 +190,7 @@ A panel appears above the bar:
 | **HERMES IS WORKING**, with a line such as `terminal: ls /backups` | The agent is using a tool |
 | **HERMES** and text | The reply, as it arrives. It is spoken a sentence at a time |
 | **HERMES ASKS TO RUN** (amber), a command | An approval: see below |
-| **HERMES** (green), "Your reply goes to Hermes", a draining line | The reply window is open |
+| **CARL** (green), "Your reply goes to Carl", a draining line | The reply window is open |
 | **HERMES · PROBLEM** (amber) | What went wrong, for a few seconds |
 | **HERMES IS WRITING** and text | Text for the field, as it arrives. It is not spoken |
 | **TYPED FROM HERMES** (green), a draining line | The text went into the field; double-tap the mic to change it |
@@ -194,7 +209,7 @@ shows and is spoken. Putting the phone-assistant sheet away does the same.
 **Stop** silences the rest of the reply too, not only the sentence being
 spoken, and keeps the panel; the reply window opens when the reply is in.
 
-While a turn is running the microphone button reads "Hermes is replying" with
+While a turn is running the microphone button reads "Carl is replying" with
 `Stop`; tapping it stops the speech, and a second tap stops the run.
 
 With **Show replies in a floating bubble** on, the same panel floats near the
@@ -221,8 +236,8 @@ When the reply has been spoken, the **reply window** opens for 15 seconds (a
 setting). So that it cannot be mistaken for ordinary dictation:
 
 - the microphone button turns green, with a microphone on a green disc, and
-  reads **Reply to Hermes**;
-- the panel reads **Your reply goes to Hermes**, with a line that drains as
+  reads **Reply to Carl**;
+- the panel reads **Your reply goes to Carl**, with a line that drains as
   the window runs out;
 - while you record a reply the button stays green, and nothing is shown in the
   text field, not even live text.
@@ -230,7 +245,7 @@ setting). So that it cannot be mistaken for ordinary dictation:
 Tap the microphone and speak: it goes to the agent. Starting to record holds
 the window open until that recording is dealt with. **Type normally** closes
 the window at once; so does letting it run out. After that, dictation is typed
-again, and "Hey Vox, reply to Hermes …" still reaches the conversation.
+again, and "Hey Carl, …" or "Vox Control, reply to Carl …" still reaches the conversation.
 
 Outside the reply window and agent mode, a dictation that starts with the wake
 word and is not for the agent is typed (with the wake word, since the keyboard
@@ -252,7 +267,8 @@ Settings → **AI agent**:
 | Setting | Default | |
 |---|---|---|
 | Agent | The agent on my VoxCtrl server | Or **A hosted agent**, with its address, key and the name you call it: see [Hosted agents](#hosted-agents) |
-| Agent commands | On | Only matters when there is an agent. Off, "Hey Vox, send this to Hermes" is typed like anything else |
+| Agent commands | On | Only matters when there is an agent. Off, "Hey Carl, …" is typed like anything else |
+| Also heard as | Empty | Other spellings your speech engine writes for the agent's name, separated by commas ("Karl" for Carl); "Hey" and any of them wakes the agent too. Saved as you type |
 | Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
 | Reply window (seconds) | 15 | 0 turns the reply window off |
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
@@ -276,7 +292,7 @@ tap Set up. The format is in
 |---|---|
 | Address | The service's address. `https://` is added when no scheme is typed, and `/v1` when there is no path |
 | Key | Your key for the service: a static key, or an access token such as a tester's from the VoxCtrl dashboard. Kept encrypted on the phone, like the server's API key |
-| What you call it | The name you say ("Hey Vox, tell …") and the panel shows. Default **Agent**, so "Hey Vox, ask the agent …" works. Saved as you type: the keyboard's "Hold for …" and the agent's replies use the new name at once, even with the keyboard already open |
+| What you call it | The name you wake it with ("Hey Carl, …"), the name it answers to when asked, and the name the panel shows. Empty means **Vox**, so "Hey Vox, …" works. (Before 0.17.0 the default was **Agent**; that saved default is cleared once.) Each turn tells the agent this name. Saved as you type: the keyboard's "Hold for …" and the agent's replies use the new name at once, even with the keyboard already open |
 
 **Save and test** first checks what can be checked on the phone (an address
 and a key are there, the address is a web address, the key has no spaces),
@@ -340,9 +356,9 @@ The wire details are in [Server Protocol](./protocol.md#hosted-agents).
  tap … tap
     │
     ▼
- POST /v1/audio/transcriptions ──▶ "Hey Vox, send this to Hermes: …"
+ POST /v1/audio/transcriptions ──▶ "Hey Carl, what's on my calendar?"
     │
-    ▼  AgentCommand.parse (core)
+    ▼  AgentCommand.parse (core) → libvoxcommands (voxctrl-commands)
  POST /v1/agent/turns ──▶ events: started, tool, delta, approval, done
     │                                    │
     │ each whole sentence                ▼

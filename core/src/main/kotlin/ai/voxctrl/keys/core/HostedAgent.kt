@@ -18,7 +18,7 @@ import java.security.SecureRandom
 class HostedAgent(
     private val client: ServerClient,
     private val sessions: HostedSessions,
-    /** What the user calls it ("Hey Vox, tell …"): the service has no name of its own for the phone. */
+    /** What the user calls it ("Hey Carl, …"; blank: Vox): the agent is told this name on every turn. */
     private val name: String,
     /** What this phone can do when asked ([LocalTarget]); names and descriptions only, never commands. */
     private val localTargets: List<LocalTarget> = emptyList(),
@@ -56,7 +56,8 @@ class HostedAgent(
         onEvent: (AgentEvent) -> Boolean,
     ): AgentEvent.Done {
         val (sessionId, fresh) = sessions.forTurn(newConversation)
-        val (composed, instructions) = HostedPrompt.compose(input, delivery, fieldAccess, context)
+        val (composed, plain) = HostedPrompt.compose(input, delivery, fieldAccess, context)
+        val instructions = HostedPrompt.named(name, plain)
         val targets = if (localActions) localTargets else emptyList()
         val runId = try {
             client.runCreate(RunsApi.runBody(composed, sessionId, instructions, targets), RunsApi.newIdempotencyKey())

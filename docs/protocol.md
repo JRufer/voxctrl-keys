@@ -148,7 +148,7 @@ does not use chunked transfer).
 | Field | Sent | Value |
 |---|---|---|
 | `response_format` | Always | `json` |
-| `prompt` | When **Names and jargon** is not empty, and always while commands for the agent are on | Without an agent: that setting, as typed. With one: a sentence naming the wake phrases ("VoxCtrl", "Vox Control", "Hey Vox") and the agent, then `Vocabulary:` and the setting's words, capped at 600 characters (`RecognitionPrompt`). The assistant sheet sends the setting as typed |
+| `prompt` | When **Names and jargon** is not empty, and always while commands for the agent are on | Without an agent: that setting, as typed. With one: the desktop app's sentence naming the wake phrases ("Vox Control" and "Hey" with the agent's name, "Hey Vox" for an agent with no name; `voxctrl-commands` `recognition_opening`), then `Vocabulary:` and the setting's words, capped at 600 characters (`RecognitionPrompt`). The assistant sheet sends the setting as typed |
 | `language` | When **Language** is not empty | That setting |
 | `file` | Always, last | The recording. `filename="dictation.wav"`, `Content-Type: audio/wav` |
 
@@ -499,6 +499,10 @@ header (a retry never runs a turn twice) and
   `REWRITE_INSTRUCTIONS`, field-access instructions and field context), so
   typing into the field, `[[type]]`, `[[rewrite]]` and "finish this for me"
   work exactly as through a VoxCtrl server.
+- `instructions` open with the sentence that tells the agent its name
+  ("Your name is Carl. … When asked your name, say Carl."; `voxctrl-commands`
+  `identity_instructions`), as the desktop app's `turn_instructions` does:
+  **What you call it**, or Vox when that is empty (0.17.0).
 - `local_targets` (names and descriptions, never commands) is sent only when
   the service lists `local_actions`.
 
