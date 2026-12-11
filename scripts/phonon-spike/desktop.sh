@@ -41,7 +41,7 @@ import json, sys
 for line in open("voices.jsonl"):
     v = json.loads(line)
     if v.get("language") == "en":
-        print("\t".join([v["name"], v.get("locale", ""), v.get("gender", ""), v.get("description", "").replace("\t", " ")]))
+        print("\t".join([v["name"], v.get("locale") or "", v.get("gender") or "character", (v.get("description") or "").replace("\t", " ")]))
 ' > en-voices.tsv
 cp en-voices.tsv "$out/voices/voices.tsv"
 "$ptts" -m model --quant q8_0 --lang en -o "$out/voices/00-default.wav" "$SENTENCE" > /dev/null 2>&1
