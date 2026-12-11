@@ -82,6 +82,30 @@ object Wav {
         return null
     }
 
+    /** Shorter than this, speech the server sent is too short to be a sentence (seconds). */
+    const val SHORTEST_SPEECH_SECONDS = 0.2
+
+    /** Below this peak (about -40 dBFS) the whole clip is silence, not speech. */
+    const val SILENT_PEAK = 328
+
+    /**
+     * True when speech the server sent holds nothing to hear: under
+     * [SHORTEST_SPEECH_SECONDS] long, or silent all through. A speech engine
+     * can answer that way for a voice it could not clone, and playing it
+     * would look like playback stopping at once with no reason given.
+     */
+    fun isEmptySpeech(pcm: Pcm): Boolean {
+        val frames = pcm.data.size / (2 * pcm.channels)
+        if (frames < SHORTEST_SPEECH_SECONDS * pcm.sampleRate) return true
+        var i = 0
+        while (i + 1 < pcm.data.size) {
+            val s = ((pcm.data[i + 1].toInt() shl 8) or (pcm.data[i].toInt() and 0xff)).toShort().toInt()
+            if (s >= SILENT_PEAK || s <= -SILENT_PEAK) return false
+            i += 2
+        }
+        return true
+    }
+
     private fun tag(bytes: ByteArray, at: Int): String =
         if (at + 4 <= bytes.size) String(bytes, at, 4, Charsets.ISO_8859_1) else ""
 
