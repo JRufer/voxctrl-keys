@@ -54,7 +54,7 @@ class SwipeInRealField {
 
     @Test
     fun swipeTypesAWord() {
-        val ime = "${context.packageName}/ai.voxctrl.keys.VoxKeyboardService"
+        val ime = "${context.packageName}/.VoxKeyboardService"
         // The workflow chooses the keyboard with adb (the instrumentation's shell cannot); this is a second try.
         val until = SystemClock.uptimeMillis() + 60_000
         while (!shell("settings get secure default_input_method").contains("VoxKeyboardService") && SystemClock.uptimeMillis() < until) {
