@@ -56,9 +56,10 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            for i in $(seq 1 15); do adb shell ime list -a -s | grep -q VoxKeyboardService && break; sleep 2; done
-            adb shell ime enable ai.voxctrl.keys/ai.voxctrl.keys.VoxKeyboardService
-            adb shell ime set ai.voxctrl.keys/ai.voxctrl.keys.VoxKeyboardService
+            for i in $(seq 1 60); do adb shell ime list -a -s | grep -q VoxKeyboardService && break; sleep 2; done
+            adb shell ime list -a -s
+            adb shell ime enable ai.voxctrl.keys/ai.voxctrl.keys.VoxKeyboardService || adb shell settings put secure enabled_input_methods "$(adb shell settings get secure enabled_input_methods | tr -d '\r'):ai.voxctrl.keys/ai.voxctrl.keys.VoxKeyboardService"
+            adb shell ime set ai.voxctrl.keys/ai.voxctrl.keys.VoxKeyboardService || adb shell settings put secure default_input_method ai.voxctrl.keys/ai.voxctrl.keys.VoxKeyboardService
             adb shell settings get secure default_input_method
             adb shell am instrument -w -e class ai.voxctrl.keys.SwipeInRealField ai.voxctrl.keys.test/androidx.test.runner.AndroidJUnitRunner | tee swipe.txt
             adb logcat -d -s AndroidRuntime:E VoxKeys:* SwipeInRealField:* System.err:W | tail -100
