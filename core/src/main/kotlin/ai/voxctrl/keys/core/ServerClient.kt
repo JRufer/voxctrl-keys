@@ -706,6 +706,66 @@ class ServerClient(
         return response.bytes
     }
 
+    // ── A VoxCtrl account (docs/protocol.md, "Accounts") ────────────────────
+    // This client's endpoint is the account server's `…/account`, and its key
+    // the session token once signed in: see [forAccount].
+
+    /** `POST /account/v1/login`. The password goes in this request only and is not kept. */
+    fun accountLogin(username: String, password: String, device: String): AccountReply {
+        val body = "{\"username\":${Json.quote(username.trim())},\"password\":${Json.quote(password)},\"device\":${Json.quote(device)}}"
+        val reply = AccountReply.parse(account("POST", "login", body))
+        if (reply.sessionToken == null) throw AccountException("The account server sent no session.")
+        return reply
+    }
+
+    /** `GET /account/v1/me`: who is signed in, with fresh credentials (a new agent token). */
+    fun accountMe(): AccountReply = AccountReply.parse(account("GET", "me", null))
+
+    /** `PUT /account/v1/me/agent-name`; answers the name as the account keeps it. */
+    fun accountSetAgentName(name: String): String {
+        val body = account("PUT", "me/agent-name", "{\"name\":${Json.quote(name)}}")
+        return (Json.parseObject(body)?.get("agent_name") as? String)?.trim() ?: name
+    }
+
+    /** `POST /account/v1/me/password`. The account's other sessions end. */
+    fun accountChangePassword(current: String, new: String) {
+        account("POST", "me/password", "{\"current\":${Json.quote(current)},\"new\":${Json.quote(new)}}")
+    }
+
+    /** `POST /account/v1/logout`: ends this session on the server. */
+    fun accountLogout() {
+        account("POST", "logout", "{}")
+    }
+
+    private fun account(method: String, path: String, body: String?): String {
+        val response = try {
+            send(
+                Endpoint.apiUrl(config.endpoint, path),
+                method,
+                true,
+                if (body == null) null else "application/json",
+                body?.toByteArray(Charsets.UTF_8),
+            )
+        } catch (e: ServerException) {
+            throw AccountException(
+                when (e.failure) {
+                    Failure.TIMEOUT -> "The account server didn't answer in time."
+                    Failure.NOT_CONFIGURED -> "The account server's address is not a valid address."
+                    else -> "Couldn't reach the account server. Check the address and your connection."
+                },
+            )
+        }
+        if (response.status in 200..299) return response.body
+        val message = ((Json.parseObject(response.body)?.get("error") as? Map<*, *>)?.get("message") as? String)
+            ?.trim()?.takeIf { it.isNotEmpty() }
+            ?: if (response.status == 404) {
+                "This server doesn't offer VoxCtrl accounts. Check the address."
+            } else {
+                "The account server answered HTTP ${response.status}."
+            }
+        throw AccountException(message, signedOut = response.status == 401 && !config.apiKey.isNullOrBlank())
+    }
+
     /**
      * A Runs API call: through the sealed session when the service uses one
      * (settled by [capabilities] on first use), else the plain `/v1` route.
@@ -1014,6 +1074,15 @@ class ServerClient(
             "The server's certificate is not the one this keyboard was paired with. If the server was " +
                 "reinstalled or its certificate replaced, paste its new pairing code. Otherwise something " +
                 "else is answering at this address."
+
+        /**
+         * A client for the account server at [server] (`https://host`, see
+         * [AccountRules.server]), signed in with [sessionToken] when there is one.
+         */
+        fun forAccount(server: String, sessionToken: String?) =
+            ServerClient(ServerConfig("${server.trimEnd('/')}/account", sessionToken, null), readTimeoutMs = ACCOUNT_READ_TIMEOUT_MS)
+
+        const val ACCOUNT_READ_TIMEOUT_MS = 20_000
 
         /** SHA-256 of a certificate's DER bytes, in lowercase hex: what a pairing code carries. */
         fun fingerprintOf(certificateDer: ByteArray): String =

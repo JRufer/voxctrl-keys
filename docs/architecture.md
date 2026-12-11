@@ -40,6 +40,7 @@ voxctrl-keys/
 │       ├── HostedPrompt.kt     # What a hosted agent is told: the desktop app's instructions, word for word
 │       ├── SealedSession.kt    # A hosted agent's end-to-end encrypted session: handshake, sealed requests and events
 │       ├── SetupLink.kt        # voxkeys://setup#vxsetup_…: a hosted agent (and server) in one link, read and checked
+│       ├── Account.kt          # A VoxCtrl account: its answers, what signing in changes and signing out gives back, renewal
 │       ├── VoxagentCrypto.kt   # voxagent-crypto's formats (HPKE X-Wing, XChaCha20-Poly1305), checked against its vectors
 │       ├── LocalModels.kt      # The on-device models: files, sizes, languages, published accuracy
 │       ├── ModelDownload.kt    # Fetching a model from Hugging Face: redirects checked, resume, size and SHA-256
@@ -66,6 +67,8 @@ voxctrl-keys/
         │   ├── AgentPanel.kt           # The agent's panel, shared by the bar, the bubble and the assistant sheet
         │   ├── ReplyBubble.kt          # The same panel floating over other apps
         │   ├── ReplyPlayer.kt          # Speech for a reply: fetched per sentence, played in order
+        │   ├── Accounts.kt             # Signing in and out of a VoxCtrl account, renewal, the agent's name to the account
+        │   ├── AccountSection.kt       # Settings → Account
         │   ├── AgentSection.kt         # Settings → AI agent (server or hosted agent, usage meter) and Phone assistant
         │   ├── LocalActions.kt         # What a hosted agent may do on the phone after a yes: copy to the clipboard
         │   ├── AssistantService.kt     # The three services that make the app selectable as the assistant

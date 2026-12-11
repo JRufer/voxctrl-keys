@@ -17,44 +17,53 @@
             android:textColor="@color/settings_text_0"
             android:textSize="15sp" />
         <TextView android:id="@+id/network_note" style="@style/SettingsBody" />
+        <!-- Signed in to an account that runs speech: the server is the account's. -->
+        <TextView android:id="@+id/server_managed_note" style="@style/SettingsBody" android:visibility="gone" />
     </LinearLayout>
 
-    <TextView style="@style/SettingsHeading" android:text="@string/server_pair_heading" />
-    <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
-        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/server_intro" />
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_pairing" android:text="@string/pairing_code" />
-        <EditText
-            android:id="@+id/edit_pairing"
-            style="@style/SettingsField"
-            android:hint="@string/pairing_hint"
-            android:importantForAutofill="no"
-            android:inputType="textVisiblePassword|textNoSuggestions" />
-        <LinearLayout style="@style/SettingsButtonRow">
-            <Button android:id="@+id/btn_pair" style="@style/SettingsButton" android:text="@string/pair" />
+    <!-- The user's own server: hidden while an account runs speech. -->
+    <LinearLayout
+        android:id="@+id/server_own"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView style="@style/SettingsHeading" android:text="@string/server_pair_heading" />
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+            <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/server_intro" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_pairing" android:text="@string/pairing_code" />
+            <EditText
+                android:id="@+id/edit_pairing"
+                style="@style/SettingsField"
+                android:hint="@string/pairing_hint"
+                android:importantForAutofill="no"
+                android:inputType="textVisiblePassword|textNoSuggestions" />
+            <LinearLayout style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_pair" style="@style/SettingsButton" android:text="@string/pair" />
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
 
-    <TextView style="@style/SettingsHeading" android:text="@string/server_manual_heading" />
-    <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_address" android:text="@string/address" />
-        <EditText
-            android:id="@+id/edit_address"
-            style="@style/SettingsField"
-            android:hint="@string/address_hint"
-            android:importantForAutofill="no"
-            android:inputType="textUri" />
+        <TextView style="@style/SettingsHeading" android:text="@string/server_manual_heading" />
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_address" android:text="@string/address" />
+            <EditText
+                android:id="@+id/edit_address"
+                style="@style/SettingsField"
+                android:hint="@string/address_hint"
+                android:importantForAutofill="no"
+                android:inputType="textUri" />
 
-        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_key" android:text="@string/api_key" />
-        <EditText
-            android:id="@+id/edit_key"
-            style="@style/SettingsField"
-            android:hint="@string/api_key_hint"
-            android:importantForAutofill="no"
-            android:inputType="textPassword" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_key" android:text="@string/api_key" />
+            <EditText
+                android:id="@+id/edit_key"
+                style="@style/SettingsField"
+                android:hint="@string/api_key_hint"
+                android:importantForAutofill="no"
+                android:inputType="textPassword" />
 
-        <LinearLayout style="@style/SettingsButtonRow">
-            <Button android:id="@+id/btn_test" style="@style/SettingsButton" android:text="@string/save_and_test" />
-            <Button android:id="@+id/btn_unpair" style="@style/SettingsButton" android:text="@string/remove_pairing" />
+            <LinearLayout style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_test" style="@style/SettingsButton" android:text="@string/save_and_test" />
+                <Button android:id="@+id/btn_unpair" style="@style/SettingsButton" android:text="@string/remove_pairing" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
