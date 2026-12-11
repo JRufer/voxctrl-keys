@@ -76,8 +76,16 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
     /** Called after anything the keyboard draws has changed. */
     var onChange: () -> Unit = {}
 
-    /** False in password and no-suggestion fields: letters are typed as they are, with no swipe or suggestions. */
+    /**
+     * False in password, email, web address and no-suggestion fields: tapped
+     * letters are typed as they are, with no suggestions, predictions or
+     * automatic capitals.
+     */
     var wordMode: Boolean = true
+        private set
+
+    /** Whether a swipe types a word: in every text field but a password's, word mode or not. */
+    var swipeMode: Boolean = true
         private set
     private var autoCaps: Boolean = true
 
@@ -94,11 +102,16 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
     /** When the space bar was last tapped, for a double tap's full stop. */
     private var lastSpaceTap = Long.MIN_VALUE / 2
 
-    val canSwipe get() = wordMode && decoder != null && page == Page.LETTERS
+    val canSwipe get() = swipeMode && decoder != null && page == Page.LETTERS
 
-    /** A new field: forget everything and take the field's preferences. */
-    fun startField(wordMode: Boolean, autoCaps: Boolean, page: Page = Page.LETTERS) {
+    /**
+     * A new field: forget everything and take the field's preferences.
+     * [swipe] is whether swiping types words there; a field may have it
+     * without [wordMode] (a web address bar), never the other way round.
+     */
+    fun startField(wordMode: Boolean, autoCaps: Boolean, page: Page = Page.LETTERS, swipe: Boolean = wordMode) {
         this.wordMode = wordMode
+        this.swipeMode = swipe || wordMode
         this.autoCaps = autoCaps
         this.page = page
         composing = ""
@@ -150,6 +163,12 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
                 if (shift == Shift.ONCE) shift = Shift.OFF
                 onChange()
                 return@batch
+            }
+            if (letter && source == Source.SWIPED) {
+                // As in word mode: a letter after a swiped word starts a new word.
+                editor.commit(composing)
+                editor.commit(" ")
+                clearComposing()
             }
             commitComposing()
             val typed = if (letter) applyShift(text) else text

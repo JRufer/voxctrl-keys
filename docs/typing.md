@@ -216,7 +216,8 @@ type is added to them, remembered or learned from.
 
 | Field | Typing keyboard |
 |---|---|
-| Passwords (all kinds), email addresses, web addresses, fields that ask for no suggestions | Letters type as they are: no underline, no swipe, no suggestions, no automatic capitals |
+| Passwords (all kinds) | Letters type as they are: no underline, no swipe, no suggestions, no automatic capitals |
+| Email addresses, web addresses (a browser's address bar), fields that ask for no suggestions | Tapped letters type as they are: no underline, no suggestions, no automatic capitals. Swiping still types words, with the swipe's other readings in the strip (before 0.15.2 a swipe here typed only its first letter) |
 | Numbers, phone numbers, dates and times | Opens on the symbols page, which has the digits |
 
 ## Typing and dictating together

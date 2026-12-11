@@ -389,6 +389,8 @@ class VoxKeyboardService : InputMethodService() {
             kind == InputType.TYPE_CLASS_DATETIME
         typist.startField(
             wordMode = !noWords,
+            // Swiping works in every text field but a password's, address bars included, as in other keyboards.
+            swipe = text && !private,
             autoCaps = text && !private,
             page = if (numbers) KeyboardLayout.Page.SYMBOLS else KeyboardLayout.Page.LETTERS,
         )

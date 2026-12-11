@@ -287,6 +287,34 @@ class TypistTest {
     }
 
     @Test
+    fun addressBarsSwipeWordsButTypeTappedLettersAsTheyAre() {
+        // A browser's address bar: no suggestions asked for, but swiping still types words.
+        typist.startField(wordMode = false, autoCaps = false, swipe = true)
+        assertTrue(typist.canSwipe)
+        assertTrue(swipe("hello"))
+        assertEquals("hello", field.composing)
+        assertEquals("hello", typist.suggestions.first())
+        // A tapped letter after it starts a new word, and types as it is.
+        type("ab")
+        assertEquals("hello ab", field.text)
+        assertEquals("", field.composing)
+        assertTrue(typist.suggestions.isEmpty())
+        // Space never becomes a full stop here.
+        typist.tapSpace(0)
+        typist.tapSpace(100)
+        assertEquals("hello ab  ", field.text)
+    }
+
+    @Test
+    fun aSwipeInAnAddressBarThenSpaceIsTheWordAndASpace() {
+        typist.startField(wordMode = false, autoCaps = false, swipe = true)
+        swipe("hello")
+        typist.tapSpace(0)
+        assertEquals("hello ", field.text)
+        assertTrue(typist.suggestions.isEmpty())
+    }
+
+    @Test
     fun symbolsAreTypedAtOnceAndDoNotSwipe() {
         typist.startField(wordMode = true, autoCaps = false)
         typist.changePage(Page.SYMBOLS)
