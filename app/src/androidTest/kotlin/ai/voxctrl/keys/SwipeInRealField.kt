@@ -54,10 +54,15 @@ class SwipeInRealField {
 
     @Test
     fun swipeTypesAWord() {
-        val ime = "${context.packageName}/ai.voxctrl.keys.VoxKeyboardService"
-        report("ime enable: ${shell("ime enable $ime")}")
-        report("ime set: ${shell("ime set $ime")}")
-        SystemClock.sleep(1000)
+        val ime = "${context.packageName}/.VoxKeyboardService"
+        // The workflow chooses the keyboard with adb (the instrumentation's shell cannot); this is a second try.
+        val until = SystemClock.uptimeMillis() + 60_000
+        while (!shell("settings get secure default_input_method").contains("VoxKeyboardService") && SystemClock.uptimeMillis() < until) {
+            shell("ime enable $ime")
+            shell("ime set $ime")
+            SystemClock.sleep(2000)
+        }
+        report("input methods: ${shell("ime list -a -s").replace('\n', ' ')}")
         report("default input method: ${shell("settings get secure default_input_method")}")
 
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
