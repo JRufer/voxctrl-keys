@@ -30,7 +30,8 @@ import java.util.concurrent.ExecutorService
  *
  * The server's agent keeps its address and key on the server. A hosted
  * agent's address and key are entered here (the key encrypted, see [Prefs]),
- * with its usage meter. See docs/agent.md and docs/assistant.md.
+ * with its usage meter. Either way, the agent's soul.md can be edited here
+ * ([SoulSection]). See docs/agent.md and docs/assistant.md.
  */
 class AgentSection(
     private val activity: Activity,
@@ -66,6 +67,9 @@ class AgentSection(
     /** What the last check found: why the agent can't be used, when it can't. */
     private var lastProblem: String? = null
 
+    /** The soul.md editor, filled from the agent once it answers. */
+    private val soul = SoulSection(activity, prefs, network)
+
     init {
         enabled.isChecked = prefs.agentEnabled
         enabled.setOnCheckedChangeListener { _, checked ->
@@ -80,6 +84,7 @@ class AgentSection(
             // What was known about the other agent no longer applies.
             prefs.agentName = ""
             lastProblem = null
+            soul.load(null)
             hostedUsage.visibility = View.GONE
             hostedResult.visibility = View.GONE
             refresh()
@@ -157,7 +162,10 @@ class AgentSection(
      */
     fun refresh(test: Boolean = false) {
         render()
-        if (!prefs.agentConfigured) return
+        if (!prefs.agentConfigured) {
+            soul.load(null)
+            return
+        }
         val backend = prefs.agentBackend(AgentConversation.SOURCE_KEYS, readTimeoutMs = 6_000)
         val hosted = prefs.agentHosted
         val address = prefs.hostedEndpoint
@@ -190,6 +198,7 @@ class AgentSection(
                     if (agent != null) prefs.rememberAgent(agent)
                     lastProblem = agent?.problem ?: problem
                     showUsage(usage)
+                    soul.load(if (agent?.available == true) backend else null)
                     render(reached = agent != null)
                     if (test && hosted) check?.let { showResult(it) }
                 }
@@ -198,6 +207,10 @@ class AgentSection(
             // The screen is closing.
         }
     }
+
+    /** A file chosen for the soul.md (the platform's activity results). True when it was ours. */
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean =
+        soul.onActivityResult(requestCode, resultCode, data)
 
     fun pause() {
         saveWindow()
@@ -219,6 +232,7 @@ class AgentSection(
         hostedUsage.visibility = View.GONE
         hostedResult.visibility = View.GONE
         lastProblem = null
+        soul.load(null)
         refresh()
     }
 

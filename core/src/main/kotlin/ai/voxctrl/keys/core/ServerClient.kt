@@ -686,6 +686,45 @@ class ServerClient(
             ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about usage could not be read.")
     }
 
+    /** A hosted agent's soul.md: `GET /v1/me/soul` (its default when the user has written none). */
+    fun soul(): AgentSoul {
+        requireUsable()
+        return soulFrom(hosted("GET", "me/soul"), "The agent")
+    }
+
+    /** Replaces it: `PUT /v1/me/soul`. Blank text goes back to the default. The next turn uses it. */
+    fun saveSoul(text: String, maxChars: Int): AgentSoul {
+        requireUsable()
+        return soulFrom(hosted("PUT", "me/soul", AgentSoul.body(text, maxChars)), "The agent")
+    }
+
+    /**
+     * The soul.md of the hosted agent behind this VoxCtrl server:
+     * `GET /v1/agent/soul` (VoxCtrl 1.0.23). The server's own key only; the
+     * agent is the server owner's.
+     */
+    fun agentSoul(): AgentSoul {
+        requireUsable()
+        return soulFrom(get(Endpoint.apiUrl(config.endpoint, "agent/soul"), withKey = true), "The VoxCtrl server")
+    }
+
+    /** Replaces it: `PUT /v1/agent/soul`. The agent checks the length. */
+    fun saveAgentSoul(text: String): AgentSoul {
+        requireUsable()
+        val body = AgentSoul.body(text, Int.MAX_VALUE).toByteArray(Charsets.UTF_8)
+        val response = send(Endpoint.apiUrl(config.endpoint, "agent/soul"), "PUT", true, "application/json", body)
+        return soulFrom(response, "The VoxCtrl server")
+    }
+
+    private fun soulFrom(response: Response, who: String): AgentSoul {
+        if (response.status == 404 || response.status == 405) {
+            throw ServerException(Failure.SERVER_ERROR, "$who is too old to keep a soul.md. Update it.")
+        }
+        if (response.status != 200) throw errorFor(response)
+        return AgentSoul.parse(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "$who's answer about the soul.md could not be read.")
+    }
+
     /**
      * The server's text-to-speech for [text]: `POST /v1/audio/speech`, a WAV
      * file back. With [agentVoice], in the voice the VoxCtrl desktop app

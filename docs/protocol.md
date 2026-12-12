@@ -61,6 +61,7 @@ this page (and probably the code) has a bug. See
 | `DELETE /v1/voices/{name}` | Yes, plus client id | Removing one | 200; 404 is not an error |
 | `GET /v1/agent/voice` | Yes | Which reply voice is set | `shared` (boolean), `engine`, `voice` (strings or null) |
 | `PUT` / `DELETE /v1/agent/voice` | Yes (plus client id for an uploaded voice) | Picking a reply voice, or going back to the default | 200. With a per-user key, 403 from a server before 1.0.16 |
+| `GET` / `PUT /v1/agent/soul` | Yes | The soul.md editor in Settings → AI agent, for the hosted agent behind the server (VoxCtrl 1.0.23) | `soul` (string), `default` (boolean), `updated_at`, `max_chars`. `PUT` sends `{"soul"}` (blank: the default). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
 
 With a hosted agent chosen, agent turns go to that service instead, and the
 `/v1/agent/*` routes are not used; see [Hosted agents](#hosted-agents).
@@ -482,9 +483,16 @@ when there is no path.
 | `POST /v1/runs/{run}/approval` | Answering an approval | 2xx |
 | `POST /v1/runs/{run}/tool_result` | Reporting a local action | 2xx |
 | `GET /v1/me/usage` | The usage meter in the settings | Any of `plan`, `period_start`, `period_end`, `turns`/`searches`/`fetches` as `{used, limit, remaining}`, `skills_max`; missing parts are left out |
+| `GET /v1/me/soul` | Filling the soul.md editor (0.19.0) | `soul` (string, the service's default while `default` is true), `updated_at`, `max_chars` (4,000 if missing). 404 or 405: "too old to keep a soul.md" |
+| `PUT /v1/me/soul` | Reload soul.md | Body `{"soul": "…"}` (Windows line ends sent as `\n`; blank goes back to the default); answers the same shape. Longer than `max_chars` (trimmed, in code points) is refused on the phone, before sending |
 
 "Done with …" does not call the service: the next turn simply starts a new
 `session_id`.
+
+**soul.md.** The service keeps one soul.md per account (voxagent design doc
+Section 7.3.1) and reads it on every turn, so a saved change shapes the very
+next reply; the keyboard keeps no copy. It is shared with the VoxCtrl desktop
+app, which edits the same one.
 
 **Starting a turn.** `POST /v1/runs` with an `Idempotency-Key: voxctrl-<32 hex>`
 header (a retry never runs a turn twice) and

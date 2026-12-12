@@ -45,6 +45,12 @@ interface AgentBackend {
 
     /** The plan's allowance, for the usage meter; null when this kind of agent has none. */
     fun usage(): UsageMeter?
+
+    /** The user's soul.md, for the editor in Settings → Agent. Throws [ServerException] when the agent keeps none. */
+    fun soul(): AgentSoul
+
+    /** Saves an edited soul.md (blank: the default). The agent's next turn uses it. */
+    fun saveSoul(text: String, maxChars: Int): AgentSoul
 }
 
 /** The agent behind the user's VoxCtrl server. [source] is `keys` or `assistant`. */
@@ -71,4 +77,9 @@ class ServerAgent(private val client: ServerClient, private val source: String) 
     override fun end() = client.agentEnd()
 
     override fun usage(): UsageMeter? = null
+
+    // The server passes these on to its hosted agent; a Hermes behind it has none and says so.
+    override fun soul(): AgentSoul = client.agentSoul()
+
+    override fun saveSoul(text: String, maxChars: Int): AgentSoul = client.saveAgentSoul(text)
 }

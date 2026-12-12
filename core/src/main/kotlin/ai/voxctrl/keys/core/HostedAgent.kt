@@ -138,6 +138,10 @@ class HostedAgent(
 
     override fun usage(): UsageMeter? = client.usage()
 
+    override fun soul(): AgentSoul = client.soul()
+
+    override fun saveSoul(text: String, maxChars: Int): AgentSoul = client.saveSoul(text, maxChars)
+
     private fun keyRefused(e: ServerException) = ServerException(
         Failure.UNAUTHORIZED,
         "$name did not accept the key" + (e.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "."),

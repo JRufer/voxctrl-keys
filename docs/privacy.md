@@ -96,7 +96,9 @@ What goes to the service:
 - a random conversation id, kept in memory only, and the one local action the
   phone offers (copy to clipboard), by name;
 - your yes or no to its approvals, and whether a local action you approved
-  worked.
+  worked;
+- your soul.md, only when you tap **Reload soul.md** (from 0.19.0). The
+  service keeps it with your account; the phone keeps no copy.
 
 The key is stored encrypted with a key held in the Android Keystore, like the
 server's API key, and is not backed up. The service keeps the conversation

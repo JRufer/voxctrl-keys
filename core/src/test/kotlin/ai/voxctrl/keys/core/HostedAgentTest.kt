@@ -23,6 +23,9 @@ class HostedAgentTest {
     private var server: HttpServer? = null
     private val seen = Collections.synchronizedList(mutableListOf<Seen>())
 
+    /** The stand-in's saved soul.md; null is its default. */
+    private var soul: String? = null
+
     private data class Seen(val method: String, val path: String, val headers: Map<String, String?>, val body: String)
 
     @After
@@ -75,6 +78,21 @@ class HostedAgentTest {
                 path.endsWith("/tool_result") -> ex.reply(200, """{"ok":true}""")
                 else -> ex.reply(200, status)
             }
+        }
+        http.createContext("/v1/me/soul") { ex ->
+            if (!ex.record()) return@createContext
+            if (ex.requestMethod == "PUT") {
+                soul = (Json.parseObject(seen.last().body)!!["soul"] as String).trim().ifEmpty { null }
+            }
+            val now = soul
+            ex.reply(
+                200,
+                if (now == null) {
+                    """{"soul":"# Soul\n\n- Be brief.","default":true,"updated_at":null,"max_chars":4000}"""
+                } else {
+                    """{"soul":${Json.quote(now)},"default":false,"updated_at":"2026-12-11T10:00:00Z","max_chars":4000}"""
+                },
+            )
         }
         http.createContext("/v1/me/usage") {
             if (it.record()) {
@@ -281,6 +299,37 @@ class HostedAgentTest {
         } catch (e: ServerException) {
             assertEquals(Failure.SERVER_ERROR, e.failure)
         }
+    }
+
+    @Test
+    fun `the soul md is read, saved, and refused here when too long`() {
+        val agent = start()
+        val first = agent.soul()
+        assertTrue(first.isDefault)
+        assertEquals("# Soul\n\n- Be brief.", first.text)
+        assertNull(first.updatedAt)
+        val saved = agent.saveSoul("Answer like a lighthouse keeper.", first.maxChars)
+        assertFalse(saved.isDefault)
+        assertEquals("2026-12-11T10:00:00Z", saved.updatedAt)
+        val put = seen.last { it.path == "/v1/me/soul" }
+        assertEquals("PUT", put.method)
+        assertEquals("Bearer $key", put.headers["Authorization"])
+        assertEquals("""{"soul":"Answer like a lighthouse keeper."}""", put.body)
+        assertEquals("Answer like a lighthouse keeper.", agent.soul().text)
+
+        // Too long never leaves the phone; the count is what the agent counts.
+        val before = seen.size
+        try {
+            agent.saveSoul("x".repeat(41), 40)
+            fail()
+        } catch (e: ServerException) {
+            assertTrue(e.message!!.contains("41 characters; the most is 40"))
+        }
+        assertEquals(before, seen.size)
+        assertEquals(3, AgentSoul.length("  é\r\n😀 "))
+        assertTrue(agent.saveSoul("", 4000).isDefault)
+        assertNull(AgentSoul.parse("""{"error":"x"}"""))
+        assertEquals(AgentSoul.DEFAULT_MAX_CHARS, AgentSoul.parse("""{"soul":"x"}""")!!.maxChars)
     }
 
     @Test
