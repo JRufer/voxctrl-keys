@@ -8,6 +8,7 @@ import ai.voxctrl.keys.core.FieldMarker
 import ai.voxctrl.keys.core.FieldText
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.Speakable
+import ai.voxctrl.keys.core.StopPress
 import ai.voxctrl.keys.core.TurnDelivery
 import ai.voxctrl.keys.core.UsageUpdate
 import android.content.Context
@@ -118,7 +119,6 @@ class AgentConversation(
     private var runId: String? = null
     private var approval: AgentEvent.Approval? = null
     private var replyText: String? = null
-    private var stops = 0
     private var closing: Runnable? = null
 
     /** The turn told to stop talking: nothing more of it is spoken. */
@@ -391,7 +391,6 @@ class AgentConversation(
         rewriting = null
         replyText = null
         replyOpen = false
-        stops = 0
         show(AgentUi.Sent(name))
         localAction = null
         val backend = prefs.agentBackend(source, TURN_READ_TIMEOUT_MS)
@@ -714,15 +713,20 @@ class AgentConversation(
 
     /**
      * Stops the speech, and the rest of this turn's reply is not spoken
-     * either; asked again, or with nothing being spoken, stops the agent's run.
+     * either: the text keeps arriving on screen. Asked again, or with
+     * nothing to hear, stops the agent's run ([StopPress]).
      */
     fun stop() {
-        val wasSpeaking = player.speaking
-        if (busy) quietTurn = turn
-        player.stop()
-        stops++
+        val stage = when (ui) {
+            is AgentUi.Replying -> StopPress.Stage.REPLYING
+            is AgentUi.Writing -> StopPress.Stage.WRITING
+            is AgentUi.Approval -> StopPress.Stage.APPROVAL
+            else -> StopPress.Stage.WORKING
+        }
+        val silencesOnly = StopPress.silencesOnly(stage, player.speaking, quietTurn == turn, prefs.speakReplies)
+        silence()
         val run = runId
-        if (run != null && (!wasSpeaking || stops >= 2)) {
+        if (run != null && !silencesOnly) {
             val backend = prefs.agentBackend(source)
             controls.execute {
                 try {
@@ -731,6 +735,16 @@ class AgentConversation(
                 }
             }
         }
+    }
+
+    /**
+     * Stops the speech, and nothing more of this turn is spoken; everything
+     * else carries on as it was. A dictation beginning calls this, so the
+     * microphone does not record the agent talking.
+     */
+    fun silence() {
+        if (busy) quietTurn = turn
+        player.stop()
     }
 
     /** "Done with …": close everything and end the conversation with the agent. */

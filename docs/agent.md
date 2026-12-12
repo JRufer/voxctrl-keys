@@ -207,10 +207,19 @@ message carries on from it. An approval the agent asks for after that still
 shows and is spoken. Putting the phone-assistant sheet away does the same.
 
 **Stop** silences the rest of the reply too, not only the sentence being
-spoken, and keeps the panel; the reply window opens when the reply is in.
+spoken, and keeps the panel: the reply keeps arriving on screen, silently,
+and the reply window opens when it is in. A tap on the reply itself puts the
+panel away and silences it, like **×** (not while an approval or a rewrite
+waits for a yes or no).
 
 While a turn is running the microphone button reads "Carl is replying" with
-`Stop`; tapping it stops the speech, and a second tap stops the run.
+`Stop`. The first tap only silences the turn, even when it falls before the
+first sentence or between two; a second tap stops the agent's run. With
+nothing to hear (replies not read aloud, text for the field, an approval
+already read out) the first tap stops the run. Starting a dictation, by a
+tap or a hold, also silences whatever the agent is saying, so the microphone
+does not record it. This works the same for the phone's own voice and the
+server's.
 
 With **Show replies in a floating bubble** on, the same panel floats near the
 top of the screen over whatever app is open, and stays after the keyboard
