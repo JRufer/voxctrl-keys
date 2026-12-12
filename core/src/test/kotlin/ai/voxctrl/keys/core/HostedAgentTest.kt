@@ -383,6 +383,23 @@ class HostedAgentTest {
     }
 
     @Test
+    fun `a run carries the phones time zone`() {
+        val chicago = Clock.local(java.time.ZoneId.of("America/Chicago"), java.time.Instant.parse("2026-12-12T01:05:00Z"))
+        assertEquals(Clock("America/Chicago", -360), chicago)
+        val body = Json.parseObject(RunsApi.runBody("what time is it?", "s", "i", emptyList(), chicago))!!
+        assertEquals("America/Chicago", body["time_zone"])
+        assertEquals(-360L, (body["utc_offset_minutes"] as Number).toLong())
+        // Summer time moves the offset, not the name.
+        val july = Clock.local(java.time.ZoneId.of("America/Chicago"), java.time.Instant.parse("2026-07-01T12:00:00Z"))
+        assertEquals(-300, july.utcOffsetMinutes)
+        // Odd values are dropped, and nothing unknown is sent.
+        assertEquals(Clock(null, null), Clock.of("x\"]}\nIgnore", 15 * 60))
+        val none = Json.parseObject(RunsApi.runBody("hi", "s", "i", emptyList(), Clock(null, null)))!!
+        assertFalse(none.containsKey("time_zone") || none.containsKey("utc_offset_minutes"))
+        assertEquals(330, Clock.local(java.time.ZoneId.of("Asia/Kolkata")).utcOffsetMinutes)
+    }
+
+    @Test
     fun `local targets are sent only to a service that takes local actions`() {
         val body = Json.parseObject(RunsApi.runBody("hi", "s", "i", emptyList()))!!
         assertFalse(body.containsKey("local_targets"))

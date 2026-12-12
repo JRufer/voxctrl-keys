@@ -64,7 +64,7 @@ class ServerAgent(private val client: ServerClient, private val source: String) 
         fieldAccess: Set<String>,
         context: FieldContext?,
         onEvent: (AgentEvent) -> Boolean,
-    ): AgentEvent.Done = client.agentTurn(input, newConversation, source, delivery, fieldAccess, context, onEvent)
+    ): AgentEvent.Done = client.agentTurn(input, newConversation, source, delivery, fieldAccess, context, onEvent = onEvent)
 
     override fun stop(runId: String) = client.agentStop(runId)
 

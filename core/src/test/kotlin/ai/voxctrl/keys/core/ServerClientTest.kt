@@ -197,6 +197,10 @@ class ServerClientTest {
         assertEquals("keys", sent["source"])
         assertEquals(false, sent["new_conversation"])
         assertEquals("ab".repeat(16), seenClient)
+        // The phone's time zone goes with the turn, so the agent gets the person's time.
+        val clock = Clock.local()
+        assertEquals(clock.timeZone, sent["time_zone"])
+        assertEquals(clock.utcOffsetMinutes!!.toLong(), (sent["utc_offset_minutes"] as Number).toLong())
     }
 
     @Test
