@@ -16,7 +16,10 @@ class AgentPanel(
     val root: View,
     /** The panel's button: "Stop" while the agent works or speaks, otherwise "Type normally" or "Close". */
     private val onStop: () -> Unit,
-    /** The panel's button when it does not stop, and the × shown beside "Stop": puts the panel away. */
+    /**
+     * The panel's button when it does not stop, the × shown beside "Stop",
+     * and a tap on the panel itself: puts the panel away and silences it.
+     */
     private val onClose: () -> Unit,
     /** What the close button says when the reply window is open: the keyboard's is "Type normally". */
     private val closeLabel: Int = R.string.agent_type_normally,
@@ -123,6 +126,11 @@ class AgentPanel(
         // away without stopping the turn. An approval waits for an answer instead.
         close.visibility = if (stops && ui !is AgentUi.Approval) View.VISIBLE else View.GONE
         close.setOnClickListener { onClose() }
+        // A tap on the reply itself puts it away and silences it, like ×.
+        // An approval or a rewrite waits for its yes or no instead.
+        val waits = ui is AgentUi.Approval || ui is AgentUi.ConfirmRewrite
+        root.setOnClickListener(if (waits) null else View.OnClickListener { onClose() })
+        root.isClickable = !waits
         root.contentDescription = null
     }
 

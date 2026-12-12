@@ -35,6 +35,7 @@ voxctrl-keys/
 │       ├── FieldText.kt        # The agent's text as typed, and where a rewrite goes in the field
 │       ├── FieldMarker.kt      # The agent's [[type]] / [[rewrite]] markers on a reply
 │       ├── Speakable.kt        # A reply as speech: sentences as they complete, no markdown or code
+│       ├── StopPress.kt        # What a press of Stop does: silence the agent first, stop its run on the second
 │       ├── AgentBackend.kt     # Where agent turns go: ServerAgent (the VoxCtrl server's agent) or HostedAgent
 │       ├── HostedAgent.kt      # A hosted agent over the Runs API: runs, events, local actions, usage, sessions
 │       ├── HostedPrompt.kt     # What a hosted agent is told: the desktop app's instructions, word for word

@@ -153,6 +153,8 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
     private fun startListening() {
         if (recorder != null || busy) return
+        // Listening while the agent talks would record it.
+        conversation.silence()
         val session = ++generation
         val started = Recorder(
             onChunk = { _, level -> main.post { onChunk(session, level) } },

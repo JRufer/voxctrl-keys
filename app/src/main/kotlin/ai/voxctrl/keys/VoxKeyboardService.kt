@@ -549,6 +549,9 @@ class VoxKeyboardService : InputMethodService() {
             show(BarState.NeedsMic)
             return
         }
+        // The agent stops talking: the press means the user has something to
+        // say, and the mic would record the reply.
+        conversation.silence()
         val session = ++generation
         val started = Recorder(
             onChunk = { total, level -> main.post { onChunk(session, total, level) } },
