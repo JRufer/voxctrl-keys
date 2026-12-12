@@ -18,6 +18,14 @@
     <!-- To hand a downloaded, verified update to Android, which asks the user before installing it. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Reminders and timers the agent set: a notification when one is due (asked for on Android 13 and later). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- So a reminder goes off on time rather than minutes late. Android 13+ grants USE_EXACT_ALARM at install. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Alarms do not survive a restart: set the reminders' alarms again after one. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
 
     <!--
@@ -90,6 +98,16 @@
                 <action android:name="android.speech.RecognitionService" />
             </intent-filter>
         </service>
+
+        <!-- A reminder's alarm, the 15-minute check for new ones, and a restart. Not reachable by other apps. -->
+        <receiver
+            android:name=".ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Hears back from Android about an update handed to it. Not reachable by other apps. -->
         <receiver

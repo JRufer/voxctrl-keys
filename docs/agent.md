@@ -277,6 +277,27 @@ Settings → **AI agent**:
 The status line above them says whether there is an agent and what it is
 called.
 
+## Reminders and timers
+
+Ask the hosted VoxCtrl agent to "remind me at 5 to call mum" or to "set a 10
+minute timer for the pasta". If you don't say when, it asks. It keeps these as
+tasks with a due time. The phone shows a notification when one is due, with
+the alarm sound, and tapping it opens the settings (0.21.0).
+
+- The phone fetches the list after every turn, when the keyboard or the
+  settings open, and every 15 minutes. Each reminder gets its own alarm, so it
+  goes off on time even when the phone is idle. A reminder set from the
+  desktop app reaches the phone at the next fetch.
+- **Through your VoxCtrl server** the server passes on its hosted agent's
+  reminders (VoxCtrl 1.0.26). **Direct** to a hosted agent, the phone reads
+  its open tasks. Hermes sets none.
+- Android 13 and later asks once whether the app may show notifications.
+  Without that permission reminders are fetched but not shown; turn it on in
+  Android's settings for VoxCtrl Keys.
+- A reminder that came due while the phone was off is shown if it is at most
+  15 minutes late, otherwise not. The desktop app notifies too, so a reminder
+  can show on both.
+
 ## soul.md
 
 A soul.md tells the agent how to sound: its personality, tone and style, in

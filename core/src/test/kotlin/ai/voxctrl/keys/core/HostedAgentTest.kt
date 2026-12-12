@@ -94,6 +94,16 @@ class HostedAgentTest {
                 },
             )
         }
+        http.createContext("/v1/tasks") {
+            if (it.record()) {
+                val soon = java.time.Instant.now().plusSeconds(600).toString()
+                it.reply(
+                    if (it.requestURI.query == "status=open") 200 else 400,
+                    """{"tasks":[{"id":"t1","title":"Call mum","status":"open","due_at":"$soon","created_from":"chat"},
+                       {"id":"t2","title":"Buy milk","status":"open","created_from":"chat"}]}""",
+                )
+            }
+        }
         http.createContext("/v1/me/usage") {
             if (it.record()) {
                 it.reply(
@@ -330,6 +340,13 @@ class HostedAgentTest {
         assertTrue(agent.saveSoul("", 4000).isDefault)
         assertNull(AgentSoul.parse("""{"error":"x"}"""))
         assertEquals(AgentSoul.DEFAULT_MAX_CHARS, AgentSoul.parse("""{"soul":"x"}""")!!.maxChars)
+    }
+
+    @Test
+    fun `a hosted agents reminders are its open tasks with a due time`() {
+        val reminders = start().reminders()
+        assertEquals(listOf("t1"), reminders.map { it.id })
+        assertFalse(reminders[0].timer)
     }
 
     @Test

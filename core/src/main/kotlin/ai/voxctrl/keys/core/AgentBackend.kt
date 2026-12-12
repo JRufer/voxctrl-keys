@@ -51,6 +51,9 @@ interface AgentBackend {
 
     /** Saves an edited soul.md (blank: the default). The agent's next turn uses it. */
     fun saveSoul(text: String, maxChars: Int): AgentSoul
+
+    /** The reminders and timers still to come, soonest first. Throws [ServerException] when the agent sets none. */
+    fun reminders(): List<Reminder>
 }
 
 /** The agent behind the user's VoxCtrl server. [source] is `keys` or `assistant`. */
@@ -80,6 +83,8 @@ class ServerAgent(private val client: ServerClient, private val source: String) 
 
     // The server passes these on to its hosted agent; a Hermes behind it has none and says so.
     override fun soul(): AgentSoul = client.agentSoul()
+
+    override fun reminders(): List<Reminder> = client.agentReminders()
 
     override fun saveSoul(text: String, maxChars: Int): AgentSoul = client.saveAgentSoul(text)
 }

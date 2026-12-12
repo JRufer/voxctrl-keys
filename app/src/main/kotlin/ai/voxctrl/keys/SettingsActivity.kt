@@ -439,6 +439,24 @@ class SettingsActivity : Activity() {
         agent.refresh()
         account.resume()
         onDevice.attach(true)
+        reminders()
+    }
+
+    /**
+     * Fetches the agent's reminders and timers and, the first time the agent
+     * is on, asks Android 13+ for permission to notify when they are due.
+     */
+    private fun reminders() {
+        val p = Prefs(this)
+        if (!p.agentEnabled) return
+        ReminderAlarms.sync(this)
+        val store = getSharedPreferences("reminder_alarms", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ReminderAlarms.allowed(this) &&
+            !store.getBoolean("asked", false)
+        ) {
+            store.edit().putBoolean("asked", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+        }
     }
 
     // ── Account ───────────────────────────────────────────────────────────────
@@ -799,6 +817,7 @@ class SettingsActivity : Activity() {
         /** Set by the keyboard when it was tapped without microphone permission. */
         const val EXTRA_REQUEST_MIC = "request_mic"
         private const val REQUEST_MIC = 1
+        private const val REQUEST_NOTIFICATIONS = 2
         private const val STATE_PAGE = "page"
 
         /** Window width, in dp, from which home and the open page show side by side. */

@@ -406,6 +406,20 @@ per-user key always got the defaults. The keyboard names no engine or voice in
 the request itself. Only 16-bit PCM, mono or stereo, is
 played; anything else is skipped and the reply stays on screen.
 
+## Reminders
+
+From 0.21.0 the keyboard fetches the agent's reminders and timers and shows a
+notification when one is due (`ReminderAlarms`; `Reminder` in `core`):
+
+- **Hosted agent**: `GET /v1/tasks?status=open`. Every open task with a
+  `due_at` is a reminder; `created_from: "timer"` marks a countdown timer.
+- **VoxCtrl server**: `GET /v1/agent/reminders` (VoxCtrl 1.0.26), answering
+  `{"name", "reminders": [{"id", "title", "due_at", "timer"}]}`, the server's
+  own key only (VoxCtrl `docs/clients.md`, row 23). A `404` is an older server.
+
+Only reminders still to come or at most 15 minutes late are kept. Titles are
+reduced to plain text before they are shown.
+
 ## The current time
 
 From 0.20.0 every agent turn, to a VoxCtrl server or to a hosted agent, carries

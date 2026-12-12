@@ -140,6 +140,8 @@ class HostedAgent(
 
     override fun soul(): AgentSoul = client.soul()
 
+    override fun reminders(): List<Reminder> = client.reminders()
+
     override fun saveSoul(text: String, maxChars: Int): AgentSoul = client.saveSoul(text, maxChars)
 
     private fun keyRefused(e: ServerException) = ServerException(

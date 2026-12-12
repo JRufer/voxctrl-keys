@@ -150,6 +150,8 @@ class VoxKeyboardService : InputMethodService() {
         conversation =
             AgentConversation(this, prefs, AgentConversation.SOURCE_KEYS, ::onAgentState, TextField(), ::onAgentTyped)
         haptics = Haptics(this, prefs)
+        // Reminders set from another device get their alarms here too.
+        if (prefs.agentEnabled) ReminderAlarms.sync(this)
         typist.onChange = { bar?.refreshTyping() }
         // About 50,000 words, 140,000 pairs and 41,000 misspellings: read off the main thread so the keyboard appears at once.
         Thread({
