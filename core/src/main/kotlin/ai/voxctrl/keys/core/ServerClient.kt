@@ -503,6 +503,8 @@ class ServerClient(
         fieldAccess: Set<String> = emptySet(),
         /** On a spoken or type turn, the field's text: context for "finish this for me" (VoxCtrl 1.0.4). */
         context: FieldContext? = null,
+        /** The phone's time zone: the agent is told the person's time, not the server's (VoxCtrl 1.0.25). */
+        clock: Clock = Clock.local(),
         onEvent: (AgentEvent) -> Boolean,
     ): AgentEvent.Done {
         requireUsable()
@@ -516,7 +518,7 @@ class ServerClient(
             ",\"field\":{\"text\":${Json.quote(context.text)},\"cursor\":${context.cursor.coerceAtLeast(0)}}"
         val access = if (fieldAccess.isEmpty()) "" else
             ",\"field_access\":[" + listOf("type", "rewrite").filter { it in fieldAccess }.joinToString(",") { Json.quote(it) } + "]"
-        val body = "{\"input\":${Json.quote(input)},\"new_conversation\":$newConversation,\"source\":${Json.quote(source)}$extra$access$field}"
+        val body = "{\"input\":${Json.quote(input)},\"new_conversation\":$newConversation,\"source\":${Json.quote(source)}$extra$access$field${clock.jsonFields()}}"
         var done: AgentEvent.Done? = null
         val status = stream(
             Endpoint.apiUrl(config.endpoint, "agent/turns"),

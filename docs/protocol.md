@@ -385,6 +385,11 @@ type, or only the replacement for `target`. The events are the same; `done`'s
 field's text is sent only for a rewrite, never from a password field, and is
 not kept by the keyboard. "Type that" sends nothing: it types the last reply.
 
+From 0.20.0 every turn also sends the phone's time zone,
+`"time_zone": "America/Chicago", "utc_offset_minutes": -360` (see [The current
+time](#the-current-time)). A server from 1.0.25 tells the agent the time there,
+not the server's own; an older one ignores both.
+
 **`POST /v1/agent/turns/{run}/approval`** sends
 `{"approve": true, "request_id": "…", "generation": 3}`, with `request_id` and
 `generation` exactly as the `approval` event gave them and left out when they
@@ -400,6 +405,18 @@ per-user key the reply voice is that key's own (server 1.0.16); before 1.0.16 a
 per-user key always got the defaults. The keyboard names no engine or voice in
 the request itself. Only 16-bit PCM, mono or stereo, is
 played; anything else is skipped and the reply stays on screen.
+
+## The current time
+
+From 0.20.0 every agent turn, to a VoxCtrl server or to a hosted agent, carries
+the phone's time zone (`Clock` in `core`): `time_zone`, its IANA name, and
+`utc_offset_minutes`, minutes east of UTC at that moment (so summer time is
+already counted). The agent is told the date and time there, and can answer
+"what time is it?" and set due times. A name that is not a plain IANA name
+(letters, digits, `/`, `_`, `+`, `-`, at most 64 characters) or an offset
+beyond ±14 hours is left out. These are the same two fields the VoxCtrl
+desktop app sends (VoxCtrl `docs/clients.md`, row 22). Additive: the
+protocol revision stays 1.
 
 ## Reply voice
 
@@ -517,6 +534,9 @@ header (a retry never runs a turn twice) and
   **What you call it**, or Vox when that is empty (0.17.0).
 - `local_targets` (names and descriptions, never commands) is sent only when
   the service lists `local_actions`.
+- `time_zone` and `utc_offset_minutes`, the phone's time zone (0.20.0; see
+  [The current time](#the-current-time)). The agent puts the current time
+  with the input, so `instructions` stay the same from turn to turn.
 
 **Events.** Each `data:` line is a JSON object with `event` and `seq`. The
 keyboard keeps the last `seq` and, if the stream drops, reconnects up to twice

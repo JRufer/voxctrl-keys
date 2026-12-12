@@ -348,11 +348,19 @@ object RunsApi {
     /** `voxctrl-<32 hex>`, as the desktop app sends. */
     fun newIdempotencyKey(): String = "voxctrl-" + randomHex(16)
 
-    fun runBody(input: String, sessionId: String, instructions: String, targets: List<LocalTarget>): String {
+    fun runBody(
+        input: String,
+        sessionId: String,
+        instructions: String,
+        targets: List<LocalTarget>,
+        /** The phone's time zone, so the agent is told the time where the person is. */
+        clock: Clock = Clock.local(),
+    ): String {
         val body = StringBuilder()
         body.append("{\"input\":").append(Json.quote(input))
         body.append(",\"session_id\":").append(Json.quote(sessionId))
         body.append(",\"instructions\":").append(Json.quote(instructions))
+        body.append(clock.jsonFields())
         if (targets.isNotEmpty()) {
             body.append(",\"local_targets\":[")
             targets.forEachIndexed { i, t ->
