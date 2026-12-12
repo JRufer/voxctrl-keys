@@ -473,10 +473,11 @@ class SettingsActivity : Activity() {
         if (managed) note.text = getString(R.string.account_managed_server, Endpoint.displayName(prefs.accountServer))
     }
 
-    /** A WAV file chosen for a reply voice (the platform's activity results; this app has no AndroidX Activity). */
+    /** A WAV file chosen for a reply voice, or a soul.md file (the platform's activity results; this app has no AndroidX Activity). */
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (!replyVoice.onActivityResult(requestCode, resultCode, data) &&
-            !phoneVoice.onActivityResult(requestCode, resultCode, data)
+            !phoneVoice.onActivityResult(requestCode, resultCode, data) &&
+            !agent.onActivityResult(requestCode, resultCode, data)
         ) {
             super.onActivityResult(requestCode, resultCode, data)
         }

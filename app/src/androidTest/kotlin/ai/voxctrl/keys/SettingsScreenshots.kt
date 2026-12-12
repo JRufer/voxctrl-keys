@@ -286,6 +286,8 @@ class SettingsScreenshots {
                 """{"available":true,"custom_voices":true,"engines":[{"id":"kokoro","name":"Kokoro","voices":["af_heart","am_adam"],"custom_voices":false},{"id":"pocket","name":"Pocket-TTS","voices":["alba"],"custom_voices":true}]}"""
             path.endsWith("/v1/voices") -> """{"voices":[{"name":"My voice","fingerprint":"0123456789abcdef"}]}"""
             path.endsWith("/v1/agent/voice") -> """{"shared":true,"engine":"kokoro","voice":"af_heart"}"""
+            path.endsWith("/v1/agent/soul") || path.endsWith("/v1/me/soul") ->
+                """{"soul":"# Soul\n\n- Be accurate and brief. Prefer short, plain sentences.\n- Be warm and direct.","default":true,"updated_at":null,"max_chars":4000}"""
             path.endsWith("/v1/agent") ->"""{"available":true,"name":"Hermes","deliver":["type","rewrite"]}"""
             else -> null
         }

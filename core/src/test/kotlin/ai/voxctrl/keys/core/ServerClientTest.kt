@@ -34,6 +34,9 @@ class ServerClientTest {
     private var seenPurpose: String? = null
     private var seenClient: String? = null
 
+    /** The soul.md the stand-in server's hosted agent keeps; null is its default. */
+    private var serverSoul: String? = null
+
     /** The stand-in server's copy of each client's voice sample, as `voxctrl-server` 0.9.25 keeps them. */
     private val samples = mutableMapOf<String, ByteArray>()
 
@@ -118,6 +121,18 @@ class ServerClientTest {
             seenClient = it.requestHeaders.getFirst("X-VoxCtrl-Client")
             when {
                 path == "/v1/agent" -> it.reply(200, """{"available":true,"kind":"hermes","name":"Hermes"}""")
+                path == "/v1/agent/soul" -> {
+                    if (it.requestMethod == "PUT") serverSoul = (Json.parseObject(body)!!["soul"] as String).trim().ifEmpty { null }
+                    val soul = serverSoul
+                    it.reply(
+                        200,
+                        if (soul == null) {
+                            """{"soul":"# Soul","default":true,"updated_at":null,"max_chars":4000}"""
+                        } else {
+                            """{"soul":${Json.quote(soul)},"default":false,"updated_at":"2026-12-11T10:00:00Z","max_chars":4000}"""
+                        },
+                    )
+                }
                 path == "/v1/agent/turns" -> {
                     seenAgentBodies.add(body)
                     val events = ": open\n\n" +
@@ -231,6 +246,20 @@ class ServerClientTest {
     }
 
     @Test
+    fun theSoulOfTheServersAgentPassesThrough() {
+        val agent = ServerAgent(ServerClient(ServerConfig(plainServer(), key, null)), "keys")
+        val first = agent.soul()
+        assertTrue(first.isDefault)
+        assertEquals("# Soul", first.text)
+        assertEquals(4000, first.maxChars)
+        val saved = agent.saveSoul("Talk like a\r\nship's captain.", first.maxChars)
+        assertFalse(saved.isDefault)
+        assertEquals("Talk like a\nship's captain.", serverSoul)
+        assertEquals("Talk like a\nship's captain.", agent.soul().text)
+        assertTrue(agent.saveSoul("  ", 4000).isDefault)
+    }
+
+    @Test
     fun aServerWithoutAnAgentSaysSoAndSpeechComesBackAsWav() {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         http.createContext("/v1/agent") { it.reply(404, "{}") }
@@ -238,6 +267,7 @@ class ServerClientTest {
         try {
             val none = ServerClient(ServerConfig("http://127.0.0.1:${http.address.port}/v1", key, null))
             assertEquals(AgentStatus(false, ""), none.agentStatus())
+            assertTrue(failureOf { none.agentSoul() }.message!!.contains("too old to keep a soul.md"))
         } finally {
             http.stop(0)
         }

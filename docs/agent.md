@@ -272,9 +272,34 @@ Settings → **AI agent**:
 | Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
 | Reply window (seconds) | 15 | 0 turns the reply window off |
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
+| soul.md | The agent's own | How the agent sounds: see [soul.md](#soulmd). Shown once the agent answers |
 
 The status line above them says whether there is an agent and what it is
 called.
+
+## soul.md
+
+A soul.md tells the agent how to sound: its personality, tone and style, in
+plain words or Markdown. The hosted VoxCtrl agent keeps one per account, so
+the VoxCtrl desktop app and the phone edit the same one, and reads it on
+every turn.
+
+Settings → **AI agent** → **soul.md** opens with the soul.md the agent uses
+now: its default ("The agent's default" under the box) until you write your
+own. Edit it in the box, or tap **Open file** to fill the box from a `.md` or
+text file. As soon as the box differs from the one in use, **Reload soul.md**
+and **Discard** appear, with "Not in use yet" under them. Tap **Reload
+soul.md** and the next question you ask uses it ("Reloaded. Your next
+question to Carl uses it."). **Discard** puts the one in use back. **Use
+default** empties the box, and Reload then goes back to the agent's default.
+
+It may be up to 4,000 characters (the count is under the box; Reload is off
+while it is longer). It cannot change the agent's name (that is **What you
+call it**), its tools or its safety rules, and replies still fit being
+spoken or typed into a field. With the agent behind your VoxCtrl server, the
+server passes it on (VoxCtrl 1.0.23 or later); a Hermes there keeps no
+soul.md, and the box shows the server's reason instead. Nothing of it is kept
+on the phone.
 
 ## Hosted agents
 

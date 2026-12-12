@@ -450,6 +450,22 @@
     <string name="voice_your_voice">Only your voice</string>
     <string name="keyboard_layout_heading">On wide screens</string>
     <string name="keyboard_feel_heading">Touch feedback</string>
+    <string name="soul_heading">soul.md</string>
+    <string name="soul_intro">Tell your agent how to sound: its personality, tone and style, in plain words or Markdown. The agent keeps it with your account, so the VoxCtrl desktop app uses the same one. It cannot change the agent\'s name, tools or safety rules, and replies still fit being spoken or typed.</string>
+    <string name="soul_label">Your soul.md</string>
+    <string name="soul_loading">Asking the agent for its soul.md…</string>
+    <string name="soul_count">%1$s of %2$s characters</string>
+    <string name="soul_count_default">The agent\'s default · %1$s of %2$s characters</string>
+    <string name="soul_open_file">Open file</string>
+    <string name="soul_use_default">Use default</string>
+    <string name="soul_reload">Reload soul.md</string>
+    <string name="soul_discard">Discard</string>
+    <string name="soul_not_sent">Not in use yet. Tap Reload soul.md to send it to the agent.</string>
+    <string name="soul_reloaded">Reloaded. Your next question to %1$s uses it.</string>
+    <string name="soul_reloaded_default">Back to the default. Your next question to %1$s uses it.</string>
+    <string name="soul_failed">The agent could not be reached.</string>
+    <string name="soul_no_picker">No app on this phone can choose a file.</string>
+    <string name="soul_file_unreadable">That file could not be read, or it is too large for a soul.md.</string>
     <string name="agent_replies_heading">Replies</string>
 
     <!-- On this phone: transcription by a downloaded model (docs/on-device.md). -->
