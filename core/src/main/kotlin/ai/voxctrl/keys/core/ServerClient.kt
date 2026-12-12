@@ -688,6 +688,28 @@ class ServerClient(
             ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about usage could not be read.")
     }
 
+    /** A hosted agent's reminders and timers: its open tasks with a due time, `GET /v1/tasks?status=open`. */
+    fun reminders(): List<Reminder> {
+        requireUsable()
+        val response = hosted("GET", "tasks?status=open")
+        if (response.status != 200) throw errorFor(response)
+        return Reminder.fromTasks(response.body, System.currentTimeMillis())
+    }
+
+    /**
+     * The reminders and timers of the hosted agent behind this VoxCtrl server:
+     * `GET /v1/agent/reminders` (VoxCtrl 1.0.26). The server's own key only.
+     */
+    fun agentReminders(): List<Reminder> {
+        requireUsable()
+        val response = get(Endpoint.apiUrl(config.endpoint, "agent/reminders"), withKey = true)
+        if (response.status == 404) {
+            throw ServerException(Failure.SERVER_ERROR, "The VoxCtrl server is too old to pass on reminders. Update it.")
+        }
+        if (response.status != 200) throw errorFor(response)
+        return Reminder.fromServer(response.body, System.currentTimeMillis())
+    }
+
     /** A hosted agent's soul.md: `GET /v1/me/soul` (its default when the user has written none). */
     fun soul(): AgentSoul {
         requireUsable()

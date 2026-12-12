@@ -478,6 +478,8 @@ class AgentConversation(
             main.post {
                 if (mine != turn) return@post
                 runId = null
+                // The turn may have set or changed a reminder or a timer.
+                if (outcome is AgentEvent.Done && outcome.status == "completed") ReminderAlarms.sync(app)
                 approval = null
                 when {
                     outcome is AgentEvent.Done && outcome.status == "completed" && writing -> putInField(outcome.text)

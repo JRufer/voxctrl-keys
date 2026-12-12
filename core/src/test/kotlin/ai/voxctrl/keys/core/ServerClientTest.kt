@@ -121,6 +121,10 @@ class ServerClientTest {
             seenClient = it.requestHeaders.getFirst("X-VoxCtrl-Client")
             when {
                 path == "/v1/agent" -> it.reply(200, """{"available":true,"kind":"hermes","name":"Hermes"}""")
+                path == "/v1/agent/reminders" -> {
+                    val soon = java.time.Instant.now().plusSeconds(600).toString()
+                    it.reply(200, """{"name":"Vox","reminders":[{"id":"t2","title":"Timer: pasta (10 minutes)","due_at":"$soon","timer":true}]}""")
+                }
                 path == "/v1/agent/soul" -> {
                     if (it.requestMethod == "PUT") serverSoul = (Json.parseObject(body)!!["soul"] as String).trim().ifEmpty { null }
                     val soul = serverSoul
@@ -247,6 +251,15 @@ class ServerClientTest {
         )
         // A run id is the server's, and only a plain one is put in a path.
         assertEquals(Failure.SERVER_ERROR, failureOf { client.agentStop("../health") }.failure)
+    }
+
+    @Test
+    fun theServersAgentsRemindersPassThrough() {
+        val agent = ServerAgent(ServerClient(ServerConfig(plainServer(), key, null)), "keys")
+        val reminders = agent.reminders()
+        assertEquals(listOf("t2"), reminders.map { it.id })
+        assertTrue(reminders[0].timer)
+        assertEquals("Timer done" to "pasta (10 minutes) · Vox", reminders[0].notification("Vox"))
     }
 
     @Test

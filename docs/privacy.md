@@ -210,6 +210,7 @@ In the app's private preferences (`voxctrl_keys`), readable by this app only:
 | Who is signed in (username, name, email, plan) | Plain text, while signed in |
 | Live text on/off, language, names and jargon, microphone position | Plain text |
 | On this phone on/off, the chosen model, its thread count | Plain text |
+| Reminders' alarms: the agent's task ids and due times, and which were shown | Plain text, in `reminder_alarms`. The reminder's words are held only by Android's alarm until it goes off |
 
 Downloaded speech models are files in the app's no-backup folder; they hold
 no data of yours.
@@ -233,9 +234,12 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | `SYSTEM_ALERT_WINDOW` ("Display over other apps") | Only for the floating reply bubble. Not granted until you turn that on and allow it on Android's own screen; without it replies show in the keyboard's panel |
 | `REQUEST_INSTALL_PACKAGES` | To hand a downloaded, verified update to Android, which asks you before installing it |
 | `VIBRATE` | The keys' touch feedback, which is a stronger click than Android's own key tap (see [The Typing Keyboard](./typing.md#touch-feedback)). Granted at install, with no prompt |
+| `POST_NOTIFICATIONS` | Reminders and timers you asked the agent to set (0.21.0). Asked for once, on Android 13 and later, the first time the settings open with the agent on |
+| `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (Android 12 only) | So a reminder goes off on time rather than minutes late. Granted at install |
+| `RECEIVE_BOOT_COMPLETED` | Alarms do not survive a restart: after one, the app fetches the agent's reminders and sets their alarms again. Nothing else runs at boot |
 
-That is the whole list. There is no storage, contacts, location, notification
-or boot permission. Besides the keyboard itself, which Android runs only while
+That is the whole list. There is no storage, contacts or location
+permission. Besides the keyboard itself, which Android runs only while
 it is the selected keyboard, the app has the phone-assistant services, which
 are switched off until you turn on **Use as phone assistant** and run only
 while its sheet is open.

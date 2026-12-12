@@ -536,4 +536,6 @@
     </string-array>
     <string name="local_failed">On-device transcription failed</string>
     <string name="local_loading">Loading the model…</string>
+    <string name="reminders_channel">Reminders and timers</string>
+    <string name="reminders_channel_description">Reminders and timers you asked the agent to set.</string>
 </resources>
