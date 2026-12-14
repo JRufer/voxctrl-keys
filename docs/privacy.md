@@ -130,7 +130,8 @@ does not hold any yet.
 **Hugging Face** hears from the app only when it downloads a model: when you
 press **Download** on the On this phone page or for the reply voice, turn on
 **Speak replies on this phone**, sign in to an account (which speaks replies
-on the phone), or a reply first uses a catalog voice (256 KB). Each file is
+on the phone), pick Pocket TTS as the voice model, or a reply first uses a
+catalog voice (256 to 660 KB). Each file is
 one request to `huggingface.co`, redirected
 to its file storage (`*.hf.co`), carrying only a `User-Agent` with the app's
 name and version. Redirects anywhere else, or over plain HTTP, are refused.
@@ -156,6 +157,12 @@ Signing in under Settings → Account is optional. The requests are listed in
   account sends it to Gradium, which makes it into a voice file; the account
   keeps the file (about 256 KB) and not the recording, and the phone downloads
   the file to speak in it.
+
+With **Pocket TTS** picked as the voice model (Settings → Voice), a voice of
+your own is made on the phone instead: the recording or chosen file is not
+sent anywhere, signed in or not. The first 10 seconds of it are kept on the
+phone (`models/pocket-tts-en/own/`, not backed up) to speak in that voice,
+until you remove the voice.
 
 Signed in, agent replies are spoken **on the phone** (docs/on-device.md,
 "Reply voice on this phone"): the text of a reply is not sent anywhere to be

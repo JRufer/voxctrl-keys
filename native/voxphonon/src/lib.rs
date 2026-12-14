@@ -1,5 +1,8 @@
 //! JNI for `ai.voxctrl.keys.speech.PhononNative`: Gradium's Phonon
 //! text-to-speech (`ptts`), the same runtime and model VoxCtrl desktop uses.
+//! The same runtime loads Kyutai's Pocket TTS, whose checkpoint carries the
+//! speaker encoder that clones a voice from a sample on the phone
+//! ([nCanClone], [nDecodeVoiceSample], [nAddVoicePcm]).
 //!
 //! A loaded model is a `Box<Engine>` handed to Kotlin as a `long`. Kotlin
 //! calls one function at a time per handle (LocalSpeech owns a single thread
@@ -8,8 +11,8 @@
 //! Errors come back as a thrown `java.io.IOException` with the message.
 //! Nothing may unwind into the JVM: each call is wrapped in `catch_unwind`.
 
-use jni::objects::{JClass, JObject, JString, JValue};
-use jni::sys::{jboolean, jint, jlong, JNI_FALSE, JNI_TRUE};
+use jni::objects::{JByteArray, JClass, JFloatArray, JObject, JString, JValue};
+use jni::sys::{jboolean, jfloatArray, jint, jlong, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use ptts::checkpoint::{Checkpoint, ResolveOptions};
 use ptts::preprocess::Lang;
@@ -61,8 +64,9 @@ fn engine<'a>(handle: jlong) -> Result<&'a Handle, String> {
     Ok(unsafe { &*(handle as *const Handle) })
 }
 
-/// Loads the checkpoint in `dir` (config.json, tokenizer.json,
-/// model.q8.gguf, default-voice.safetensors) and returns its handle.
+/// Loads the checkpoint in `dir` (config.json, tokenizer.json, and
+/// model.q8.gguf for Phonon or model.safetensors for Pocket TTS, plus any
+/// voices) and returns its handle.
 #[no_mangle]
 pub extern "system" fn Java_ai_voxctrl_keys_speech_PhononNative_nLoad(
     mut env: JNIEnv,
@@ -105,6 +109,69 @@ pub extern "system" fn Java_ai_voxctrl_keys_speech_PhononNative_nAddVoice(
             return Ok(());
         }
         engine.synth.add_voice_file(&name, std::path::Path::new(&path)).map_err(|e| format!("load the voice {name}: {e}"))?;
+        engine.voices.insert(name);
+        Ok(())
+    })
+}
+
+/// True when the loaded checkpoint can clone a voice from a sample (Pocket
+/// TTS with its speaker encoder; never Phonon, whose encoder is unreleased).
+#[no_mangle]
+pub extern "system" fn Java_ai_voxctrl_keys_speech_PhononNative_nCanClone(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jboolean {
+    guarded(&mut env, JNI_FALSE, |_| {
+        let engine = engine(handle)?.lock().map_err(|_| "Phonon is unusable after an earlier failure")?;
+        Ok(if engine.synth.supports_voice_cloning() { JNI_TRUE } else { JNI_FALSE })
+    })
+}
+
+/// Decodes a voice sample (WAV, MP3, M4A/AAC, FLAC, Ogg: anything symphonia
+/// reads), keeps its first channel, resamples it to `rate` and returns at
+/// most `max_seconds` of it. Needs no loaded model.
+#[no_mangle]
+pub extern "system" fn Java_ai_voxctrl_keys_speech_PhononNative_nDecodeVoiceSample(
+    mut env: JNIEnv,
+    _class: JClass,
+    bytes: JByteArray,
+    rate: jint,
+    max_seconds: jint,
+) -> jfloatArray {
+    guarded(&mut env, std::ptr::null_mut(), |env| {
+        let bytes = env.convert_byte_array(&bytes).map_err(|e| e.to_string())?;
+        let (pcm, source_rate) =
+            ptts::audio::decode_bytes(bytes).map_err(|e| format!("read the recording: {e}"))?;
+        let rate = rate.max(1) as usize;
+        let mut pcm = ptts::audio::resample(pcm, source_rate as usize, rate)
+            .map_err(|e| format!("resample the recording: {e}"))?;
+        pcm.truncate(rate * max_seconds.max(1) as usize);
+        let array = env.new_float_array(pcm.len() as i32).map_err(|e| e.to_string())?;
+        env.set_float_array_region(&array, 0, &pcm).map_err(|e| e.to_string())?;
+        Ok(array.into_raw())
+    })
+}
+
+/// Clones a voice from `pcm` (mono, at the checkpoint's voice-prompt rate,
+/// 24 kHz for Pocket TTS) and registers it as `name`, replacing any voice of
+/// that name. Fails on a checkpoint without a speaker encoder, or a sample
+/// shorter than the checkpoint's minimum.
+#[no_mangle]
+pub extern "system" fn Java_ai_voxctrl_keys_speech_PhononNative_nAddVoicePcm(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    name: JString,
+    pcm: JFloatArray,
+) {
+    guarded(&mut env, (), |env| {
+        let name = read(env, &name).ok_or("no voice name")?;
+        let len = env.get_array_length(&pcm).map_err(|e| e.to_string())? as usize;
+        let mut samples = vec![0f32; len];
+        env.get_float_array_region(&pcm, 0, &mut samples).map_err(|e| e.to_string())?;
+        let mut engine = engine(handle)?.lock().map_err(|_| "Phonon is unusable after an earlier failure")?;
+        engine.synth.add_voice_from_pcm(&name, &samples).map_err(|e| format!("make the voice {name}: {e}"))?;
         engine.voices.insert(name);
         Ok(())
     })

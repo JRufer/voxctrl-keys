@@ -4,7 +4,9 @@
 #
 # Built for the phone's ABIs by app/build.gradle.kts (with the NDK's linker).
 # The model and voice files are downloaded by the app (ModelDownload), never
-# by this library: the `hf` feature only adds the tokenizer reader.
+# by this library: the `hf` feature only adds the tokenizer reader, and
+# `audio` the decoding and resampling of a voice sample for cloning with
+# Kyutai's Pocket TTS (docs/on-device.md "Your own voice with Pocket TTS").
 [package]
 name = "voxphonon"
 version = "1.0.0"
@@ -19,7 +21,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # Same versions as VoxCtrl desktop (crates/voxctrl-tts), so both speak alike.
-ptts = { version = "=0.8.5", default-features = false, features = ["hf"] }
+ptts = { version = "=0.8.5", default-features = false, features = ["hf", "audio"] }
 xn = { version = "=0.2.15" }
 jni = { version = "0.21", default-features = false }
 

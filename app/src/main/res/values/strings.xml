@@ -73,6 +73,14 @@
     <string name="phone_voice_unsupported">This phone can\'t run the on-phone voice (it needs a 64-bit ARM v8.2 processor). Replies are spoken by your VoxCtrl server.</string>
     <string name="phone_voice_own">%1$s (yours)</string>
     <string name="phone_voice_saving">Saving to your account…</string>
+    <string name="phone_engine">Voice model</string>
+    <string name="phone_engine_phonon">Phonon (small and quick)</string>
+    <string name="phone_engine_pocket">Pocket TTS (makes your own voice on this phone)</string>
+    <string name="phone_voice_note_pocket">Replies are made into speech here with Kyutai\'s Pocket TTS (English, CC BY 4.0), so no reply audio is sent over the network. It can copy a voice from a short sample, on this phone. It needs a one-time download of about %1$s and is slower than Phonon. Pocket TTS by Kyutai (kyutai.org).</string>
+    <string name="phone_voice_status_pocket">Replies are spoken on this phone with Pocket TTS, in the voice picked here.</string>
+    <string name="own_voice_note_pocket">Make a voice of your own: record or choose 5 to 20 seconds of one person speaking English, clearly, with no music (the first 10 seconds are used). It is made into a voice on this phone and never leaves it.</string>
+    <string name="own_voice_making_here">Making the voice on this phone…</string>
+    <string name="own_voice_cant_make">Couldn\'t make the voice: %1$s</string>
     <string name="own_voice_note">Make a voice of your own: record or choose 10 to 20 seconds of one person speaking English, with no music. It is sent to your account once, made into a voice by Gradium, and not kept; the voice then speaks on this phone and your other devices.</string>
     <string name="own_voice_consent">This is my voice, or the speaker agreed to it being copied</string>
     <string name="own_voice_needs_consent">Tick the box first: only copy a voice that is yours or that you have permission to use.</string>
