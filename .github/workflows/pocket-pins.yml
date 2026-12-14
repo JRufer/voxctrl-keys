@@ -6,20 +6,28 @@ on:
     paths: [.github/workflows/pocket-pins.yml]
 
 jobs:
-  pins:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Read revisions and LFS checksums
+      - name: Check the mirror is Kyutai's checkpoint with its speaker encoder
         run: |
-          set -u
-          for repo in kyutai/pocket-tts-without-voice-cloning lunahr/pocket-tts-ungated kyutai/pocket-tts; do
-            echo "=== $repo"
-            rev=$(curl -fsS "https://huggingface.co/api/models/$repo/revision/main" | jq -r .sha) || { echo "no revision"; continue; }
-            echo "revision $rev"
-            curl -fsS -X POST "https://huggingface.co/api/models/$repo/paths-info/$rev" \
-              -d 'paths=tokenizer.json&paths=tts_b6369a24.safetensors&paths=embeddings/alba.safetensors&paths=embeddings/azelma.safetensors&paths=embeddings/cosette.safetensors&paths=embeddings/eponine.safetensors&paths=embeddings/fantine.safetensors&paths=embeddings/javert.safetensors&paths=embeddings/jean.safetensors&paths=embeddings/marius.safetensors&expand=true' \
-              | jq -r '.[] | "\(.path) \(.size) \(.lfs.oid // .oid)"' || echo "paths-info failed"
-          done
-          echo "=== tokenizer.json sha256 (non-LFS, so hash the file)"
-          rev=$(curl -fsS "https://huggingface.co/api/models/kyutai/pocket-tts-without-voice-cloning/revision/main" | jq -r .sha)
-          curl -fsSL "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/$rev/tokenizer.json" | sha256sum
+          pip install -q safetensors numpy
+          curl -fsSL -o mirror.safetensors https://huggingface.co/lunahr/pocket-tts-ungated/resolve/d03cd73415a8d46d8eb115c7b524aebb0a729f4a/tts_b6369a24.safetensors
+          curl -fsSL -o nocl.safetensors https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/tts_b6369a24.safetensors
+          sha256sum mirror.safetensors nocl.safetensors
+          python3 - <<'PY'
+          from safetensors.numpy import load_file
+          a = load_file("mirror.safetensors"); b = load_file("nocl.safetensors")
+          assert a.keys() == b.keys(), "different tensor names"
+          enc = [k for k in a if k.startswith("mimi.encoder")]
+          other = [k for k in a if not k.startswith("mimi.encoder")]
+          same = all((a[k] == b[k]).all() for k in other)
+          zero_in_official = all(not b[k].any() for k in enc)
+          nonzero_in_mirror = all(a[k].any() for k in enc)
+          print(f"tensors {len(a)}, encoder tensors {len(enc)}")
+          print("every other tensor identical to Kyutai's:", same)
+          print("encoder zeroed in Kyutai's no-cloning file:", zero_in_official)
+          print("encoder present (non-zero) in the mirror:", nonzero_in_mirror)
+          print("dtypes:", sorted({str(v.dtype) for v in a.values()}))
+          assert same and zero_in_official and nonzero_in_mirror
+          PY
