@@ -202,6 +202,65 @@ first audio on a 4-core x86-64 server CPU, 1.8x on the emulator's generic
 build; phone numbers are still to come. `PhoneVoiceRun` (Screenshots
 workflow) downloads the model on the emulator and speaks in three voices.
 
+## Your own voice with Pocket TTS
+
+From 0.22.0, Settings → Voice → **Voice model** can switch the phone's reply
+voice from Phonon to Kyutai's [Pocket TTS](https://huggingface.co/kyutai/pocket-tts)
+(100M parameters, English). It runs in the same library: `ptts` 0.8.5 loads
+Pocket TTS checkpoints, and Pocket's checkpoint carries the speaker encoder
+that Phonon's lacks, so a voice of the user's own is made **on the phone**
+and never uploaded. Phonon stays the default.
+
+- **Making a voice.** The same card and buttons as the account's own voices:
+  a name, the consent box, then **Record** (20 seconds) or **Choose a file**
+  (WAV, MP3, M4A, FLAC or Ogg, up to 8 MB). The sample is decoded and
+  resampled to 24 kHz in the library (`nDecodeVoiceSample`, `ptts::audio`),
+  cut to its first 10 seconds and refused under 5 (`PocketTts.MIN_SECONDS`,
+  `MAX_SECONDS`), made into a voice once to check it (`nAddVoicePcm`), and
+  kept as `models/pocket-tts-en/own/<id>.wav` with its name beside it. It is
+  made into a voice again from that file the first time it speaks after the
+  model loads. **Remove** deletes both files. Signed in or not, as nothing
+  leaves the phone; `PocketTts.cloningAllowed` (core) is the one place to
+  change if it becomes a paid feature.
+- **Which voice speaks.** With Pocket TTS the voice is always this phone's
+  pick (`Prefs.pocketVoiceName`): one made here (`mine:<id>`) or one of
+  Kyutai's eight English voices (Alba, the default, Azelma, Cosette,
+  Eponine, Fantine, Javert, Jean, Marius). The account's reply voice is a
+  Phonon voice and is not used. Signed in, replies are still always spoken
+  on the phone.
+- **The files.** `PocketTts.MODEL` (core), 236 MB, into
+  `models/pocket-tts-en/`: `tokenizer.json` and the catalog voices (512 to
+  660 KB each, fetched when first used) from Kyutai's ungated
+  [`kyutai/pocket-tts-without-voice-cloning`](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning)
+  at `0fc1853`, and the weights (`tts_b6369a24.safetensors`, bf16) from the
+  public mirror [`lunahr/pocket-tts-ungated`](https://huggingface.co/lunahr/pocket-tts-ungated)
+  at `d03cd73`, because Kyutai's own `kyutai/pocket-tts` asks each user to
+  accept terms before downloading. Kyutai's ungated file is the same file
+  with the encoder zeroed; CI compared the two tensor by tensor
+  (2026-12-14): all 171 other tensors are byte-identical, and the mirror's
+  42 encoder tensors are non-zero. Every file is pinned by size and SHA-256.
+  Pocket TTS ships no config in `ptts`' format, so `PocketTts.CONFIG_JSON`
+  (the original Pocket TTS shape, as in `ptts`' own test fixture) is written
+  beside the weights before loading.
+- **License.** Weights and voices are CC BY 4.0: commercial use is allowed
+  with credit, which the setting's note gives ("Pocket TTS by Kyutai"). Kyutai's
+  terms forbid copying a voice without the speaker's explicit consent, which
+  the consent box asks for.
+- **Memory.** One model is loaded at a time; switching the model frees the
+  other. Pocket TTS needs more memory and CPU than Phonon (its language model
+  is twice as wide).
+
+`PocketVoiceRun` (Screenshots workflow) downloads the model on the emulator,
+checks that a 2-second sample is refused, makes a voice from the bundled
+11-second `jfk.wav`, speaks in Alba and in the new voice, reloads, speaks in
+the kept voice, and removes it. Timings go to its "Pocket TTS results" log
+group. On the CI emulator (4 cores, x86-64 generic build, 2026-12-14):
+loading the model and making a voice took 8.6 s; a sentence spoke at 0.8x to
+1.6x real time (Phonon: 1.5x to 2.5x on the same run), first audio after
+0.8 s once the voice was loaded and 3 to 4 s on a voice's first use; a fresh
+load plus re-making the kept voice took 11 s before its first words. Not yet
+run on a phone.
+
 ## What is not done
 
 - **Streaming.** Moonshine Streaming can be fed audio as it arrives

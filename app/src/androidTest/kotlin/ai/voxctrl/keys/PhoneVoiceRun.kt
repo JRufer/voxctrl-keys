@@ -1,6 +1,7 @@
 package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.ModelDownload
+import ai.voxctrl.keys.core.PhoneEngine
 import ai.voxctrl.keys.core.Phonon
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -35,10 +36,10 @@ class PhoneVoiceRun {
             val file = ModelStore.file(context, f)
             if (file.length() != f.bytes) ModelDownload().download(f, file, { _, _ -> })
         }
-        check(PhoneVoice.modelReady(context)) { "Phonon did not download" }
+        check(PhoneVoice.modelReady(context, PhoneEngine.PHONON)) { "Phonon did not download" }
         results.appendText("Downloaded ${Phonon.sizeLabel} in ${(SystemClock.elapsedRealtime() - started) / 1000} s\n")
 
-        val prefs = Prefs(context)
+        val prefs = Prefs(context).apply { phoneEngine = PhoneEngine.PHONON }
         val text = "I found three meetings on your calendar tomorrow. The first one starts at 9:30 with the design team."
         val failures = mutableListOf<String>()
         for (voice in listOf("", "Maeve", "Easton", "Maeve")) {

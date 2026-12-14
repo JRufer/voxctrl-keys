@@ -7,6 +7,7 @@ import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.HostedAgent
 import ai.voxctrl.keys.core.HostedSettings
 import ai.voxctrl.keys.core.LocalTarget
+import ai.voxctrl.keys.core.PhoneEngine
 import ai.voxctrl.keys.core.ServerAgent
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.KeyboardPlacement
@@ -304,6 +305,20 @@ class Prefs(context: Context) {
         get() = prefs.getString(PHONE_VOICE_NAME, "").orEmpty()
         set(value) = prefs.edit().putString(PHONE_VOICE_NAME, value).apply()
 
+    /**
+     * Which model speaks on this phone: Phonon (the default) or Pocket TTS,
+     * which can make a voice of the user's own on the phone ([PhoneEngine]).
+     * Kept on this phone only, signed in or not.
+     */
+    var phoneEngine: PhoneEngine
+        get() = PhoneEngine.of(prefs.getString(PHONE_ENGINE, null))
+        set(value) = prefs.edit().putString(PHONE_ENGINE, value.setting).apply()
+
+    /** The Pocket TTS voice: a catalog name, or `mine:<id>` for one made on this phone ([PocketTts.choice]). */
+    var pocketVoiceName: String
+        get() = prefs.getString(POCKET_VOICE_NAME, "").orEmpty()
+        set(value) = prefs.edit().putString(POCKET_VOICE_NAME, value).apply()
+
     /** Show replies in a floating bubble over other apps instead of a panel in the keyboard. */
     var replyBubble: Boolean
         get() = prefs.getBoolean(REPLY_BUBBLE, false)
@@ -488,6 +503,8 @@ class Prefs(context: Context) {
         private const val REPLY_BUBBLE = "agent_reply_bubble"
         private const val PHONE_VOICE = "phone_voice"
         private const val PHONE_VOICE_NAME = "phone_voice_name"
+        private const val PHONE_ENGINE = "phone_engine"
+        private const val POCKET_VOICE_NAME = "pocket_voice_name"
         private const val ASSISTANT = "assistant_enabled"
         private const val AUTO_UPDATE = "update_check_automatically"
         private const val LAST_UPDATE_CHECK = "update_last_check"

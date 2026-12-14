@@ -40,11 +40,17 @@
             android:visibility="gone" />
         <TextView android:id="@+id/sample_result" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
     </LinearLayout>
-    <!-- Reply voice on this phone (Phonon): docs/on-device.md. -->
+    <!-- Reply voice on this phone (Phonon or Pocket TTS): docs/on-device.md. -->
     <TextView style="@style/SettingsHeading" android:text="@string/phone_voice" />
     <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
         <TextView android:id="@+id/phone_voice_status" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
         <Switch android:id="@+id/switch_phone_voice" style="@style/SettingsSwitch" android:text="@string/phone_voice_switch" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_phone_engine" android:text="@string/phone_engine" />
+        <Spinner
+            android:id="@+id/spinner_phone_engine"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp" />
         <TextView android:id="@+id/phone_voice_note" style="@style/SettingsBody" />
         <TextView android:id="@+id/phone_model_state" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
         <ProgressBar
@@ -71,7 +77,7 @@
         <TextView android:id="@+id/phone_voice_result" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
     </LinearLayout>
     <LinearLayout android:id="@+id/own_voice_card" style="@style/SettingsPageCard" android:visibility="gone">
-        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/own_voice_note" />
+        <TextView android:id="@+id/own_voice_note" style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/own_voice_note" />
         <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_own_voice_name" android:text="@string/reply_voice_name" />
         <EditText
             android:id="@+id/edit_own_voice_name"

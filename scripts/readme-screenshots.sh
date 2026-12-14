@@ -67,6 +67,15 @@ echo "::group::Voice results"
 adb exec-out run-as "$app" cat files/screenshots/voice-results.txt || true
 echo "::endgroup::"
 
+# Pocket TTS: download it, make a voice from a sample, speak (PocketVoiceRun).
+pocket=$(adb shell am instrument -w -e class "$app.PocketVoiceRun" "$app.test/androidx.test.runner.AndroidJUnitRunner")
+echo "$pocket"
+pocket_ok=true
+grep -q "^OK (" <<<"$pocket" || pocket_ok=false
+echo "::group::Pocket TTS results"
+adb exec-out run-as "$app" cat files/screenshots/pocket-results.txt || true
+echo "::endgroup::"
+
 # The settings screen at the Galaxy Z Fold's two screen sizes, light and dark:
 # the cover screen (1080x2520, about 411 dp wide) and the unfolded inner
 # screen (1968x2184, about 750 dp wide: home and the open page side by side).
@@ -140,7 +149,7 @@ for f in "$out"/*.png; do
 done
 echo "::endgroup::"
 
-if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ] || [ "$models_ok" != true ] || [ "$voice_ok" != true ]; then
+if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ] || [ "$models_ok" != true ] || [ "$voice_ok" != true ] || [ "$pocket_ok" != true ]; then
   echo "Some screenshots failed; see above." >&2
   exit 1
 fi

@@ -1,7 +1,9 @@
 package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.AccountVoices
+import ai.voxctrl.keys.core.PhoneEngine
 import ai.voxctrl.keys.core.Phonon
+import ai.voxctrl.keys.core.PocketTts
 import ai.voxctrl.keys.core.ReplyVoice
 import ai.voxctrl.keys.core.Wav
 import android.Manifest
@@ -33,6 +35,11 @@ import kotlin.math.roundToInt
  * account's (shared with the desktop app); the account can also make a voice
  * of the user's own from a recording. Otherwise the user turns it on here and
  * picks a voice for this phone.
+ *
+ * The model can be switched to Kyutai's Pocket TTS, which makes a voice of
+ * the user's own from the same Record or Choose file buttons, on the phone
+ * ([PhoneVoice.makeOwnVoice]), signed in or not. Its voices are this phone's
+ * only.
  */
 class PhoneVoiceSection(
     private val activity: Activity,
@@ -46,11 +53,13 @@ class PhoneVoiceSection(
     private val modelProgress: ProgressBar = activity.findViewById(R.id.phone_model_progress)
     private val modelButton: Button = activity.findViewById(R.id.btn_phone_model)
     private val modelDelete: Button = activity.findViewById(R.id.btn_phone_model_delete)
+    private val engine: Spinner = activity.findViewById(R.id.spinner_phone_engine)
     private val picker: Spinner = activity.findViewById(R.id.spinner_phone_voice)
     private val test: Button = activity.findViewById(R.id.btn_test_phone_voice)
     private val removeOwn: Button = activity.findViewById(R.id.btn_remove_own_voice)
     private val result: TextView = activity.findViewById(R.id.phone_voice_result)
     private val ownCard: View = activity.findViewById(R.id.own_voice_card)
+    private val ownNote: TextView = activity.findViewById(R.id.own_voice_note)
     private val ownName: EditText = activity.findViewById(R.id.edit_own_voice_name)
     private val consent: CheckBox = activity.findViewById(R.id.check_own_voice_consent)
     private val record: Button = activity.findViewById(R.id.btn_record_own_voice)
@@ -66,6 +75,7 @@ class PhoneVoiceSection(
 
     private var choices: List<Choice> = emptyList()
     private var own: AccountVoices? = null
+    private var ownHere: List<PhoneVoice.OwnVoice> = emptyList()
     private var shown = 0
     private var busy = false
     private var recorder: Recorder? = null
@@ -87,22 +97,46 @@ class PhoneVoiceSection(
         prefs = prefs,
     )
 
+    private val pocket: Boolean get() = prefs.phoneEngine == PhoneEngine.POCKET
+
+    private fun model() = PhoneVoice.model(prefs.phoneEngine)
+
     init {
-        note.text = activity.getString(R.string.phone_voice_note, Phonon.sizeLabel)
         ownName.setText(ReplyVoice.DEFAULT_NAME)
         switch.isChecked = prefs.phoneVoice
         switch.setOnCheckedChangeListener { _, on ->
             prefs.phoneVoice = on
-            if (on && PhoneVoice.supported) ModelStore.download(activity, Phonon.MODEL)
+            if (on && PhoneVoice.supported) ModelStore.download(activity, model())
             render()
         }
+        val engines = listOf(PhoneEngine.PHONON, PhoneEngine.POCKET)
+        engine.adapter = ArrayAdapter(
+            activity,
+            android.R.layout.simple_spinner_item,
+            listOf(activity.getString(R.string.phone_engine_phonon), activity.getString(R.string.phone_engine_pocket)),
+        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        engine.setSelection(engines.indexOf(prefs.phoneEngine))
+        engine.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
+                val picked = engines[index]
+                if (picked == prefs.phoneEngine) return
+                prefs.phoneEngine = picked
+                // One model in memory at a time: the next sentence loads the new one.
+                network.execute { PhoneVoice.release() }
+                if (PhoneVoice.supported && (prefs.signedIn || prefs.phoneVoice)) ModelStore.download(activity, model())
+                result.text = ""
+                fill()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
         modelButton.setOnClickListener {
-            when (ModelStore.state(activity, Phonon.MODEL)) {
-                is ModelStore.State.Downloading -> ModelStore.cancel(Phonon.MODEL)
-                else -> ModelStore.download(activity, Phonon.MODEL)
+            when (ModelStore.state(activity, model())) {
+                is ModelStore.State.Downloading -> ModelStore.cancel(model())
+                else -> ModelStore.download(activity, model())
             }
         }
-        modelDelete.setOnClickListener { ModelStore.delete(activity, Phonon.MODEL) }
+        modelDelete.setOnClickListener { ModelStore.delete(activity, model()) }
         test.setOnClickListener { if (testing) player.stop() else startTest() }
         removeOwn.setOnClickListener { removeSelected() }
         record.setOnClickListener { if (recorder == null) startRecording() else stopRecording() }
@@ -118,7 +152,10 @@ class PhoneVoiceSection(
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
-        if (!PhoneVoice.supported) switch.isEnabled = false
+        if (!PhoneVoice.supported) {
+            switch.isEnabled = false
+            engine.isEnabled = false
+        }
         fill()
     }
 
@@ -149,16 +186,29 @@ class PhoneVoiceSection(
 
     private fun current(): String = PhoneVoice.setting(prefs)
 
-    /** The picker's entries: the model's own, the account's voices, then the catalog. */
+    /**
+     * The picker's entries. Phonon: the model's own, the account's voices,
+     * then the catalog. Pocket TTS: the voices made on this phone, then
+     * Kyutai's.
+     */
     private fun fill() {
-        val list = mutableListOf(Choice(activity.getString(R.string.phone_voice_default), ""))
-        if (prefs.signedIn) own?.voices?.forEach { list += Choice(activity.getString(R.string.phone_voice_own, it.name), it.setting) }
-        Phonon.VOICES.forEach { list += Choice("${it.name} (${it.accent} ${it.gender})", it.name) }
+        note.text = if (pocket) activity.getString(R.string.phone_voice_note_pocket, PocketTts.sizeLabel) else activity.getString(R.string.phone_voice_note, Phonon.sizeLabel)
+        ownNote.setText(if (pocket) R.string.own_voice_note_pocket else R.string.own_voice_note)
+        val list = mutableListOf<Choice>()
+        if (pocket) {
+            ownHere = PhoneVoice.ownVoices(activity)
+            ownHere.forEach { list += Choice(activity.getString(R.string.phone_voice_own, it.name), it.setting) }
+            PocketTts.VOICES.forEach { list += Choice("${it.name} (${it.gender})", it.name) }
+        } else {
+            list += Choice(activity.getString(R.string.phone_voice_default), "")
+            if (prefs.signedIn) own?.voices?.forEach { list += Choice(activity.getString(R.string.phone_voice_own, it.name), it.setting) }
+            Phonon.VOICES.forEach { list += Choice("${it.name} (${it.accent} ${it.gender})", it.name) }
+        }
         choices = list
         picker.adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, list.map { it.label }).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
-        val now = current()
+        val now = current().ifEmpty { if (pocket) PocketTts.DEFAULT_VOICE.name else "" }
         shown = list.indexOfFirst { it.setting.equals(now, ignoreCase = true) }.coerceAtLeast(0)
         picker.setSelection(shown)
         render()
@@ -169,17 +219,18 @@ class PhoneVoiceSection(
     private fun render() {
         val signedIn = prefs.signedIn
         val supported = PhoneVoice.supported
-        val ready = PhoneVoice.modelReady(activity)
+        val ready = PhoneVoice.modelReady(activity, prefs)
         val inUse = signedIn || prefs.phoneVoice
         status.text = when {
             !supported -> activity.getString(R.string.phone_voice_unsupported)
             inUse && !ready -> activity.getString(R.string.phone_voice_status_waiting)
+            inUse && pocket -> activity.getString(R.string.phone_voice_status_pocket)
             signedIn -> activity.getString(R.string.phone_voice_status_account)
             prefs.phoneVoice -> activity.getString(R.string.phone_voice_status_on)
             else -> activity.getString(R.string.phone_voice_status_off)
         }
         switch.visibility = if (signedIn) View.GONE else View.VISIBLE
-        val state = ModelStore.state(activity, Phonon.MODEL)
+        val state = ModelStore.state(activity, model())
         modelState.text = when (state) {
             ModelStore.State.Missing -> activity.getString(R.string.model_missing)
             ModelStore.State.Ready -> activity.getString(R.string.model_ready)
@@ -210,10 +261,13 @@ class PhoneVoiceSection(
         test.isEnabled = testing || (supported && ready && !busy && recorder == null)
         test.setText(if (testing) R.string.voice_stop else R.string.reply_voice_test)
         val selected = choices.getOrNull(picker.selectedItemPosition)
-        removeOwn.visibility = if (signedIn && Phonon.ownVoiceId(selected?.setting) != null) View.VISIBLE else View.GONE
+        val removable = if (pocket) PocketTts.ownVoiceId(selected?.setting) != null else signedIn && Phonon.ownVoiceId(selected?.setting) != null
+        removeOwn.visibility = if (removable) View.VISIBLE else View.GONE
         removeOwn.isEnabled = !busy
-        val canMake = signedIn && supported && own?.cloning == true
-        ownCard.visibility = if (canMake) View.VISIBLE else View.GONE
+        val offered = if (pocket) supported && PocketTts.cloningAllowed(signedIn, prefs.accountInfo?.subscriber == true) else signedIn && supported && own?.cloning == true
+        // Pocket TTS makes the voice with the model, so it has to be here first.
+        val canMake = offered && (!pocket || ready)
+        ownCard.visibility = if (offered) View.VISIBLE else View.GONE
         record.isEnabled = canMake && !busy
         pickFile.isEnabled = canMake && !busy && recorder == null
         ownName.isEnabled = !busy && recorder == null
@@ -224,7 +278,7 @@ class PhoneVoiceSection(
     }
 
     private fun startTest() {
-        if (!PhoneVoice.modelReady(activity)) return
+        if (!PhoneVoice.modelReady(activity, prefs)) return
         testing = true
         result.text = ""
         render()
@@ -233,6 +287,10 @@ class PhoneVoiceSection(
 
     private fun pick(index: Int) {
         val choice = choices.getOrNull(index) ?: return
+        if (pocket) {
+            prefs.pocketVoiceName = choice.setting
+            return
+        }
         if (!prefs.signedIn) {
             prefs.phoneVoiceName = choice.setting
             return
@@ -249,6 +307,15 @@ class PhoneVoiceSection(
     }
 
     private fun removeSelected() {
+        if (pocket) {
+            val setting = choices.getOrNull(picker.selectedItemPosition)?.setting
+            val id = PocketTts.ownVoiceId(setting) ?: return
+            PhoneVoice.deleteOwnVoice(activity, id)
+            if (prefs.pocketVoiceName == setting) prefs.pocketVoiceName = ""
+            result.text = ""
+            fill()
+            return
+        }
         val id = Phonon.ownVoiceId(choices.getOrNull(picker.selectedItemPosition)?.setting) ?: return
         busy = true
         render()
@@ -267,7 +334,7 @@ class PhoneVoiceSection(
             result.setText(R.string.own_voice_needs_consent)
             return null
         }
-        if (own?.full == true) {
+        if (!pocket && own?.full == true) {
             result.setText(R.string.own_voice_full)
             return null
         }
@@ -370,6 +437,7 @@ class PhoneVoiceSection(
     }
 
     private fun make(name: String, recording: ByteArray) {
+        if (pocket) return makeHere(name, recording)
         busy = true
         result.setText(R.string.own_voice_making)
         render()
@@ -379,6 +447,27 @@ class PhoneVoiceSection(
             result.text = if (error == null) activity.getString(R.string.own_voice_made, name) else error
             if (error == null) consent.isChecked = false
             refresh()
+        }
+    }
+
+    /** Pocket TTS: the voice is made on this phone, from the same recording or file. */
+    private fun makeHere(name: String, recording: ByteArray) {
+        busy = true
+        result.setText(R.string.own_voice_making_here)
+        render()
+        network.execute {
+            val made = runCatching { PhoneVoice.makeOwnVoice(activity.applicationContext, name, recording) }
+            activity.runOnUiThread {
+                if (activity.isDestroyed) return@runOnUiThread
+                busy = false
+                made.onSuccess {
+                    prefs.pocketVoiceName = it.setting
+                    consent.isChecked = false
+                    result.text = activity.getString(R.string.own_voice_made, name)
+                }
+                made.onFailure { result.text = activity.getString(R.string.own_voice_cant_make, it.message ?: it.javaClass.simpleName) }
+                fill()
+            }
         }
     }
 
