@@ -339,23 +339,27 @@ morning summary, a shopping list, how you like a reply laid out. The agent
 keeps your skills with your account, so the VoxCtrl desktop app and the phone
 show the same list, and it picks the ones that fit each question.
 
-Settings → **AI agent** → **Skills** (0.23.0) lists every skill you have
-taught it, with its description, "Turned off" or "From the gallery" where
-that applies, and how many you have out of your plan's limit.
+Settings → **AI agent** → **Skills** (0.23.0; a dropdown from 0.23.1, the
+same layout as the VoxCtrl desktop app) shows how many skills you have out of
+your plan's limit, and a dropdown of their names (a skill turned off reads
+"(off)"). The picked skill's `SKILL.md` fills the box below, with its
+description, "Turned off" or "From the gallery" above the buttons.
 
-- **Edit** opens a skill's `SKILL.md` in a box. The part between the `---`
-  lines is its name (lowercase letters, digits and dashes) and a one-line
-  description of when to use it; the rest is what the agent should do.
-- **New skill** opens the box with a template to fill in. It is off once you
+- The part between the `---` lines is the skill's name (lowercase letters,
+  digits and dashes) and a one-line description of when to use it; the rest
+  is what the agent should do.
+- Once you change the text, **Save skill** and **Discard** appear and the
+  dropdown is locked until you tap one, so nothing typed is lost.
+- **New skill** puts a template in the box ("New skill (not saved)" in the
+  dropdown); Discard goes back to the skill shown before. It is off once you
   reach your plan's limit.
 - **Save skill** sends it, and the agent can use it from your next question.
   The agent checks it first and its reason is shown when it refuses one (a
   name already taken, an unknown tool, the plan's limit). An empty skill, or
-  one over 16 KB (the count is under the box), is not sent. **Cancel** closes
-  the box without saving.
+  one over 16 KB (the count is under the box), is not sent.
 - A save names the version you opened, so a skill changed from the desktop
   app in the meantime is refused ("The skill changed since you loaded it")
-  instead of overwritten: tap **Fetch again** and open it again.
+  instead of overwritten: tap **Fetch again**.
 
 You can also ask the agent to learn a skill by voice. With the agent behind
 your VoxCtrl server, the server passes your skills on (VoxCtrl 1.0.28 or
