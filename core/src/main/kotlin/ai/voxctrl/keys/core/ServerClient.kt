@@ -775,6 +775,21 @@ class ServerClient(
     }
 
     /**
+     * Deletes a skill and its history: `DELETE /v1/skills/{id}` (204). A 404
+     * is a skill already deleted elsewhere, which is what was wanted.
+     */
+    fun deleteSkill(id: String) {
+        requireUsable()
+        checkSkillId(id)
+        val response = hosted("DELETE", "skills/$id")
+        if (response.status == 404) return
+        if (response.status == 405) {
+            throw ServerException(Failure.SERVER_ERROR, "The agent is too old to delete skills. Update it.")
+        }
+        if (response.status !in 200..299) throw errorFor(response)
+    }
+
+    /**
      * The skills of the hosted agent behind this VoxCtrl server:
      * `GET /v1/agent/skills` (VoxCtrl 1.0.28). The server's own key only.
      */
@@ -806,6 +821,20 @@ class ServerClient(
         skillRefusal(response, "The VoxCtrl server", listing = true)
         return AgentSkills.parseSaved(response.body)
             ?: throw ServerException(Failure.SERVER_ERROR, "The VoxCtrl server's answer about the saved skill could not be read.")
+    }
+
+    /**
+     * Deletes one: `DELETE /v1/agent/skills/{id}`. A server without it (404
+     * or 405) is told apart from the agent's own refusals, which come as 502.
+     */
+    fun deleteAgentSkill(id: String) {
+        requireUsable()
+        checkSkillId(id)
+        val response = send(Endpoint.apiUrl(config.endpoint, "agent/skills/$id"), "DELETE", true, null, null)
+        if (response.status == 404 || response.status == 405) {
+            throw ServerException(Failure.SERVER_ERROR, "The VoxCtrl server can't delete skills yet. Update it.")
+        }
+        if (response.status !in 200..299) throw errorFor(response)
     }
 
     private fun checkSkillId(id: String) {

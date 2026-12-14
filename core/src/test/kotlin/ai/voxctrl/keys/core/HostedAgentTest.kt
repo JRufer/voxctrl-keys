@@ -123,6 +123,10 @@ class HostedAgentTest {
                     val skill = skills[id]
                     when {
                         skill == null -> ex.reply(404, """{"error":{"message":"Not found.","type":"not_found"}}""")
+                        ex.requestMethod == "DELETE" -> {
+                            skills.remove(id)
+                            ex.reply(204, "")
+                        }
                         ex.requestMethod == "GET" -> ex.reply(200, """{"skill":${info(id)},"skill_md":${Json.quote(skill.third)}}""")
                         (body!!["expected_version"] as? Double)?.toInt() != skill.second -> ex.reply(
                             409,
@@ -384,6 +388,26 @@ class HostedAgentTest {
         assertTrue(failure { agent.saveSkill(null, "  \n", null) }.contains("empty"))
         assertTrue(failure { agent.saveSkill(null, "x".repeat(AgentSkills.MAX_BYTES + 1), null) }.contains("the most is 16384"))
         assertTrue(failure { agent.skill("../me/soul") }.contains("not a skill id"))
+        assertEquals(before, seen.size)
+    }
+
+    @Test
+    fun `a skill is deleted, and one already gone counts as deleted`() {
+        val agent = start()
+        val made = agent.saveSkill(null, "---\nname: standup\ndescription: Morning summary\n---\nThree bullets.\n", null)
+        agent.deleteSkill(made.id)
+        val delete = seen.last()
+        assertEquals("DELETE", delete.method)
+        assertEquals("/v1/skills/${made.id}", delete.path)
+        assertEquals("Bearer $key", delete.headers["Authorization"])
+        assertEquals(emptyList<SkillInfo>(), agent.skills().skills)
+
+        // Deleted on another device in the meantime: nothing left to do.
+        agent.deleteSkill(made.id)
+
+        // A made-up id never leaves the phone.
+        val before = seen.size
+        assertTrue(failure { agent.deleteSkill("../me/soul") }.contains("not a skill id"))
         assertEquals(before, seen.size)
     }
 
