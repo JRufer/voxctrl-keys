@@ -3,6 +3,7 @@ package ai.voxctrl.keys
 import ai.voxctrl.keys.core.BarLayout
 import ai.voxctrl.keys.core.KeyboardLayout
 import ai.voxctrl.keys.core.KeyboardPlacement
+import ai.voxctrl.keys.core.PillPress
 import ai.voxctrl.keys.core.Typist
 import android.annotation.SuppressLint
 import android.content.res.ColorStateList
@@ -10,6 +11,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Insets
 import android.os.Build
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
@@ -51,12 +53,6 @@ sealed class BarState {
      */
     data class AgentReply(val agent: String, val approval: Boolean) : BarState()
 
-    /**
-     * Agent mode: every dictation goes to the AI agent until the pill is
-     * double-tapped again. Nothing said is typed.
-     */
-    data class AgentTalk(val agent: String) : BarState()
-
     object Finishing : BarState()
 
     /**
@@ -85,6 +81,7 @@ class KeyboardBar(
     onPill: () -> Unit,
     onPillHold: () -> Boolean,
     onPillRelease: () -> Unit,
+    pillReady: () -> Boolean,
     onKeyboardButton: () -> Unit,
     onKeyboardButtonLong: () -> Unit,
     private val onRight: () -> Unit,
@@ -134,11 +131,20 @@ class KeyboardBar(
     private var applied: BarLayout.Result? = null
     private var showServerName = true
 
-    /** True while a finger is on the pill. */
-    private var pillTouched = false
+    /** The press on the pill in progress: a tap dictates, a hold talks to the agent. */
+    private val press = PillPress()
 
-    /** True while a finger holds the pill to talk to the agent; lifting it sends. */
-    private var holding = false
+    /** Turns a press into a hold once it has lasted long enough, or once the pill is ready for one. */
+    private val holdCheck = object : Runnable {
+        override fun run() {
+            if (!press.holdDue(SystemClock.uptimeMillis())) return
+            if (onPillHold()) {
+                press.held()
+            } else if (press.retryHold()) {
+                pill.postDelayed(this, HOLD_RETRY_MS)
+            }
+        }
+    }
 
     /** True while the right button is a backspace that repeats when held. */
     private var rightIsBackspace = true
@@ -154,30 +160,42 @@ class KeyboardBar(
         icon.outlineProvider = ViewOutlineProvider.BACKGROUND
         icon.clipToOutline = true
 
-        pill.setOnClickListener { onPill() }
-        // Press and hold: one dictation to the agent, sent when the finger
-        // lifts. The service says no (false) where a hold means nothing, and
-        // the press is then an ordinary tap. A screen reader's long press
-        // has no lift: the recording runs until the pill is tapped.
+        // Tap to dictate, press and hold to talk to the agent: what is said
+        // until the finger lifts goes to it. The press is read here rather
+        // than by the view's own long press, so the hold comes at a fixed
+        // 400 ms (PillPress), and so a finger that went down while the pill
+        // was grey ("Didn't catch that") is never taken for a tap when it
+        // lifts; it becomes a hold as soon as the pill is ready instead.
         pill.isHapticFeedbackEnabled = false // the service gives its own, if the user wants it
-        pill.setOnLongClickListener {
-            if (!onPillHold()) return@setOnLongClickListener false
-            holding = pillTouched
-            true
-        }
-        pill.setOnTouchListener { _, event ->
+        pill.setOnTouchListener { view, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> pillTouched = true
+                MotionEvent.ACTION_DOWN -> {
+                    view.isPressed = true
+                    press.down(SystemClock.uptimeMillis(), pillReady())
+                    view.removeCallbacks(holdCheck)
+                    view.postDelayed(holdCheck, PillPress.HOLD_MS)
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    pillTouched = false
-                    if (holding) {
-                        holding = false
-                        onPillRelease()
+                    view.isPressed = false
+                    view.removeCallbacks(holdCheck)
+                    val lift = if (event.actionMasked == MotionEvent.ACTION_UP) press.up() else press.cancel()
+                    when (lift) {
+                        // A finger that slid off the pill before lifting changed its mind.
+                        PillPress.Lift.TAP -> if (event.x in 0f..view.width.toFloat() && event.y in 0f..view.height.toFloat()) {
+                            view.performClick()
+                        }
+                        PillPress.Lift.RELEASE -> onPillRelease()
+                        PillPress.Lift.NOTHING -> Unit
                     }
                 }
             }
-            false // the view still turns touches into taps and long presses
+            true
         }
+        // For a screen reader, which sends clicks and long clicks rather than
+        // touches. Its long press has no lift: the recording runs until the
+        // pill is tapped.
+        pill.setOnClickListener { onPill() }
+        pill.setOnLongClickListener { onPillHold() }
         switchButton.setOnClickListener { onKeyboardButton() }
         switchButton.setOnLongClickListener {
             onKeyboardButtonLong()
@@ -395,27 +413,11 @@ class KeyboardBar(
                 pill.setBackgroundResource(R.drawable.bg_pill_agent)
                 pill.contentDescription = context.getString(R.string.agent_reply_goes_to, next.agent)
             }
-            is BarState.AgentTalk -> {
-                // A different icon and colour from "Tap to speak": what is
-                // said next goes to the agent and is not typed.
-                icon.visibility = View.INVISIBLE
-                glyph.visibility = View.VISIBLE
-                glyph.setImageResource(R.drawable.ic_agent)
-                glyph.setBackgroundResource(R.drawable.bg_circle_agent)
-                glyph.imageTintList = ColorStateList.valueOf(context.getColor(R.color.bg_0))
-                label.text = context.getString(R.string.agent_talk_to, next.agent)
-                label.setTextColor(context.getColor(R.color.good))
-                trailing.visibility = View.VISIBLE
-                trailing.text = ""
-                statusDot(R.color.good)
-                pill.setBackgroundResource(R.drawable.bg_pill_agent)
-                pill.contentDescription = context.getString(R.string.agent_talk_to_described, next.agent)
-            }
             is BarState.Finishing -> {
                 icon.visibility = View.INVISIBLE
                 spinner.visibility = View.VISIBLE
                 label.setText(R.string.finishing_up)
-                pill.isEnabled = false
+                // Left enabled, so a finger that goes down now is seen and can become a hold.
                 pill.contentDescription = context.getString(R.string.finishing_up)
             }
             is BarState.Unreachable -> {
@@ -576,5 +578,10 @@ class KeyboardBar(
             rightDp = ceil(right / density).toInt(),
             bent = feature.state == FoldingFeature.State.HALF_OPENED,
         )
+    }
+
+    private companion object {
+        /** How often a press that began while the pill was grey asks again to become a hold. */
+        const val HOLD_RETRY_MS = 50L
     }
 }

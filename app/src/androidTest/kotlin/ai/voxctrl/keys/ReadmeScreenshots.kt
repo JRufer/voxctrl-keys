@@ -169,7 +169,7 @@ class ReadmeScreenshots {
             root = keyboard,
             prefs = Prefs(activity),
             haptics = Haptics(activity, Prefs(activity)),
-            onPill = {}, onPillHold = { false }, onPillRelease = {},
+            onPill = {}, onPillHold = { false }, onPillRelease = {}, pillReady = { true },
             onKeyboardButton = {}, onKeyboardButtonLong = {}, onRight = {},
             onBackspace = {}, onAgentStop = {}, onAgentClose = {},
         )

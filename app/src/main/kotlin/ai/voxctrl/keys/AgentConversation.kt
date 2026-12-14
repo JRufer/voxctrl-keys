@@ -51,7 +51,7 @@ sealed class AgentUi {
 
     /**
      * [text] was put into the field. Dictation types again; for [seconds] a
-     * double-tap goes back to the agent to change it.
+     * hold on the mic goes back to the agent to change it.
      */
     data class Typed(val agent: String, val text: String, val seconds: Int) : AgentUi()
 
@@ -794,7 +794,7 @@ class AgentConversation(
         /** How long an approval waits for a yes or no, from when it is asked. */
         private const val APPROVAL_WAIT_MS = 35_000L
 
-        /** The shortest time text put into the field stays on the panel, for a double-tap to change it. */
+        /** The shortest time text put into the field stays on the panel, for a hold on the mic to change it. */
         private const val MIN_TYPED_SECS = 5
     }
 }
