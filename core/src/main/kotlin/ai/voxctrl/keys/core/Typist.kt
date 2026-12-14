@@ -87,6 +87,14 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
     /** Whether a swipe types a word: in every text field but a password's, word mode or not. */
     var swipeMode: Boolean = true
         private set
+
+    /**
+     * Whether two quick taps on space type ". ": in every text field but a
+     * password, email or web address, no-suggestion fields included, as on
+     * Android's own keyboard.
+     */
+    var fullStopMode: Boolean = true
+        private set
     private var autoCaps: Boolean = true
 
     private var composing = ""
@@ -111,10 +119,19 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
      * A new field: forget everything and take the field's preferences.
      * [swipe] is whether swiping types words there; a field may have it
      * without [wordMode] (a web address bar), never the other way round.
+     * [fullStops] is whether a double tap on space types ". " there; a
+     * no-suggestion field has it without [wordMode].
      */
-    fun startField(wordMode: Boolean, autoCaps: Boolean, page: Page = Page.LETTERS, swipe: Boolean = wordMode) {
+    fun startField(
+        wordMode: Boolean,
+        autoCaps: Boolean,
+        page: Page = Page.LETTERS,
+        swipe: Boolean = wordMode,
+        fullStops: Boolean = wordMode,
+    ) {
         this.wordMode = wordMode
         this.swipeMode = swipe || wordMode
+        this.fullStopMode = fullStops || wordMode
         this.autoCaps = autoCaps
         this.page = page
         composing = ""
@@ -193,8 +210,8 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
     /**
      * The space bar. After a picked suggestion its space is already in the
      * field, so the tap adds nothing. A second tap within [SPACE_PERIOD_MS]
-     * of the first, with nothing else typed between, straight after a word,
-     * turns that space into ". ".
+     * of the first, with nothing else typed between, straight after a word
+     * (or a closing bracket or quote after one), turns that space into ". ".
      */
     fun tapSpace(nowMs: Long) {
         editor.batch {
@@ -205,7 +222,7 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
             lastSpaceTap = nowMs
             when {
                 autoSpace -> spaceAfterWord = true
-                wordMode && quick && spaceAfterWord && spaceBeforeCursor() -> {
+                fullStopMode && quick && spaceAfterWord && spaceBeforeCursor() -> {
                     editor.deleteBefore()
                     editor.commit(". ")
                     // A third quick tap is an ordinary space, not another full stop.
@@ -214,7 +231,7 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
                 }
                 else -> {
                     val before = word.lastOrNull() ?: editor.textBeforeCursor(1)?.lastOrNull()
-                    spaceAfterWord = before != null && before.isLetterOrDigit()
+                    spaceAfterWord = before != null && (before.isLetterOrDigit() || before in ENDS_A_WORD)
                     editor.commit(" ")
                 }
             }
@@ -442,5 +459,8 @@ class Typist(words: WordList?, private val editor: Editor, pairs: WordPairs? = n
         const val SPACE_PERIOD_MS = 1_100L
         private const val CLOSING_PUNCTUATION = ".,!?;:"
         private const val SENTENCE_END = ".!?"
+
+        /** Besides letters and digits, what a double-tap full stop may follow: "(see this)" then space space. */
+        private const val ENDS_A_WORD = ")]}\"'%\u2019\u201D\u00BB"
     }
 }

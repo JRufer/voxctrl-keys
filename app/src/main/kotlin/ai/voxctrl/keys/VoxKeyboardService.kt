@@ -346,17 +346,20 @@ class VoxKeyboardService : InputMethodService() {
             InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
         )
         privateField = private
-        val noWords = !text || private || variation in setOf(
+        val noSentences = !text || private || variation in setOf(
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
             InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
             InputType.TYPE_TEXT_VARIATION_URI,
-        ) || type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0
+        )
+        val noWords = noSentences || type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0
         val numbers = kind == InputType.TYPE_CLASS_NUMBER || kind == InputType.TYPE_CLASS_PHONE ||
             kind == InputType.TYPE_CLASS_DATETIME
         typist.startField(
             wordMode = !noWords,
             // Swiping works in every text field but a password's, address bars included, as in other keyboards.
             swipe = text && !private,
+            // Double-tap space for ". " also works where an app asks for no suggestions, as on Android's own keyboard.
+            fullStops = !noSentences,
             autoCaps = text && !private,
             page = if (numbers) KeyboardLayout.Page.SYMBOLS else KeyboardLayout.Page.LETTERS,
         )
