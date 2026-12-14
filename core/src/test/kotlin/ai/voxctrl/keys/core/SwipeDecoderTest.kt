@@ -150,6 +150,63 @@ class SwipeDecoderTest {
     }
 
     @Test
+    fun aSwipeDrawnOffItsKeysIsStillTheWord() {
+        // The right shape, drawn half a key low and a little to the right: most letters are missed.
+        for (word in listOf("hello", "keyboard", "voice", "typing", "people")) {
+            val path = through(word).map { Point(it.x + 0.3f * keys.unitDp, it.y + 0.5f * keys.rowHeightDp) }
+            assertEquals(word, best(path).first())
+        }
+    }
+
+    /**
+     * The quick finger again, with the whole swipe drawn up to half a key
+     * off its keys in some direction. Before the decoder compared shapes
+     * with the shift taken out, about 61% of these came out first.
+     */
+    @Test
+    fun commonWordsSurviveASwipeDrawnOffTheKeys() {
+        val sample = SwipeTesting.words.entries.filter { it.letters.length >= 2 }.take(1500).filterIndexed { i, _ -> i % 3 == 2 }
+        val random = Random(3)
+        var first = 0
+        for (entry in sample) {
+            val path = SwipeTesting.offset(SwipeTesting.fingerSwipe(entry.word, keys, random, wobble = 0.45f, cut = 0.8f), keys, random, 0.5f)
+            if (best(path).firstOrNull() == entry.word) first++
+        }
+        assertTrue("first choice $first of ${sample.size}", first >= sample.size * 0.76)
+    }
+
+    /**
+     * Everyday messages swiped up to 0.4 of a key off the keys: the word
+     * before matters most when the shape alone is unsure. Before, about 84%
+     * came out first with context and 80% without.
+     */
+    @Test
+    fun theWordBeforeHelpsMostWhenTheSwipeIsOff() {
+        val pairs = SwipeTesting.pairs
+        val withContext = SwipeDecoder(SwipeTesting.words, pairs, misspellings = SwipeTesting.misspellings)
+        var plain = 0
+        var context = 0
+        var total = 0
+        val random = Random(5)
+        repeat(4) {
+            for (sentence in MESSAGES) {
+                val words = sentence.split(' ')
+                for (i in words.indices) {
+                    val entry = SwipeTesting.words.find(words[i]) ?: continue
+                    if (entry.letters.length < 2) continue
+                    val path = SwipeTesting.offset(SwipeTesting.fingerSwipe(entry.word, keys, random, wobble = 0.45f, cut = 0.8f), keys, random, 0.4f)
+                    val previous = words.getOrNull(i - 1)?.let { pairs.entry(it) }
+                    total++
+                    if (decoder.decode(path, keys).firstOrNull()?.entry == entry) plain++
+                    if (withContext.decode(path, keys, previous = previous).firstOrNull()?.entry == entry) context++
+                }
+            }
+        }
+        assertTrue("with context $context, without $plain, of $total", context > plain)
+        assertTrue("with context $context of $total", context >= total * 0.89)
+    }
+
+    @Test
     fun theWordBeforeChoosesBetweenEquallyGoodFits() {
         // A swipe that starts between g and f, equally "good" and "food".
         val words = WordList.read(BufferedReader(StringReader("good\t50\nfood\t50\nvery\t50\nfast\t50\n")))

@@ -141,17 +141,40 @@ The closest path wins, weighed against:
   when it meant "there".
 - **Where it starts and ends.** The finger going down and lifting are the
   surest points of a swipe and count heavily.
+- **How near it comes to each letter.** A letter the swipe misses costs
+  points; it no longer rules the word out on its own.
 - **How common the word is,** and **how likely it is after the word before
   the cursor** (see [word pairs](#the-word-list-and-word-pairs)): after
   "very" a swipe between "good" and "food" is "good", after "fast" it is
   "food". At the start of a sentence, after punctuation or a new line,
   there is no word before and commonness alone counts.
 
+**A swipe drawn off its keys.** A finger often lands a little off every key,
+drawing the right shape in the wrong place: "typing" drawn half a key low
+passes over "going"'s keys more closely than its own. So every word is
+scored twice, once with the swipe where it was drawn and once with the
+swipe's shift off the word's keys taken out (the difference of their
+centres), and the better reading counts. The shifted reading costs more
+the larger the shift (`SwipeDecoder.SHIFT_SIGMA`, `SHIFT_COST`), so a swipe
+that fits where it was drawn keeps that reading. When the shape fits
+several words about as well, the word's commonness and the word before
+decide, which is where context helps most.
+
+This follows the published outline of gesture decoders: SHARK2's separate
+shape and location comparisons (Kristensson and Zhai, UIST 2004, the line of
+work Google's gesture typing descends from), added as logs of chances to a
+language model's score as Gboard's decoder does ([Google Research,
+2017](https://research.google/blog/the-machine-intelligence-behind-gboard/)).
+Gboard's own spatial model is a neural network trained on its users' swipes,
+and it can learn each user's touch offsets; neither is done here (the
+keyboard keeps nothing that is typed).
+
 A word is only considered if it starts near where the finger went down, ends
-near where it lifted, and each of its letters lies within a key's width of
-the swipe. Distances are in key widths, so a swipe decodes the same on a
-phone's keyboard and on the narrower block of a wide screen. Decoding takes
-3 to 4 milliseconds on a desktop JVM.
+near where it lifted, and none of its letters lies more than 1.6 key widths
+from the swipe (`SwipeDecoder.PRUNE_RADIUS`). Distances are in key widths, so
+a swipe decodes the same on a phone's keyboard and on the narrower block of a
+wide screen. Decoding takes about 6 milliseconds on average on a desktop JVM
+(18 ms for the slowest 5%).
 
 **Misspelled swipes.** A swipe only ever types a word from the list, but a
 swipe drawn through a misspelling's letters comes out as the word that was
@@ -184,13 +207,17 @@ on messages that were not used to tune them:
 |---|---|---|
 | Straight lines through each letter, missing its centre by up to a third of a key (1,500 most common words) | 97% first | 97% first, all in the strip |
 | Corners rounded off by most of a key, missing each centre by nearly half a key (1,500 most common words) | 86% first | 92% first, 98% in the strip |
-| The same quick finger, everyday messages swiped word by word | 93.3% first | 96.8% first |
+| The same quick finger, everyday messages swiped word by word | 93.3% first | 97.2% first |
+| The quick finger with the whole swipe up to half a key off its keys (500 of the 1,500 most common words) | 61% first (0.24.0) | 80% first |
+| Everyday messages swiped by the quick finger up to 0.4 key off, with the word before | 84% first, 92% in the strip (0.24.0) | 92% first, 99% in the strip |
+| The same, up to 0.6 key off | 65% first, 75% in the strip (0.24.0) | 84% first, 96% in the strip |
 
 Common misspellings (79 of them, such as "definately", "thier", "becuase",
 "arguement"), each swiped five times by the quick finger, came out as the
 right word first in 63% and somewhere in the strip in 74% before 0.15.0;
-now 83% first and 98% in the strip (76% and 90% with the generated
-variants alone, without the list). They were used to tune the costs.
+now 82% first and 97% in the strip (74% and 88% with the generated
+variants alone, without the list; 76% and 90% before 0.25.0, which traded a
+little here for swipes drawn off their keys). They were used to tune the costs.
 
 **A real finger is not this simulation**, and the decoder has not yet been
 measured on a phone; the numbers are a regression guard, not a promise.
