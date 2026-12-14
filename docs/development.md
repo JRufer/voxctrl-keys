@@ -59,7 +59,7 @@ All tests are in `core/src/test` and run on the JVM.
 | `EndpointTest` | Address completion, URLs, tailnet / local / public |
 | `BarLayoutTest` | The bar on every Galaxy Z Fold 8 screen and posture, and a sweep of widths |
 | `KeyboardLayoutTest`, `KeyboardPlacementTest` | The typing keyboard's pages and hit-testing; where it sits for each hand, width and fold |
-| `SwipeDecoderTest`, `WordListTest`, `WordPairsTest` | Swipes to words against the real word list and word pairs, including simulated sloppy and corner-cutting swipes over the 1,500 most common words and everyday messages swiped word by word |
+| `SwipeDecoderTest`, `WordListTest`, `WordPairsTest` | Swipes to words against the real word list and word pairs, including simulated sloppy, corner-cutting and off-the-keys (shifted) swipes over the 1,500 most common words and everyday messages swiped word by word |
 | `SwipeInRealField` (app, emulator) | The real keyboard service swiping into a real text field and into a no-suggestions field; run by the "Swipe check" workflow |
 | `MisspelledSwipeTest`, `MisspellingsTest`, `SpellingVariantsTest` | Swipes drawn through common misspellings come out as the meant word; real words ("form", "angle") are never read as another word's misspelling; less common words swiped correctly are not taken by a common word's misspelling; the bundled misspellings list reads whole |
 | `TypistTest` | Tapping, shift and caps lock, suggestions, next-word predictions, swiping (also in address bars), delete, punctuation spacing, password fields, against a fake text field |

@@ -1,7 +1,7 @@
 package ai.voxctrl.keys.core
 
-import kotlin.math.hypot
 import kotlin.math.ln
+import kotlin.math.sqrt
 
 /**
  * Turns a swipe across the letter keys into words.
@@ -13,6 +13,9 @@ import kotlin.math.ln
  * one letter and hurries past the next, or cuts a corner, still matches its
  * word. The word whose path lies closest to the swipe wins, weighed against:
  *
+ * - how near the swipe comes to each of the word's letters: a letter it
+ *   misses costs points, but only a letter missed by more than
+ *   [PRUNE_RADIUS] rules the word out;
  * - how far the swipe's length is from the path's, so a long swipe that
  *   happens to pass near "the" does not come out as "the" when it meant
  *   "there";
@@ -20,6 +23,16 @@ import kotlin.math.ln
  *   surest points of a swipe;
  * - how common the word is, and how likely it is after the word before it
  *   ([WordPairs]), so "good" wins after "very" and "food" after "the".
+ *
+ * A finger often lands a little off every key, drawing the right shape in
+ * the wrong place. So each word is also matched with the swipe's shift off
+ * its keys taken out (the difference of their centres), the shift costing
+ * more the larger it is ([SHIFT_SIGMA], [SHIFT_COST]), and the better of the
+ * two readings counts. The word's commonness and the word before then decide
+ * between shapes that fit about as well. This is the "shape and location"
+ * pair of SHARK2 (Kristensson and Zhai, UIST 2004), whose line of work
+ * Gboard's gesture typing descends from, scored as one sum of logs of a
+ * spatial and a language model as Gboard's decoder does.
  *
  * Distances are measured in key widths, so the same swipe scores the same on
  * a narrow or a wide keyboard.
@@ -32,8 +45,8 @@ import kotlin.math.ln
  * a real word as well as a misspelling of another is the real word.
  *
  * Only plausible candidates are scored: the word must start at a key near
- * where the finger went down, end at a key near where it lifted, and every
- * one of its letters must lie near the swipe.
+ * where the finger went down, end at a key near where it lifted, and none of
+ * its letters may lie far from the swipe ([PRUNE_RADIUS]).
  */
 class SwipeDecoder(
     private val words: WordList,
@@ -60,6 +73,7 @@ class SwipeDecoder(
         val unit = keys.unitDp
         val gesture = resample(path.map { Point(it.x / unit, it.y / unit) }, SAMPLES)
         val gestureLength = length(gesture)
+        val gestureCentre = centroid(gesture)
 
         // Every letter key's centre, in key widths.
         val centres = HashMap<Char, Point>(32)
@@ -75,8 +89,9 @@ class SwipeDecoder(
 
         val start = gesture.first()
         val end = gesture.last()
-        val starts = centres.filter { dist(start, it.value) <= END_RADIUS }.keys
-        val ends = centres.filter { dist(end, it.value) <= END_RADIUS }.keys
+        // Nearest first, so the likeliest words are scored early and raise the floor below.
+        val starts = centres.filter { dist(start, it.value) <= END_RADIUS }.keys.sortedBy { dist(start, centres.getValue(it)) }
+        val ends = centres.filter { dist(end, it.value) <= END_RADIUS }.keys.sortedBy { dist(end, centres.getValue(it)) }
 
         // The best score of each word, whichever of its spellings it came by.
         val best = HashMap<WordList.Entry, Double>()
@@ -88,22 +103,52 @@ class SwipeDecoder(
         /** Scores [entry] as if spelled [letters], less [penalty] for a misspelling. */
         fun consider(letters: String, entry: WordList.Entry, penalty: Double) {
             if (letters.length < 2) return
-            if (letters.any { (nearest[it] ?: Double.MAX_VALUE) > PASS_RADIUS }) return
+            if (letters.any { (nearest[it] ?: Double.MAX_VALUE) > PRUNE_RADIUS }) return
             val corners = cornersFor(letters, centres) ?: return
-            // How far the swipe missed the letters it should pass through.
-            val missed = letters.sumOf { nearest[it] ?: 0.0 } / letters.length
-            // Where the finger went down and lifted are the surest points of a swipe.
-            val endsOff = dist(start, corners.first()) + dist(end, corners.last())
+            // Everything about the word but how the swipe lies over its keys.
+            val prior = FREQUENCY_WEIGHT * entry.zipf * ln(10.0) + contextWeight * context(previous, entry) - penalty
             // A finger cuts corners, so a swipe runs a little short of its word's path.
             val stretch = ln(gestureLength / maxOf(length(corners), MIN_LENGTH)) + LENGTH_SLACK
-            // Everything but the fit of the shapes, which can only lower it.
-            val most = -MISS_WEIGHT * missed - END_WEIGHT * endsOff - LENGTH_WEIGHT * stretch * stretch +
-                FREQUENCY_WEIGHT * entry.zipf * ln(10.0) + contextWeight * context(previous, entry) - penalty
-            if (most <= top.last()) return
-            val template = if (corners.size < 2) List(SAMPLES) { corners.first() } else resample(corners, SAMPLES)
-            val distance = warpedDistance(gesture, template, BAND)
-            if (distance > MAX_MEAN_DISTANCE) return
-            val score = most - (distance * distance) / (2 * SIGMA * SIGMA)
+            val fixed = prior - LENGTH_WEIGHT * stretch * stretch
+            if (fixed <= top.last()) return
+            val template by lazy { if (corners.size < 2) List(SAMPLES) { corners.first() } else resample(corners, SAMPLES) }
+
+            /**
+             * The fit of the swipe to the word's path moved by ([dx], [dy]) key widths, or null
+             * when it cannot beat the floor: where the swipe goes down and lifts, how near it
+             * comes to each letter, and how closely the shapes match.
+             */
+            fun fit(dx: Double, dy: Double, cost: Double): Double? {
+                fun moved(p: Point) = Point((p.x + dx).toFloat(), (p.y + dy).toFloat())
+                // Where the finger went down and lifted are the surest points of a swipe.
+                val endsOff = dist(start, moved(corners.first())) + dist(end, moved(corners.last()))
+                val ends = fixed - cost - END_WEIGHT * endsOff
+                if (ends <= top.last()) return null
+                // How far the swipe missed the letters it should pass through: costs points, but no longer rules the word out.
+                var missedSum = 0.0
+                for (c in letters) {
+                    missedSum += if (dx == 0.0 && dy == 0.0) nearest.getValue(c) else moved(centres.getValue(c)).let { key -> gesture.minOf { dist(it, key) } }
+                }
+                // Everything but the fit of the shapes, which can only lower it.
+                val most = ends - MISS_WEIGHT * missedSum / letters.length
+                if (most <= top.last()) return null
+                val distance = warpedDistance(gesture, if (dx == 0.0 && dy == 0.0) template else template.map(::moved), BAND)
+                if (distance > MAX_MEAN_DISTANCE) return null
+                return most - (distance * distance) / (2 * SIGMA * SIGMA)
+            }
+
+            // The swipe where it was drawn, and the swipe's shape with any shift off the word's keys
+            // taken out: a finger that lands a little off every key still draws the word's shape,
+            // shifted. The shift costs more the larger it is, and the better of the two counts.
+            val centre = pathCentre(corners)
+            val dx = (gestureCentre.x - centre.x).toDouble()
+            val dy = (gestureCentre.y - centre.y).toDouble()
+            val shiftCost = (dx * dx + dy * dy) / (2 * SHIFT_SIGMA * SHIFT_SIGMA) + SHIFT_COST
+            val placed = fit(0.0, 0.0, 0.0)
+            // A shift too small to matter is the swipe where it was drawn.
+            val moved = if (dx * dx + dy * dy < MIN_SHIFT * MIN_SHIFT) null else fit(dx, dy, shiftCost)
+            val score = maxOf(placed ?: Double.NEGATIVE_INFINITY, moved ?: Double.NEGATIVE_INFINITY)
+            if (score == Double.NEGATIVE_INFINITY) return
             val before = best[entry]
             if (before == null) {
                 best[entry] = score
@@ -125,7 +170,7 @@ class SwipeDecoder(
                 consider(entry.letters, entry, 0.0)
                 if (variants && entry.zipf >= VARIANT_MIN_ZIPF && entry.letters.length >= VARIANT_MIN_LENGTH) {
                     // One slip changes at most one letter, so a word with two letters far off the swipe has no variant near it.
-                    if (entry.letters.count { (nearest[it] ?: Double.MAX_VALUE) > PASS_RADIUS } > 1) continue
+                    if (entry.letters.count { (nearest[it] ?: Double.MAX_VALUE) > PRUNE_RADIUS } > 1) continue
                     for (variant in SpellingVariants.of(entry.letters)) {
                         // A variant that is a word is that word, never a misspelling of this one.
                         if (words.find(variant) == null) consider(variant, entry, VARIANT_PENALTY)
@@ -164,8 +209,20 @@ class SwipeDecoder(
         /** The finger must go down and lift within this many key widths of the first and last letters. */
         const val END_RADIUS = 1.25
 
-        /** Every letter must lie within this many key widths of the swipe. */
-        const val PASS_RADIUS = 1.0
+        /**
+         * Words with a letter further than this many key widths from the swipe are not
+         * considered at all. Nearer misses only cost points ([MISS_WEIGHT]).
+         */
+        const val PRUNE_RADIUS = 1.6
+
+        /** How far, in key widths, a whole swipe typically sits off its word's keys. */
+        const val SHIFT_SIGMA = 0.45
+
+        /** What reading a swipe as shifted off its word's keys costs at the least, so a swipe that fits where it was drawn keeps it. */
+        const val SHIFT_COST = 1.5
+
+        /** Shifts smaller than this many key widths are not tried. */
+        const val MIN_SHIFT = 0.15
 
         /** Candidates further than this from the swipe, on average, are dropped. */
         const val MAX_MEAN_DISTANCE = 1.6
@@ -201,7 +258,31 @@ class SwipeDecoder(
         /** How much the word before counts: see [WordPairs.chance]. */
         const val CONTEXT_WEIGHT = 0.40
 
-        fun dist(a: Point, b: Point) = hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble())
+        fun dist(a: Point, b: Point): Double {
+            // Not hypot, which guards against overflow no keyboard needs and is several times slower.
+            val dx = (a.x - b.x).toDouble()
+            val dy = (a.y - b.y).toDouble()
+            return sqrt(dx * dx + dy * dy)
+        }
+
+        /** The centre of the line through [corners], each stretch counting by its length, as [centroid] of it resampled. */
+        fun pathCentre(corners: List<Point>): Point {
+            var x = 0.0
+            var y = 0.0
+            var total = 0.0
+            for (i in 1 until corners.size) {
+                val a = corners[i - 1]
+                val b = corners[i]
+                val l = dist(a, b)
+                x += l * (a.x + b.x) / 2
+                y += l * (a.y + b.y) / 2
+                total += l
+            }
+            return if (total == 0.0) corners.first() else Point((x / total).toFloat(), (y / total).toFloat())
+        }
+
+        fun centroid(points: List<Point>): Point =
+            Point(points.sumOf { it.x.toDouble() }.toFloat() / points.size, points.sumOf { it.y.toDouble() }.toFloat() / points.size)
 
         fun length(points: List<Point>): Double = (1 until points.size).sumOf { dist(points[it - 1], points[it]) }
 

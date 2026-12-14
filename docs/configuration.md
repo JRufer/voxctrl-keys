@@ -157,6 +157,8 @@ that a behaviour can be traced to its number.
 | about 41,000 | `misspellings_en.txt` | Common misspellings a swipe may be drawn through ("recieve" for "receive") |
 | 1.5 / 2.0 | `SwipeDecoder.LISTED_PENALTY`, `VARIANT_PENALTY` | How much less a swipe counts when it matches a listed misspelling, or a generated one-slip misspelling, rather than the word |
 | Zipf 3.5, 4 letters | `SwipeDecoder.VARIANT_MIN_ZIPF`, `VARIANT_MIN_LENGTH` | Which words get generated one-slip misspellings |
+| 1.6 key | `SwipeDecoder.PRUNE_RADIUS` | A word with a letter further than this from the swipe is not considered; nearer misses only cost points |
+| 0.45 key / 1.5 | `SwipeDecoder.SHIFT_SIGMA`, `SHIFT_COST` | How far a whole swipe typically sits off its word's keys, and the least a shifted reading costs |
 | 0.40 / 0.40 | `SwipeDecoder.FREQUENCY_WEIGHT`, `CONTEXT_WEIGHT` | How much a word's commonness, and the word before it, count against how well a swipe fits |
 
 ## Where settings are stored

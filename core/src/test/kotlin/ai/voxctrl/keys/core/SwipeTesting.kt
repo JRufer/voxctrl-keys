@@ -47,6 +47,18 @@ object SwipeTesting {
     }
 
     /**
+     * [path] moved as a whole about [by] key widths (60–100% of it) in a random
+     * direction, as a finger that lands a little off every key draws it.
+     */
+    fun offset(path: List<Point>, keys: KeyboardLayout.Keys, random: Random, by: Float): List<Point> {
+        val angle = random.nextDouble() * 2 * Math.PI
+        val size = by * (0.6f + 0.4f * random.nextFloat())
+        val dx = (kotlin.math.cos(angle) * size * keys.unitDp).toFloat()
+        val dy = (kotlin.math.sin(angle) * size * keys.rowHeightDp).toFloat()
+        return path.map { Point(it.x + dx, it.y + dy) }
+    }
+
+    /**
      * A swipe for [word] as a finger draws it: through each letter's key,
      * missing the centre by up to [wobble] key widths, sampled every few dp,
      * with a little tremor along the way.
