@@ -146,11 +146,19 @@ class SettingsScreenshots {
                 settle(1200)
                 capture(page.name.lowercase())
                 if (page == SettingsActivity.Page.AGENT) {
-                    // The skills the stand-in agent keeps are listed, and the card is drawn.
-                    val rows = { var n = 0; main { n = activity.findViewById<android.widget.LinearLayout>(R.id.skills_list).childCount }; n }
-                    runCatching { waitFor("listing skills") { rows() == 2 } }
+                    // The stand-in agent's two skills are in the dropdown, and the first one's text is in the box.
+                    val shown = {
+                        var n = 0
+                        var box = ""
+                        main {
+                            n = activity.findViewById<android.widget.Spinner>(R.id.spinner_skill).adapter?.count ?: 0
+                            box = activity.findViewById<android.widget.EditText>(R.id.edit_skill).text.toString()
+                        }
+                        n to box
+                    }
+                    runCatching { waitFor("listing skills") { shown().let { it.first == 2 && it.second.contains("morning-summary") } } }
+                    shown().let { (n, box) -> skillRows = if (box.contains("morning-summary")) n else -n }
                     main {
-                        skillRows = activity.findViewById<android.widget.LinearLayout>(R.id.skills_list).childCount
                         val card = activity.findViewById<View>(R.id.skills_card)
                         card.parent.requestChildFocus(card, card)
                         card.requestRectangleOnScreen(android.graphics.Rect(0, 0, card.width, card.height), true)
@@ -168,7 +176,10 @@ class SettingsScreenshots {
                 }
             }
             check(voiceLabel == "Kokoro: af_heart") { "The reply voice box showed \"$voiceLabel\"" }
-            check(skillRows == 2) { "The skills list showed $skillRows rows, not the stand-in agent's 2" }
+            check(skillRows == 2) {
+                "The skills dropdown held ${kotlin.math.abs(skillRows)} skills, not the stand-in agent's 2" +
+                    if (skillRows < 0) ", and the first one's text was not in the box" else ""
+            }
             check(status.startsWith("Connected")) {
                 "The stand-in server was not reached: \"$status\"; requests $requests; proxy failures $failures"
             }
@@ -303,6 +314,8 @@ class SettingsScreenshots {
             path.endsWith("/v1/agent/voice") -> """{"shared":true,"engine":"kokoro","voice":"af_heart"}"""
             path.endsWith("/v1/agent/soul") || path.endsWith("/v1/me/soul") ->
                 """{"soul":"# Soul\n\n- Be accurate and brief. Prefer short, plain sentences.\n- Be warm and direct.","default":true,"updated_at":null,"max_chars":4000}"""
+            path.contains("/skills/00000000-0000-4000-8000-00000000000") ->
+                """{"skill":{"id":"${path.substringAfterLast('/')}","name":"morning-summary","description":"When I say good morning, read my open tasks as three short bullets.","enabled":true,"version":3},"skill_md":"---\nname: morning-summary\ndescription: When I say good morning, read my open tasks as three short bullets.\n---\n1. List my open tasks.\n2. Pick the three most important.\n3. Read them as short bullets.\n"}"""
             path.endsWith("/v1/agent/skills") || path.endsWith("/v1/skills") ->
                 """{"skills":[{"id":"00000000-0000-4000-8000-000000000001","name":"morning-summary","description":"When I say good morning, read my open tasks as three short bullets.","enabled":true,"version":3},{"id":"00000000-0000-4000-8000-000000000002","name":"groceries","description":"Keep my shopping list and read it back by aisle.","enabled":false,"version":1,"gallery_slug":"groceries"}],"limit":20}"""
             path.endsWith("/v1/agent") ->"""{"available":true,"name":"Hermes","deliver":["type","rewrite"]}"""

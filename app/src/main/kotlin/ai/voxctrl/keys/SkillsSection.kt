@@ -7,22 +7,25 @@ import ai.voxctrl.keys.core.SkillList
 import android.app.Activity
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.LayoutInflater
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
-import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
 import java.text.NumberFormat
 import java.util.concurrent.ExecutorService
 
 /**
- * Settings → AI agent → Skills: the skills the user taught the agent. The
- * agent keeps them (per account, shared with the VoxCtrl desktop app); this
- * lists them, opens one's `SKILL.md` to edit or starts a new one from a
- * template, and saves it back. A save names the version it was opened at, so
- * a skill changed elsewhere since is refused rather than overwritten. Nothing
- * is kept on the phone. See docs/agent.md.
+ * Settings → AI agent → Skills: the skills the user taught the agent, the
+ * same layout as the VoxCtrl desktop app. A dropdown of their names; the
+ * picked skill's `SKILL.md` fills one box below. An edit shows Save skill
+ * and Discard and locks the dropdown until one is tapped; New skill puts a
+ * template in the box. A save names the version the skill was opened at, so
+ * one changed elsewhere since is refused rather than overwritten. The agent
+ * keeps them (per account, shared with the desktop app); nothing is kept on
+ * the phone. See docs/agent.md.
  */
 class SkillsSection(
     private val activity: Activity,
@@ -31,25 +34,34 @@ class SkillsSection(
 ) {
     private val card: View = activity.findViewById(R.id.skills_card)
     private val summary: TextView = activity.findViewById(R.id.skills_summary)
-    private val list: LinearLayout = activity.findViewById(R.id.skills_list)
+    private val picker: Spinner = activity.findViewById(R.id.spinner_skill)
+    private val state: TextView = activity.findViewById(R.id.skill_state)
     private val newSkill: Button = activity.findViewById(R.id.btn_skill_new)
     private val fetch: Button = activity.findViewById(R.id.btn_skills_fetch)
     private val editor: View = activity.findViewById(R.id.skill_editor)
-    private val editorLabel: TextView = activity.findViewById(R.id.skill_editor_label)
     private val text: EditText = activity.findViewById(R.id.edit_skill)
     private val count: TextView = activity.findViewById(R.id.skill_count)
     private val save: Button = activity.findViewById(R.id.btn_skill_save)
-    private val cancel: Button = activity.findViewById(R.id.btn_skill_cancel)
+    private val discard: Button = activity.findViewById(R.id.btn_skill_discard)
     private val result: TextView = activity.findViewById(R.id.skills_result)
 
     private var backend: AgentBackend? = null
     private var skills: SkillList? = null
     private var busy = false
 
-    /** The skill open in the editor: [id] null is a new one. */
-    private data class Editing(val id: String?, val name: String?, val version: Long?, val original: String)
+    /** The skill whose text is in the box: [id] null is a new one. */
+    private data class Open(val id: String?, val version: Long?, val original: String)
 
-    private var editing: Editing? = null
+    private var open: Open? = null
+
+    /** The dropdown's entries: the skills, then null ("New skill (not saved)") while one is written. */
+    private var entries: List<SkillInfo?> = emptyList()
+
+    /** The dropdown position last shown, so a selection made from code is not taken for a pick. */
+    private var shown = -1
+
+    /** The skill shown before New skill, to go back to on Discard. */
+    private var before: String? = null
 
     /** Set while the box is filled from code, so that is not taken for an edit. */
     private var filling = false
@@ -63,80 +75,112 @@ class SkillsSection(
                 render()
             }
         })
-        newSkill.setOnClickListener { open(Editing(null, null, null, AgentSkills.NEW_SKILL)) }
-        fetch.setOnClickListener { backend?.let { fetchList(it) } }
-        cancel.setOnClickListener { close() }
-        save.setOnClickListener { save() }
+        picker.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
+                if (index == shown) return
+                shown = index
+                val skill = entries.getOrNull(index) ?: return
+                result.visibility = View.GONE
+                pick(skill.id)
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        newSkill.setOnClickListener { startNew() }
+        fetch.setOnClickListener { backend?.let { fetchList(it, open?.id) } }
+        discard.setOnClickListener { discardEdit() }
+        save.setOnClickListener { saveSkill() }
         render()
     }
 
+    private val isNew: Boolean
+        get() = open?.let { it.id == null } ?: false
+
     private val changed: Boolean
-        get() = editing?.let { text.text.toString() != it.original } ?: false
+        get() = open?.let { it.id == null || text.text.toString() != it.original } ?: false
 
     private val agentName: String
         get() = prefs.agentName.ifEmpty { Prefs.DEFAULT_AGENT_NAME }
 
     /**
      * Lists the skills of [agent], or hides the card when there is no agent
-     * to ask. A skill open in the editor is kept.
+     * to ask. A skill being edited is kept.
      */
     fun load(agent: AgentBackend?) {
         backend = agent
         if (agent == null) {
             skills = null
-            editing = null
+            open = null
             card.visibility = View.GONE
             return
         }
         card.visibility = View.VISIBLE
-        if (editing != null || busy) return
-        fetchList(agent)
+        if (changed || busy) return
+        fetchList(agent, open?.id)
     }
 
-    private fun fetchList(agent: AgentBackend) {
+    /** Fetches the list, then opens [keep] (or the first skill); [done] is shown once it is open. */
+    private fun fetchList(agent: AgentBackend, keep: String?, done: String? = null) {
         run({ agent.skills() }) { list, error ->
-            if (list != null) {
-                skills = list
-            } else {
+            if (list == null) {
                 skills = null
+                close()
+                fillPicker()
                 show(error, ok = false)
+                return@run
+            }
+            skills = list
+            val next = list.skills.firstOrNull { it.id == keep } ?: list.skills.firstOrNull()
+            if (next == null) {
+                close()
+                fillPicker()
+                done?.let { show(it, ok = true) }
+            } else {
+                fillPicker(next.id)
+                pick(next.id, done)
             }
         }
     }
 
-    private fun edit(skill: SkillInfo) {
+    /** Fills the box with one skill's text. [done] is shown once it is there. */
+    private fun pick(id: String, done: String? = null) {
         val agent = backend ?: return
-        result.visibility = View.GONE
-        run({ agent.skill(skill.id) }) { opened, error ->
+        run({ agent.skill(id) }) { opened, error ->
             if (opened == null) {
+                close()
                 show(error, ok = false)
             } else {
-                open(Editing(opened.skill.id, opened.skill.name, opened.skill.version, opened.skillMd))
+                setOpen(Open(opened.skill.id, opened.skill.version, opened.skillMd))
+                done?.let { show(it, ok = true) }
             }
         }
     }
 
-    private fun open(edit: Editing) {
-        editing = edit
-        filling = true
-        text.setText(edit.original)
-        filling = false
+    private fun startNew() {
+        before = open?.id
+        setOpen(Open(null, null, AgentSkills.NEW_SKILL))
+        fillPicker()
         result.visibility = View.GONE
-        render()
         text.requestFocus()
     }
 
-    private fun close() {
-        editing = null
-        filling = true
-        text.setText("")
-        filling = false
-        render()
+    private fun discardEdit() {
+        val edit = open ?: return
+        result.visibility = View.GONE
+        if (edit.id != null) {
+            fill(edit.original)
+            return
+        }
+        // A new skill: back to the one shown before it.
+        val back = before?.takeIf { id -> skills?.skills?.any { it.id == id } == true }
+        close()
+        fillPicker(back)
+        back?.let { pick(it) }
     }
 
-    private fun save() {
+    private fun saveSkill() {
         val agent = backend ?: return
-        val edit = editing ?: return
+        val edit = open ?: return
         val draft = text.text.toString()
         run({ agent.saveSkill(edit.id, draft, edit.version) }) { saved, error ->
             if (saved == null) {
@@ -144,13 +188,56 @@ class SkillsSection(
                 show(error, ok = false)
                 return@run
             }
-            close()
-            show(
-                activity.getString(if (edit.id == null) R.string.skills_created else R.string.skills_saved, saved.name, agentName),
-                ok = true,
+            val done = activity.getString(
+                if (edit.id == null) R.string.skills_created else R.string.skills_saved,
+                saved.name,
+                agentName,
             )
-            fetchList(agent)
+            close()
+            fetchList(agent, saved.id, done)
         }
+    }
+
+    private fun setOpen(value: Open) {
+        open = value
+        fill(value.original)
+    }
+
+    private fun close() {
+        open = null
+        fill("")
+    }
+
+    private fun fill(value: String) {
+        filling = true
+        text.setText(value)
+        filling = false
+        render()
+    }
+
+    /** The dropdown's entries for the list as it is, with [selectId] (or the new skill) picked. */
+    private fun fillPicker(selectId: String? = open?.id) {
+        val list = skills?.skills.orEmpty()
+        entries = if (isNew) list + listOf(null) else list
+        val labels = if (entries.isEmpty()) {
+            listOf(activity.getString(R.string.skills_none_item))
+        } else {
+            entries.map { skill ->
+                when {
+                    skill == null -> activity.getString(R.string.skills_new_item)
+                    skill.enabled -> skill.name
+                    else -> activity.getString(R.string.skills_off_item, skill.name)
+                }
+            }
+        }
+        // As in ReplyVoiceSection: the one-line item for the closed box, the
+        // taller row for the open list, and setSelection(i) (not (i, false)).
+        picker.adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, labels).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        shown = if (isNew) entries.size - 1 else entries.indexOfFirst { it?.id == selectId }.coerceAtLeast(0)
+        picker.setSelection(shown)
+        render()
     }
 
     private fun <T> run(call: () -> T, done: (T?, String) -> Unit) {
@@ -180,7 +267,7 @@ class SkillsSection(
 
     private fun render() {
         val known = skills
-        val edit = editing
+        val edit = open
         summary.text = when {
             known == null && busy -> activity.getString(R.string.skills_loading)
             known == null -> ""
@@ -188,26 +275,31 @@ class SkillsSection(
             known.limit != null -> activity.getString(R.string.skills_count_limit, known.skills.size, known.limit)
             else -> activity.resources.getQuantityString(R.plurals.skills_count, known.skills.size, known.skills.size)
         }
-        renderList(known?.skills.orEmpty(), edit?.id)
-        // Not while a new one is already open.
-        newSkill.isEnabled = known != null && !busy && !known.atLimit && (edit == null || edit.id != null)
-        fetch.isEnabled = backend != null && !busy
+        picker.visibility = if (known != null && entries.isNotEmpty()) View.VISIBLE else View.GONE
+        picker.isEnabled = !busy && !changed
+
+        val current = if (edit == null || isNew) null else entries.firstOrNull { it?.id == edit.id }
+        val parts = listOfNotNull(
+            current?.description?.takeIf { it.isNotEmpty() },
+            current?.takeIf { !it.enabled }?.let { activity.getString(R.string.skills_state_off) },
+            current?.takeIf { it.fromGallery }?.let { activity.getString(R.string.skills_state_gallery) },
+        )
+        state.text = parts.joinToString(" · ")
+        state.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+
+        newSkill.isEnabled = known != null && !busy && !known.atLimit && !changed
+        fetch.isEnabled = backend != null && !busy && !changed
 
         editor.visibility = if (edit != null) View.VISIBLE else View.GONE
-        if (edit != null) {
-            editorLabel.text = if (edit.name == null) {
-                activity.getString(R.string.skills_editor_new)
-            } else {
-                activity.getString(R.string.skills_editor_edit, edit.name)
-            }
-            val bytes = AgentSkills.bytes(text.text.toString())
-            val numbers = NumberFormat.getIntegerInstance()
-            count.text = activity.getString(R.string.skills_bytes, numbers.format(bytes), numbers.format(AgentSkills.MAX_BYTES))
-            count.setTextColor(activity.getColor(if (bytes > AgentSkills.MAX_BYTES) R.color.bad_on_surface else R.color.txt_2_on_surface))
-            text.isEnabled = !busy
-            save.isEnabled = !busy && bytes <= AgentSkills.MAX_BYTES && text.text.isNotBlank() && (edit.id == null || changed)
-            cancel.isEnabled = !busy
-        }
+        val bytes = AgentSkills.bytes(text.text.toString())
+        val numbers = NumberFormat.getIntegerInstance()
+        count.text = activity.getString(R.string.skills_bytes, numbers.format(bytes), numbers.format(AgentSkills.MAX_BYTES))
+        count.setTextColor(activity.getColor(if (bytes > AgentSkills.MAX_BYTES) R.color.bad_on_surface else R.color.txt_2_on_surface))
+        text.isEnabled = edit != null && !busy
+        save.visibility = if (changed) View.VISIBLE else View.GONE
+        discard.visibility = if (changed) View.VISIBLE else View.GONE
+        save.isEnabled = !busy && bytes <= AgentSkills.MAX_BYTES && text.text.isNotBlank()
+        discard.isEnabled = !busy
 
         val notSaved = activity.getString(R.string.skills_not_saved)
         val atLimit = activity.getString(R.string.skills_at_limit)
@@ -215,46 +307,14 @@ class SkillsSection(
             result.text = notSaved
             result.setTextColor(activity.getColor(R.color.txt_2_on_surface))
             result.visibility = View.VISIBLE
-        } else if (known?.atLimit == true && edit == null && result.visibility != View.VISIBLE) {
+        } else if (!changed && known?.atLimit == true && result.visibility != View.VISIBLE) {
             result.text = atLimit
             result.setTextColor(activity.getColor(R.color.txt_2_on_surface))
             result.visibility = View.VISIBLE
         } else if (!changed && result.text.toString() == notSaved) {
             result.visibility = View.GONE
-        } else if ((known?.atLimit != true || edit != null) && result.text.toString() == atLimit) {
+        } else if (known?.atLimit != true && result.text.toString() == atLimit) {
             result.visibility = View.GONE
-        }
-    }
-
-    /** One row per skill: its name, description and state, with Edit. */
-    private fun renderList(items: List<SkillInfo>, openId: String?) {
-        val inflater = LayoutInflater.from(activity)
-        while (list.childCount > items.size) list.removeViewAt(list.childCount - 1)
-        while (list.childCount < items.size) list.addView(inflater.inflate(R.layout.item_skill, list, false))
-        items.forEachIndexed { i, skill ->
-            val row = list.getChildAt(i)
-            row.findViewById<TextView>(R.id.skill_name).text = skill.name
-            row.findViewById<TextView>(R.id.skill_description).apply {
-                text = skill.description
-                visibility = if (skill.description.isEmpty()) View.GONE else View.VISIBLE
-            }
-            row.findViewById<TextView>(R.id.skill_state).apply {
-                val state = when {
-                    !skill.enabled && skill.fromGallery -> R.string.skills_off_from_gallery
-                    !skill.enabled -> R.string.skills_off
-                    skill.fromGallery -> R.string.skills_from_gallery
-                    else -> 0
-                }
-                if (state == 0) visibility = View.GONE else {
-                    setText(state)
-                    visibility = View.VISIBLE
-                }
-            }
-            row.findViewById<Button>(R.id.btn_skill_edit).apply {
-                contentDescription = activity.getString(R.string.skills_edit_named, skill.name)
-                isEnabled = !busy && openId != skill.id
-                setOnClickListener { edit(skill) }
-            }
         }
     }
 }
