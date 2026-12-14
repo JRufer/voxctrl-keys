@@ -282,6 +282,7 @@ Settings → **AI agent**:
 | Reply window (seconds) | 15 | 0 turns the reply window off |
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
 | soul.md | The agent's own | How the agent sounds: see [soul.md](#soulmd). Shown once the agent answers |
+| Skills | The agent's own | What you have taught the agent: see [Skills](#skills). Shown once the agent answers |
 
 The status line above them says whether there is an agent and what it is
 called.
@@ -330,6 +331,36 @@ spoken or typed into a field. With the agent behind your VoxCtrl server, the
 server passes it on (VoxCtrl 1.0.23 or later); a Hermes there keeps no
 soul.md, and the box shows the server's reason instead. Nothing of it is kept
 on the phone.
+
+## Skills
+
+A skill tells the hosted VoxCtrl agent how to do something your way: a
+morning summary, a shopping list, how you like a reply laid out. The agent
+keeps your skills with your account, so the VoxCtrl desktop app and the phone
+show the same list, and it picks the ones that fit each question.
+
+Settings → **AI agent** → **Skills** (0.23.0) lists every skill you have
+taught it, with its description, "Turned off" or "From the gallery" where
+that applies, and how many you have out of your plan's limit.
+
+- **Edit** opens a skill's `SKILL.md` in a box. The part between the `---`
+  lines is its name (lowercase letters, digits and dashes) and a one-line
+  description of when to use it; the rest is what the agent should do.
+- **New skill** opens the box with a template to fill in. It is off once you
+  reach your plan's limit.
+- **Save skill** sends it, and the agent can use it from your next question.
+  The agent checks it first and its reason is shown when it refuses one (a
+  name already taken, an unknown tool, the plan's limit). An empty skill, or
+  one over 16 KB (the count is under the box), is not sent. **Cancel** closes
+  the box without saving.
+- A save names the version you opened, so a skill changed from the desktop
+  app in the meantime is refused ("The skill changed since you loaded it")
+  instead of overwritten: tap **Fetch again** and open it again.
+
+You can also ask the agent to learn a skill by voice. With the agent behind
+your VoxCtrl server, the server passes your skills on (VoxCtrl 1.0.28 or
+later); a Hermes there keeps its own and the card shows the server's reason
+instead. Nothing of them is kept on the phone.
 
 ## Hosted agents
 

@@ -99,6 +99,9 @@ What goes to the service:
   worked;
 - your soul.md, only when you tap **Reload soul.md** (from 0.19.0). The
   service keeps it with your account; the phone keeps no copy.
+- a skill's text, only when you tap **Save skill** (from 0.23.0). The
+  service keeps your skills with your account; the phone reads the list and
+  the skill you open, and keeps no copy.
 
 The key is stored encrypted with a key held in the Android Keystore, like the
 server's API key, and is not backed up. The service keeps the conversation

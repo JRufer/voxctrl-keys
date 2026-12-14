@@ -54,6 +54,15 @@ interface AgentBackend {
 
     /** The reminders and timers still to come, soonest first. Throws [ServerException] when the agent sets none. */
     fun reminders(): List<Reminder>
+
+    /** The skills the user taught the agent, for Settings → Agent. Throws [ServerException] when the agent keeps none. */
+    fun skills(): SkillList
+
+    /** One skill with its `SKILL.md` text, to edit. */
+    fun skill(id: String): SkillText
+
+    /** Saves a new skill ([id] null) or an edited one, refused when it changed since [expectedVersion]. */
+    fun saveSkill(id: String?, skillMd: String, expectedVersion: Long?): SkillInfo
 }
 
 /** The agent behind the user's VoxCtrl server. [source] is `keys` or `assistant`. */
@@ -87,4 +96,11 @@ class ServerAgent(private val client: ServerClient, private val source: String) 
     override fun reminders(): List<Reminder> = client.agentReminders()
 
     override fun saveSoul(text: String, maxChars: Int): AgentSoul = client.saveAgentSoul(text)
+
+    override fun skills(): SkillList = client.agentSkills()
+
+    override fun skill(id: String): SkillText = client.agentSkill(id)
+
+    override fun saveSkill(id: String?, skillMd: String, expectedVersion: Long?): SkillInfo =
+        client.saveAgentSkill(id, skillMd, expectedVersion)
 }

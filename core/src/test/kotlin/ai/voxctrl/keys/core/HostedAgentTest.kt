@@ -26,6 +26,9 @@ class HostedAgentTest {
     /** The stand-in's saved soul.md; null is its default. */
     private var soul: String? = null
 
+    /** The stand-in's skills: id to (name, version, text). */
+    private val skills = linkedMapOf<String, Triple<String, Int, String>>()
+
     private data class Seen(val method: String, val path: String, val headers: Map<String, String?>, val body: String)
 
     @After
@@ -93,6 +96,45 @@ class HostedAgentTest {
                     """{"soul":${Json.quote(now)},"default":false,"updated_at":"2026-12-11T10:00:00Z","max_chars":4000}"""
                 },
             )
+        }
+        http.createContext("/v1/skills") { ex ->
+            if (!ex.record()) return@createContext
+            val path = ex.requestURI.path
+            fun info(id: String) = skills[id]!!.let { (name, version, _) ->
+                """{"id":"$id","name":"$name","description":"","enabled":true,"version":$version}"""
+            }
+            val body = Json.parseObject(seen.last().body)
+            when {
+                path == "/v1/skills" && ex.requestMethod == "GET" ->
+                    ex.reply(200, """{"skills":[${skills.keys.joinToString(",") { info(it) }}],"limit":3}""")
+                path == "/v1/skills" -> {
+                    val md = body!!["skill_md"] as String
+                    val name = Regex("name: (.+)").find(md)!!.groupValues[1]
+                    if (skills.values.any { it.first == name }) {
+                        ex.reply(409, """{"error":{"message":"You already have a skill with that name.","type":"conflict"}}""")
+                    } else {
+                        val id = "00000000-0000-4000-8000-00000000000${skills.size + 1}"
+                        skills[id] = Triple(name, 1, md)
+                        ex.reply(201, info(id))
+                    }
+                }
+                else -> {
+                    val id = path.removePrefix("/v1/skills/")
+                    val skill = skills[id]
+                    when {
+                        skill == null -> ex.reply(404, """{"error":{"message":"Not found.","type":"not_found"}}""")
+                        ex.requestMethod == "GET" -> ex.reply(200, """{"skill":${info(id)},"skill_md":${Json.quote(skill.third)}}""")
+                        (body!!["expected_version"] as? Double)?.toInt() != skill.second -> ex.reply(
+                            409,
+                            """{"error":{"message":"The skill changed since you loaded it. Reload and try again.","type":"conflict"}}""",
+                        )
+                        else -> {
+                            skills[id] = Triple(skill.first, skill.second + 1, body["skill_md"] as String)
+                            ex.reply(200, info(id))
+                        }
+                    }
+                }
+            }
         }
         http.createContext("/v1/tasks") {
             if (it.record()) {
@@ -309,6 +351,64 @@ class HostedAgentTest {
         } catch (e: ServerException) {
             assertEquals(Failure.SERVER_ERROR, e.failure)
         }
+    }
+
+    @Test
+    fun `skills are listed, opened, created and saved with their version`() {
+        val agent = start()
+        assertEquals(SkillList(emptyList(), 3), agent.skills())
+
+        val md = "---\nname: standup\ndescription: Morning summary\n---\nThree bullets.\n"
+        val made = agent.saveSkill(null, md.replace("\n", "\r\n"), null)
+        assertEquals("standup", made.name)
+        val post = seen.last { it.path == "/v1/skills" }
+        assertEquals("POST", post.method)
+        assertEquals("Bearer $key", post.headers["Authorization"])
+        // Windows line ends go as one, and a new skill names no version.
+        assertEquals("{\"skill_md\":${Json.quote(md)}}", post.body)
+        assertEquals(listOf(made), agent.skills().skills)
+
+        val text = agent.skill(made.id)
+        assertEquals(md, text.skillMd)
+        val saved = agent.saveSkill(made.id, md.replace("Three", "Two"), text.skill.version)
+        assertEquals(2L, saved.version)
+        assertEquals(1.0, Json.parseObject(seen.last().body)!!["expected_version"])
+
+        // The agent's own words for a stale save, a taken name and a deleted skill.
+        assertTrue(failure { agent.saveSkill(made.id, md, 1) }.contains("changed since you loaded it"))
+        assertTrue(failure { agent.saveSkill(null, md, null) }.contains("already have a skill with that name"))
+        assertTrue(failure { agent.skill("00000000-0000-4000-8000-000000000009") }.contains("gone"))
+
+        // Empty, too long, or a made-up id never leaves the phone.
+        val before = seen.size
+        assertTrue(failure { agent.saveSkill(null, "  \n", null) }.contains("empty"))
+        assertTrue(failure { agent.saveSkill(null, "x".repeat(AgentSkills.MAX_BYTES + 1), null) }.contains("the most is 16384"))
+        assertTrue(failure { agent.skill("../me/soul") }.contains("not a skill id"))
+        assertEquals(before, seen.size)
+    }
+
+    @Test
+    fun `a skill list is read the way the agent writes it`() {
+        val list = AgentSkills.parseList(
+            """{"limit":null,"skills":[{"id":"a","name":"one","enabled":false,"version":4,"gallery_slug":"one",
+               "created_at":"2026-12-01T00:00:00Z"},{"name":"no id"}]}""",
+        )!!
+        assertEquals(listOf(SkillInfo("a", "one", "", false, 4, true)), list.skills)
+        assertNull(list.limit)
+        assertFalse(list.atLimit)
+        assertTrue(SkillList(list.skills, 1).atLimit)
+        assertNull(AgentSkills.parseList("""{"error":"x"}"""))
+        assertNull(AgentSkills.parseText("""{"skill":{"id":"a","name":"one"}}"""))
+        assertTrue(AgentSkills.validId("6F1C2A9E-0000-4000-8000-000000000001"))
+        assertFalse(AgentSkills.validId("6f1c2a9e-0000-4000-8000-00000000000g"))
+    }
+
+    private fun failure(block: () -> Unit): String = try {
+        block()
+        fail("expected a refusal")
+        ""
+    } catch (e: ServerException) {
+        e.message!!
     }
 
     @Test
