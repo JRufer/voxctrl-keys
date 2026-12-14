@@ -57,35 +57,32 @@ The keyboard has no output targets of its own, so after "Hey Carl" everything
 that is not a command for the agent goes to the agent (on the desktop, "Hey
 Carl, notes, …" still goes to a notes target).
 
-### Agent mode
-
-**Double-tap the microphone button** to send everything you say to the agent,
-with no wake word. The button turns green, shows a speech bubble in place of
-the VoxCtrl icon and reads "Talk to Carl"; while you record it stays green
-and nothing appears in the text field. Double-tap again to go back to typing.
-
-The mode outlasts the reply window and the keyboard closing; it ends when you
-double-tap, or when Android restarts the keyboard. "Hey Carl, stop", "Hey
-Carl, we're done" and yes or no to an approval work as usual in it.
-
 ### Hold for the agent
 
-For one question, **press and hold the microphone button** instead. Under
-"Tap to speak" the button says "Hold for Carl" (the agent's name, or
-"Vox" when it has none) whenever an agent is set up. Once the press
-counts as a hold (Android's long-press time, about half a second) the button
-clicks and turns green, and it records for as long as your finger stays down.
-Lifting the finger sends what you said to the agent; nothing is typed. It is
-the same as double-tapping into agent mode, speaking, and double-tapping back,
-in one gesture.
+The microphone button has two gestures: **tap to dictate, hold to talk to the
+agent.** Under "Tap to speak" the button says "Hold for Carl" (the agent's
+name, or "Vox" when it has none) whenever an agent is set up. Once the finger
+has been down for 0.4 s the press counts as a hold: the button clicks and
+turns green, and it records for as long as your finger stays down. Lifting the
+finger sends what you said to the agent; nothing is typed. A quicker press is
+a tap and dictates as usual. There is no double tap and no agent mode: each
+message to the agent is its own hold (or starts with "Hey Carl").
 
 Afterwards the button is back to typing: there is no reply window, so your
 next tap types as usual. The reply stays on the panel for the reply window's
 length so it can be read, marked "Hold the mic to reply to Carl"; hold again
-to answer it. An approval still waits for a tapped yes or no. Holding works
-in agent mode and in the reply window too, and a hold too short to record
-anything (under a third of a second of sound) is dropped. Double-tapping works
-as before.
+to answer it. When a reply came from "Hey Carl" instead, the green "Reply to
+Carl" button stays up for the reply window and a plain tap answers it. An
+approval waits for a tapped yes or no. A hold too short to record anything
+(under a third of a second of sound) is dropped.
+
+**A press while the button is grey is never a tap.** While the button is
+finishing a recording, or shows a notice such as "Didn't catch that" for a
+moment, a finger that goes down on it is not taken for a tap when it lifts,
+since by then the button would be ready and the tap would start a dictation
+nobody asked for. If the finger stays down, the press becomes a hold as soon
+as the button is ready (and has been held for 0.4 s): it clicks and records
+for the agent. A quick press in the grey moment does nothing.
 
 With a screen reader, a long press starts the recording, and since there is
 no finger to lift, a tap on the button sends it.
@@ -129,7 +126,7 @@ from your request alone.
 **After text is typed, the mic goes back to typing**, so you can carry on
 dictating the sentence. The panel shows **TYPED FROM CARL** with the text
 and a draining line for the reply-window time (at least 5 seconds):
-**double-tap the mic** within it, or any time later, to go back to the agent
+**hold the mic** within it, or any time later, to go back to the agent
 and ask it to change what it wrote, or to rewrite the whole field.
 
 **A rewrite is read out before it goes in.** The agent is given the text to
@@ -137,7 +134,7 @@ change (and, for a part, the rest of the field for context), and its rewrite
 is spoken and shown as **REWRITE FROM CARL** (amber). Tap the mic and say
 **yes** to put it in place of the old text, or **no** to keep yours; the reply
 window then opens to ask for something else. Silence for about half a minute,
-**Close**, or a double-tap back to typing keeps your text. If the text it
+or **Close** keeps your text. If the text it
 would replace has changed meanwhile, nothing is replaced and the panel says
 so.
 
@@ -193,7 +190,7 @@ A panel appears above the bar:
 | **CARL** (green), "Your reply goes to Carl", a draining line | The reply window is open |
 | **HERMES · PROBLEM** (amber) | What went wrong, for a few seconds |
 | **HERMES IS WRITING** and text | Text for the field, as it arrives. It is not spoken |
-| **TYPED FROM HERMES** (green), a draining line | The text went into the field; double-tap the mic to change it |
+| **TYPED FROM HERMES** (green), a draining line | The text went into the field; hold the mic to change it |
 | **REWRITE FROM HERMES** (amber) | A rewrite waiting for your yes or no |
 
 The panel's button is **Stop** while the agent works or speaks, **Type

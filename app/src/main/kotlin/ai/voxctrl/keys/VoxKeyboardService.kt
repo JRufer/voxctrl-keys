@@ -1,7 +1,6 @@
 package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.Compatibility
-import ai.voxctrl.keys.core.DoubleTap
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.Failure
 import ai.voxctrl.keys.core.FieldText
@@ -111,20 +110,10 @@ class VoxKeyboardService : InputMethodService() {
     private var replyDictation = false
 
     /**
-     * Agent mode, switched by double-tapping the pill: every dictation goes to
-     * the agent, wake word or not. Kept for as long as this service lives.
-     */
-    private var agentMode = false
-    private val pillTaps = DoubleTap()
-
-    /**
      * True while the dictation in progress was begun by holding the pill: it
      * goes to the agent this once, and the mic types again afterwards.
      */
     private var heldDictation = false
-
-    /** True when the last tap on the pill began a recording, so a quick second tap can take it back. */
-    private var tapBeganRecording = false
 
     /** Types for the typing keyboard; see [Typist]. Its word list arrives from a background read. */
     private val typist = Typist(null, FieldEditor())
@@ -138,7 +127,7 @@ class VoxKeyboardService : InputMethodService() {
         main.post {
             // A problem on show stays; the next probe redraws it with the new name.
             val showsAgent = state is BarState.Idle || state is BarState.AgentBusy ||
-                state is BarState.AgentReply || state is BarState.AgentTalk
+                state is BarState.AgentReply
             if (showsAgent) show(restingState())
         }
     }
@@ -187,6 +176,7 @@ class VoxKeyboardService : InputMethodService() {
             onPill = ::onPillTapped,
             onPillHold = ::onPillHeld,
             onPillRelease = ::onPillReleased,
+            pillReady = ::pillReady,
             onKeyboardButton = ::toggleTyping,
             onKeyboardButtonLong = ::showKeyboardPicker,
             onRight = ::discard,
@@ -278,25 +268,16 @@ class VoxKeyboardService : InputMethodService() {
 
     // ── Taps ──────────────────────────────────────────────────────────────────
 
+    /**
+     * A tap: dictation to type, or a reply while the green reply window or an
+     * approval is on show. Holding the pill is how to talk to the agent.
+     */
     private fun onPillTapped() {
         haptic()
-        // A second quick tap, when the first one began a recording: that was
-        // not a dictation but half of a double tap, which switches between
-        // typing and talking to the agent.
-        val second = pillTaps.tap(SystemClock.uptimeMillis())
-        if (second && tapBeganRecording && state is BarState.Listening) {
-            tapBeganRecording = false
-            toggleAgentMode()
-            return
-        }
-        tapBeganRecording = false
         when (val current = state) {
             is BarState.Setup, is BarState.Problem -> openSettings(requestMic = false)
             is BarState.NeedsMic -> openSettings(requestMic = true)
-            is BarState.Idle, is BarState.AgentReply, is BarState.AgentTalk -> {
-                startListening()
-                tapBeganRecording = state is BarState.Listening
-            }
+            is BarState.Idle, is BarState.AgentReply -> startListening()
             is BarState.AgentBusy -> conversation.stop()
             is BarState.Listening -> finishListening()
             is BarState.Unreachable -> {
@@ -314,17 +295,21 @@ class VoxKeyboardService : InputMethodService() {
     }
 
     /**
-     * Press and hold: what is said until the finger lifts goes to the agent,
-     * as if the pill had been double-tapped into agent mode and back again
-     * afterwards. False where a hold means nothing more than a tap: no
-     * agent is set up, or the pill is not ready to record.
+     * False while the pill is grey for a moment (finishing a recording, or a
+     * notice such as "Didn't catch that"). A press that begins then is never
+     * a tap; see [ai.voxctrl.keys.core.PillPress].
+     */
+    private fun pillReady() = state !is BarState.Finishing && state !is BarState.Notice
+
+    /**
+     * Press and hold: what is said until the finger lifts goes to the agent.
+     * False where a hold means nothing more than a tap: no agent is set up,
+     * or the pill is not ready to record.
      */
     private fun onPillHeld(): Boolean {
         if (!prefs.agentUsable) return false
-        if (state !is BarState.Idle && state !is BarState.AgentReply && state !is BarState.AgentTalk) return false
+        if (state !is BarState.Idle && state !is BarState.AgentReply) return false
         haptic()
-        pillTaps.reset()
-        tapBeganRecording = false
         startListening(held = true)
         return true
     }
@@ -332,29 +317,6 @@ class VoxKeyboardService : InputMethodService() {
     /** The finger holding the pill lifted: the held dictation is sent to the agent. */
     private fun onPillReleased() {
         if (heldDictation && recorder != null && state is BarState.Listening) finishListening()
-    }
-
-    /**
-     * The double tap: throws away the recording the first tap began, then
-     * switches between typing what is said and sending it all to the agent.
-     */
-    private fun toggleAgentMode() {
-        generation++
-        recorder?.stop()
-        recorder = null
-        heldAudio = null
-        liveInFlight = false
-        clearComposing()
-        endReplyDictation()
-        if (!prefs.agentUsable) {
-            agentMode = false
-            notice(getString(R.string.agent_mode_unavailable))
-            return
-        }
-        agentMode = !agentMode
-        // Back to typing means the next dictation is typed, reply window or not.
-        if (!agentMode) conversation.closeReplyWindow()
-        show(restingState())
     }
 
     // ── The typing keyboard ───────────────────────────────────────────────────
@@ -570,10 +532,10 @@ class VoxKeyboardService : InputMethodService() {
         lastLiveSamples = 0
         liveTranscript = LiveTranscript()
         textBefore = currentInputConnection?.getTextBeforeCursor(1, 0)
-        // Held, in agent mode, inside the reply window, or with an approval waiting,
+        // Held, inside the reply window, or with an approval waiting,
         // this dictation is the agent's: the window waits for it to finish.
         heldDictation = held && prefs.agentUsable
-        replyDictation = prefs.agentUsable && (held || agentMode || conversation.replyOpen || conversation.approvalPending)
+        replyDictation = prefs.agentUsable && (held || conversation.replyOpen || conversation.approvalPending)
         if (replyDictation) {
             conversation.holdReplyWindow()
             bar?.agentPanel?.holdCountdown()
@@ -827,19 +789,16 @@ class VoxKeyboardService : InputMethodService() {
         conversation.resumeReplyWindow()
     }
 
-    /** The agent's text went into the field: the mic types again. A double-tap goes back to the agent. */
+    /** The agent's text went into the field: the mic types again. A hold goes back to the agent. */
     private fun onAgentTyped() {
-        agentMode = false
-        val atRest = state is BarState.Idle || state is BarState.AgentBusy || state is BarState.AgentReply ||
-            state is BarState.AgentTalk
+        val atRest = state is BarState.Idle || state is BarState.AgentBusy || state is BarState.AgentReply
         if (atRest) show(restingState())
     }
 
     /** The conversation moved on: redraw its panel, and the pill if the bar is at rest. */
     private fun onAgentState(ui: AgentUi) {
         showAgent(ui)
-        val atRest = state is BarState.Idle || state is BarState.AgentBusy || state is BarState.AgentReply ||
-            state is BarState.AgentTalk
+        val atRest = state is BarState.Idle || state is BarState.AgentBusy || state is BarState.AgentReply
         if (atRest) show(restingState())
     }
 
@@ -932,7 +891,7 @@ class VoxKeyboardService : InputMethodService() {
 
     /** Nothing is being recorded, sent or shown for a moment: the bar may change under the user. */
     private fun atRest() = state is BarState.Idle || state is BarState.Problem ||
-        state is BarState.AgentBusy || state is BarState.AgentReply || state is BarState.AgentTalk ||
+        state is BarState.AgentBusy || state is BarState.AgentReply ||
         (state as? BarState.Unreachable)?.holdsAudio == false
 
     /** What the bar shows when nothing is happening. */
@@ -942,7 +901,6 @@ class VoxKeyboardService : InputMethodService() {
         prefs.agentUsable && conversation.busy -> BarState.AgentBusy(agentName())
         prefs.agentUsable && conversation.approvalPending -> BarState.AgentReply(agentName(), approval = true)
         prefs.agentUsable && conversation.replyOpen -> BarState.AgentReply(agentName(), approval = false)
-        prefs.agentUsable && agentMode -> BarState.AgentTalk(agentName())
         // Dictation on the phone does not need the server: the dot shows ready.
         localModel() != null -> BarState.Idle(serverName(), true, holdFor())
         else -> BarState.Idle(serverName(), online, holdFor())

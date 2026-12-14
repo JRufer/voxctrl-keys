@@ -53,9 +53,6 @@
     <string name="agent_reply_goes_to">Your reply goes to %1$s</string>
     <string name="agent_hold_to_reply">Hold the mic to reply to %1$s</string>
     <string name="agent_type_normally">Type normally</string>
-    <string name="agent_talk_to">Talk to %1$s</string>
-    <string name="agent_talk_to_described">Everything you say goes to %1$s. Tap to speak. Double tap to go back to typing.</string>
-    <string name="agent_mode_unavailable">No agent is set up</string>
     <string name="agent_stop">Stop</string>
     <string name="agent_not_spoken_because">Not spoken: %1$s</string>
     <string name="agent_not_spoken_server">Not spoken: the server could not make speech</string>
@@ -102,7 +99,7 @@
     <string name="agent_could_not_finish">%1$s could not finish the turn.</string>
     <string name="agent_is_writing">%1$s is writing</string>
     <string name="agent_typed">Typed from %1$s</string>
-    <string name="agent_typed_hint">Double-tap the mic to ask %1$s to change it</string>
+    <string name="agent_typed_hint">Hold the mic to ask %1$s to change it</string>
     <string name="agent_rewrite_from">Rewrite from %1$s</string>
     <string name="agent_rewrite_yes_or_no">Say yes to put it in your text, or no to keep yours.</string>
     <string name="agent_say_yes_to_use_it">Say yes to use it, or no to keep your text.</string>

@@ -58,7 +58,7 @@ continues behind them. The strip's height is the system's, not the bar's.
 | Part | Tap | Hold |
 |---|---|---|
 | **Keyboard** (left) | Shows the typing keyboard under the bar, or hides it. Cyan while it shows. A dictation in progress carries on | The system's keyboard picker |
-| **Microphone pill** (middle) | The primary action of the current state (see below). Two quick taps switch agent mode on or off ([Talking to the agent](./agent.md#agent-mode)) | With an AI agent set up: records for as long as it is held, and sends what was said to the agent when the finger lifts ([Hold for the agent](./agent.md#hold-for-the-agent)). Otherwise the same as a tap |
+| **Microphone pill** (middle) | The primary action of the current state (see below). A press that began while the pill was finishing or showing a notice is never a tap | With an AI agent set up: after 0.4 s, records for as long as it is held, and sends what was said to the agent when the finger lifts ([Hold for the agent](./agent.md#hold-for-the-agent)). Otherwise the same as a tap |
 | **Right button** | Backspace (a letter of the word being typed, or a whole swiped word, like the typing keyboard's ⌫). While listening, or with a recording waiting for Retry: discard it | Backspace repeats |
 
 The pill's icon is the VoxCtrl app icon. Its right-hand end shows a status
@@ -77,11 +77,10 @@ server" or "The server is not answering" with the button's name.
 | **Listening** | Stop square, moving waveform, timer; cyan outline. Green instead of cyan when the recording is a reply to the agent | Stops and sends the recording | **Discard** |
 | **Agent busy** | Stop square on a green disc, "Hermes is replying" (the agent's name), `Stop`; green outline | Stops the speech; again, stops the agent's run | Backspace |
 | **Agent reply** | Microphone on a green disc, "Reply to Hermes" (the agent's name) in green, `●`; green outline. "Tap, then say yes or no" while an approval waits | Starts recording a reply, which is sent to the agent and not typed | Backspace |
-| **Agent mode** | Speech bubble on a green disc, "Talk to Hermes" (the agent's name) in green, `●`; green outline | Starts recording; what is said goes to the agent and is not typed | Backspace |
-| **Finishing** | Spinner, "Finishing up" | Nothing (disabled) | Backspace |
+| **Finishing** | Spinner, "Finishing up" | Nothing; a press held on into the next state becomes a hold | Backspace |
 | **Unreachable** | Offline glyph, "Can't reach *server*", `Retry`; dashed outline. "Server busy" instead when the server was up but had too many dictations waiting (HTTP 503); "Server too slow" when it took the dictation and did not answer within 90 s | Sends the held recording again, or re-checks the server if none is held | **Discard** if a recording is held, otherwise backspace |
 | **Problem** | Greyed icon, "Check server settings", `Open`. "Update VoxCtrl Keys" when the server speaks a newer client contract | Opens the settings | Backspace |
-| **Notice** | A short message ("Didn't catch that", "Microphone is in use") for 1.6 s | Nothing | Backspace |
+| **Notice** | A short message ("Didn't catch that", "Microphone is in use") for 1.6 s | Nothing; a press held on into the next state becomes a hold | Backspace |
 
 Transitions worth knowing:
 
@@ -95,14 +94,16 @@ Transitions worth knowing:
 - The server is checked when the keyboard appears, at most every 15 seconds
   while it is known to be up.
 
-### Double tap
+### Tap and hold
 
-Two taps on the pill within 350 ms switch **agent mode** on or off. The first
-tap acts at once, as any tap does, and begins a recording; the second throws
-that recording away unsent and switches the mode. A single tap is therefore
-never delayed. With no agent on the server, a double tap shows "No agent on
-this server" and changes nothing. The timing rule is `DoubleTap` in the core
-module.
+A press on the pill is a tap if the finger lifts within 0.4 s and a hold
+after that; the hold clicks as it begins. The time is fixed rather than
+Android's long-press setting, so it is the same on every phone. A press that
+began while the pill was **Finishing** or showing a **Notice** is never a tap:
+otherwise a finger put down in that grey moment, meaning to hold, would start
+a dictation the moment it lifted, because by then the pill is ready. If that
+press is still down when the pill becomes ready, it turns into a hold at once.
+The rule is `PillPress` in the core module.
 
 ## The agent panel
 
