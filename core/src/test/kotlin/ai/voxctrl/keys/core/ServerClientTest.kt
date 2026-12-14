@@ -37,6 +37,10 @@ class ServerClientTest {
     /** The soul.md the stand-in server's hosted agent keeps; null is its default. */
     private var serverSoul: String? = null
 
+    /** The stand-in server's hosted agent's skill, as last saved. */
+    private var serverSkillMd = "---\nname: standup\ndescription: Morning summary\n---\nThree bullets.\n"
+    private var serverSkillVersion = 1
+
     /** The stand-in server's copy of each client's voice sample, as `voxctrl-server` 0.9.25 keeps them. */
     private val samples = mutableMapOf<String, ByteArray>()
 
@@ -136,6 +140,23 @@ class ServerClientTest {
                             """{"soul":${Json.quote(soul)},"default":false,"updated_at":"2026-12-11T10:00:00Z","max_chars":4000}"""
                         },
                     )
+                }
+                path == "/v1/agent/skills" && it.requestMethod == "GET" -> it.reply(
+                    200,
+                    """{"skills":[{"id":"$SKILL_ID","name":"standup","description":"Morning summary","enabled":true,
+                       "version":$serverSkillVersion,"gallery_slug":"standup"}],"limit":20}""",
+                )
+                path == "/v1/agent/skills" -> it.reply(
+                    502,
+                    """{"error":{"message":"You have reached your plan's limit of 20 skills. Delete one to add another.","type":"upstream_error"}}""",
+                )
+                path == "/v1/agent/skills/$SKILL_ID" -> {
+                    if (it.requestMethod == "PUT") {
+                        serverSkillMd = Json.parseObject(body)!!["skill_md"] as String
+                        serverSkillVersion++
+                    }
+                    val info = """{"id":"$SKILL_ID","name":"standup","description":"Morning summary","enabled":true,"version":$serverSkillVersion}"""
+                    it.reply(200, if (it.requestMethod == "PUT") info else """{"skill":$info,"skill_md":${Json.quote(serverSkillMd)}}""")
                 }
                 path == "/v1/agent/turns" -> {
                     seenAgentBodies.add(body)
@@ -277,6 +298,23 @@ class ServerClientTest {
     }
 
     @Test
+    fun theSkillsOfTheServersAgentPassThrough() {
+        val agent = ServerAgent(ServerClient(ServerConfig(plainServer(), key, null)), "keys")
+        val list = agent.skills()
+        assertEquals(20, list.limit)
+        assertEquals(listOf("standup"), list.skills.map { it.name })
+        assertTrue(list.skills[0].fromGallery)
+        val text = agent.skill(SKILL_ID)
+        assertEquals(1L, text.skill.version)
+        val saved = agent.saveSkill(SKILL_ID, text.skillMd.replace("Three", "Two"), text.skill.version)
+        assertEquals(2L, saved.version)
+        assertTrue(serverSkillMd.contains("Two bullets."))
+        // The agent's refusal, passed on by the server, is shown as it is.
+        val refused = failureOf { agent.saveSkill(null, AgentSkills.NEW_SKILL, null) }
+        assertTrue(refused.message!!.contains("plan's limit of 20 skills"))
+    }
+
+    @Test
     fun aServerWithoutAnAgentSaysSoAndSpeechComesBackAsWav() {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         http.createContext("/v1/agent") { it.reply(404, "{}") }
@@ -285,6 +323,7 @@ class ServerClientTest {
             val none = ServerClient(ServerConfig("http://127.0.0.1:${http.address.port}/v1", key, null))
             assertEquals(AgentStatus(false, ""), none.agentStatus())
             assertTrue(failureOf { none.agentSoul() }.message!!.contains("too old to keep a soul.md"))
+            assertTrue(failureOf { none.agentSkills() }.message!!.contains("too old to keep your skills"))
         } finally {
             http.stop(0)
         }
@@ -567,5 +606,9 @@ class ServerClientTest {
         val client = ServerClient(ServerConfig(endpoint, key, "ab".repeat(32)))
         assertEquals(Failure.REFUSED_DOWNGRADE, failureOf { client.transcribe(wav()) }.failure)
         assertNull(seenAuthorization)
+    }
+
+    private companion object {
+        const val SKILL_ID = "6f1c2a9e-0000-4000-8000-000000000001"
     }
 }

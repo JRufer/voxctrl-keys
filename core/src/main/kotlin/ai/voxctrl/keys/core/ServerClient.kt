@@ -740,6 +740,98 @@ class ServerClient(
         return soulFrom(response, "The VoxCtrl server")
     }
 
+    /** The skills the user taught a hosted agent: `GET /v1/skills`, with the plan's limit. */
+    fun skills(): SkillList {
+        requireUsable()
+        val response = hosted("GET", "skills")
+        skillRefusal(response, "The agent", listing = true)
+        return AgentSkills.parseList(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's list of skills could not be read.")
+    }
+
+    /** One skill with its `SKILL.md` text: `GET /v1/skills/{id}`. */
+    fun skill(id: String): SkillText {
+        requireUsable()
+        checkSkillId(id)
+        val response = hosted("GET", "skills/$id")
+        skillRefusal(response, "The agent", listing = false)
+        return AgentSkills.parseText(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about the skill could not be read.")
+    }
+
+    /**
+     * Saves a skill: a new one (`POST /v1/skills`) when [id] is null,
+     * otherwise its new text (`PUT /v1/skills/{id}`), which the agent refuses
+     * when it changed since [expectedVersion]. The next turn can use it.
+     */
+    fun saveSkill(id: String?, skillMd: String, expectedVersion: Long?): SkillInfo {
+        requireUsable()
+        id?.let(::checkSkillId)
+        val body = AgentSkills.body(skillMd, expectedVersion)
+        val response = if (id == null) hosted("POST", "skills", body) else hosted("PUT", "skills/$id", body)
+        skillRefusal(response, "The agent", listing = false)
+        return AgentSkills.parseSaved(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about the saved skill could not be read.")
+    }
+
+    /**
+     * The skills of the hosted agent behind this VoxCtrl server:
+     * `GET /v1/agent/skills` (VoxCtrl 1.0.28). The server's own key only.
+     */
+    fun agentSkills(): SkillList {
+        requireUsable()
+        val response = get(Endpoint.apiUrl(config.endpoint, "agent/skills"), withKey = true)
+        skillRefusal(response, "The VoxCtrl server", listing = true)
+        return AgentSkills.parseList(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The VoxCtrl server's list of skills could not be read.")
+    }
+
+    /** One of them with its text: `GET /v1/agent/skills/{id}`. */
+    fun agentSkill(id: String): SkillText {
+        requireUsable()
+        checkSkillId(id)
+        val response = get(Endpoint.apiUrl(config.endpoint, "agent/skills/$id"), withKey = true)
+        skillRefusal(response, "The VoxCtrl server", listing = true)
+        return AgentSkills.parseText(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The VoxCtrl server's answer about the skill could not be read.")
+    }
+
+    /** Saves one: `POST /v1/agent/skills` or `PUT /v1/agent/skills/{id}`. The agent checks it. */
+    fun saveAgentSkill(id: String?, skillMd: String, expectedVersion: Long?): SkillInfo {
+        requireUsable()
+        id?.let(::checkSkillId)
+        val body = AgentSkills.body(skillMd, expectedVersion).toByteArray(Charsets.UTF_8)
+        val path = if (id == null) "agent/skills" else "agent/skills/$id"
+        val response = send(Endpoint.apiUrl(config.endpoint, path), if (id == null) "POST" else "PUT", true, "application/json", body)
+        skillRefusal(response, "The VoxCtrl server", listing = true)
+        return AgentSkills.parseSaved(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The VoxCtrl server's answer about the saved skill could not be read.")
+    }
+
+    private fun checkSkillId(id: String) {
+        if (!AgentSkills.validId(id)) throw ServerException(Failure.SERVER_ERROR, "That is not a skill id.")
+    }
+
+    /**
+     * Throws for an answer that is not a skill. A 404 on a list (or any 404
+     * from a VoxCtrl server, which passes the agent's refusals on as 502) is
+     * a service too old to have skills; from the agent, a 404 on one skill
+     * means it was deleted elsewhere.
+     */
+    private fun skillRefusal(response: Response, who: String, listing: Boolean) {
+        if (response.status in 200..299) return
+        if (listing && (response.status == 404 || response.status == 405)) {
+            throw ServerException(Failure.SERVER_ERROR, "$who is too old to keep your skills. Update it.")
+        }
+        if (response.status == 404) {
+            throw ServerException(
+                Failure.SERVER_ERROR,
+                "That skill is gone: it may have been deleted on another device. Fetch the list again.",
+            )
+        }
+        throw errorFor(response)
+    }
+
     private fun soulFrom(response: Response, who: String): AgentSoul {
         if (response.status == 404 || response.status == 405) {
             throw ServerException(Failure.SERVER_ERROR, "$who is too old to keep a soul.md. Update it.")

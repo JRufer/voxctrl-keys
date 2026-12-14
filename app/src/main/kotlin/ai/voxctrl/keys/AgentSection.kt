@@ -30,8 +30,8 @@ import java.util.concurrent.ExecutorService
  *
  * The server's agent keeps its address and key on the server. A hosted
  * agent's address and key are entered here (the key encrypted, see [Prefs]),
- * with its usage meter. Either way, the agent's soul.md can be edited here
- * ([SoulSection]). See docs/agent.md and docs/assistant.md.
+ * with its usage meter. Either way, the agent's soul.md and skills can be
+ * edited here ([SoulSection], [SkillsSection]). See docs/agent.md and docs/assistant.md.
  */
 class AgentSection(
     private val activity: Activity,
@@ -70,6 +70,9 @@ class AgentSection(
     /** The soul.md editor, filled from the agent once it answers. */
     private val soul = SoulSection(activity, prefs, network)
 
+    /** The skills list and editor, filled from the agent once it answers. */
+    private val skills = SkillsSection(activity, prefs, network)
+
     init {
         enabled.isChecked = prefs.agentEnabled
         enabled.setOnCheckedChangeListener { _, checked ->
@@ -85,6 +88,7 @@ class AgentSection(
             prefs.agentName = ""
             lastProblem = null
             soul.load(null)
+            skills.load(null)
             hostedUsage.visibility = View.GONE
             hostedResult.visibility = View.GONE
             refresh()
@@ -164,6 +168,7 @@ class AgentSection(
         render()
         if (!prefs.agentConfigured) {
             soul.load(null)
+            skills.load(null)
             return
         }
         val backend = prefs.agentBackend(AgentConversation.SOURCE_KEYS, readTimeoutMs = 6_000)
@@ -199,6 +204,7 @@ class AgentSection(
                     lastProblem = agent?.problem ?: problem
                     showUsage(usage)
                     soul.load(if (agent?.available == true) backend else null)
+                    skills.load(if (agent?.available == true) backend else null)
                     render(reached = agent != null)
                     if (test && hosted) check?.let { showResult(it) }
                 }
@@ -233,6 +239,7 @@ class AgentSection(
         hostedResult.visibility = View.GONE
         lastProblem = null
         soul.load(null)
+        skills.load(null)
         refresh()
     }
 

@@ -144,6 +144,13 @@ class HostedAgent(
 
     override fun saveSoul(text: String, maxChars: Int): AgentSoul = client.saveSoul(text, maxChars)
 
+    override fun skills(): SkillList = client.skills()
+
+    override fun skill(id: String): SkillText = client.skill(id)
+
+    override fun saveSkill(id: String?, skillMd: String, expectedVersion: Long?): SkillInfo =
+        client.saveSkill(id, skillMd, expectedVersion)
+
     private fun keyRefused(e: ServerException) = ServerException(
         Failure.UNAUTHORIZED,
         "$name did not accept the key" + (e.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "."),

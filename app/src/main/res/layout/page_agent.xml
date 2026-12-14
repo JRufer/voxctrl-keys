@@ -148,6 +148,60 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Skills: what the user taught the agent. Kept by the agent; shown once it answers. -->
+    <LinearLayout
+        android:id="@+id/skills_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <TextView style="@style/SettingsHeading" android:text="@string/skills_heading" />
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+            <TextView style="@style/SettingsBody" android:text="@string/skills_intro" />
+            <TextView android:id="@+id/skills_summary" style="@style/SettingsLabel" />
+            <LinearLayout
+                android:id="@+id/skills_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+            <LinearLayout style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_skill_new" style="@style/SettingsButton" android:text="@string/skills_new" />
+                <Button android:id="@+id/btn_skills_fetch" style="@style/SettingsButton" android:text="@string/skills_fetch" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/skill_editor"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView android:id="@+id/skill_editor_label" style="@style/SettingsLabel" android:labelFor="@+id/edit_skill" />
+                <TextView style="@style/SettingsBody" android:text="@string/skills_editor_note" />
+                <EditText
+                    android:id="@+id/edit_skill"
+                    style="@style/SettingsField"
+                    android:gravity="top|start"
+                    android:importantForAutofill="no"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:maxLength="40000"
+                    android:minLines="8"
+                    android:maxLines="18"
+                    android:scrollbars="vertical"
+                    android:fontFamily="monospace"
+                    android:textSize="14sp" />
+                <TextView android:id="@+id/skill_count" style="@style/SettingsBody" />
+                <LinearLayout style="@style/SettingsButtonRow">
+                    <Button android:id="@+id/btn_skill_save" style="@style/SettingsButton" android:text="@string/skills_save" />
+                    <Button android:id="@+id/btn_skill_cancel" style="@style/SettingsButton" android:text="@string/skills_cancel" />
+                </LinearLayout>
+            </LinearLayout>
+            <TextView
+                android:id="@+id/skills_result"
+                style="@style/SettingsBody"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
     <TextView style="@style/SettingsHeading" android:text="@string/agent_replies_heading" />
     <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
         <Switch android:id="@+id/switch_agent_speak" style="@style/SettingsSwitch" android:text="@string/agent_speak_replies" />

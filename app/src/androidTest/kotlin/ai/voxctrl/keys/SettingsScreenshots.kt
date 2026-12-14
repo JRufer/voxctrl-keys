@@ -120,6 +120,7 @@ class SettingsScreenshots {
             capture("home")
             var status = ""
             var voiceLabel = ""
+            var skillRows = -1
             main { status = activity.findViewById<android.widget.TextView>(R.id.server_status).text.toString() }
 
             main {
@@ -144,6 +145,19 @@ class SettingsScreenshots {
                 }
                 settle(1200)
                 capture(page.name.lowercase())
+                if (page == SettingsActivity.Page.AGENT) {
+                    // The skills the stand-in agent keeps are listed, and the card is drawn.
+                    val rows = { var n = 0; main { n = activity.findViewById<android.widget.LinearLayout>(R.id.skills_list).childCount }; n }
+                    runCatching { waitFor("listing skills") { rows() == 2 } }
+                    main {
+                        skillRows = activity.findViewById<android.widget.LinearLayout>(R.id.skills_list).childCount
+                        val card = activity.findViewById<View>(R.id.skills_card)
+                        card.parent.requestChildFocus(card, card)
+                        card.requestRectangleOnScreen(android.graphics.Rect(0, 0, card.width, card.height), true)
+                    }
+                    settle()
+                    capture("agent-skills")
+                }
                 if (page == SettingsActivity.Page.VOICE) {
                     // The reply voice box shows the voice set on the server, not just its arrow.
                     main {
@@ -154,6 +168,7 @@ class SettingsScreenshots {
                 }
             }
             check(voiceLabel == "Kokoro: af_heart") { "The reply voice box showed \"$voiceLabel\"" }
+            check(skillRows == 2) { "The skills list showed $skillRows rows, not the stand-in agent's 2" }
             check(status.startsWith("Connected")) {
                 "The stand-in server was not reached: \"$status\"; requests $requests; proxy failures $failures"
             }
@@ -288,6 +303,8 @@ class SettingsScreenshots {
             path.endsWith("/v1/agent/voice") -> """{"shared":true,"engine":"kokoro","voice":"af_heart"}"""
             path.endsWith("/v1/agent/soul") || path.endsWith("/v1/me/soul") ->
                 """{"soul":"# Soul\n\n- Be accurate and brief. Prefer short, plain sentences.\n- Be warm and direct.","default":true,"updated_at":null,"max_chars":4000}"""
+            path.endsWith("/v1/agent/skills") || path.endsWith("/v1/skills") ->
+                """{"skills":[{"id":"00000000-0000-4000-8000-000000000001","name":"morning-summary","description":"When I say good morning, read my open tasks as three short bullets.","enabled":true,"version":3},{"id":"00000000-0000-4000-8000-000000000002","name":"groceries","description":"Keep my shopping list and read it back by aisle.","enabled":false,"version":1,"gallery_slug":"groceries"}],"limit":20}"""
             path.endsWith("/v1/agent") ->"""{"available":true,"name":"Hermes","deliver":["type","rewrite"]}"""
             else -> null
         }
