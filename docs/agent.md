@@ -353,7 +353,13 @@ description, "Turned off" or "From the gallery" above the buttons.
 - **Save skill** sends it, and the agent can use it from your next question.
   The agent checks it first and its reason is shown when it refuses one (a
   name already taken, an unknown tool, the plan's limit). An empty skill, or
-  one over 16 KB (the count is under the box), is not sent.
+  one over 16 KB (the count is under the box), is not sent. At the plan's
+  limit, delete one to make room.
+- **Delete skill** (0.26.0) sits under the box while nothing is changed. It
+  asks first, naming the skill, then the agent forgets it and its earlier
+  versions for good, on every device. A skill already deleted elsewhere
+  counts as deleted. With the agent behind your VoxCtrl server, the server
+  has to pass deletes on; one that can't yet says so.
 - A save names the version you opened, so a skill changed from the desktop
   app in the meantime is refused ("The skill changed since you loaded it")
   instead of overwritten: tap **Fetch again**.

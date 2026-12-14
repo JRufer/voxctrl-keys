@@ -5,6 +5,7 @@ import ai.voxctrl.keys.core.AgentSkills
 import ai.voxctrl.keys.core.SkillInfo
 import ai.voxctrl.keys.core.SkillList
 import android.app.Activity
+import android.app.AlertDialog
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -22,7 +23,8 @@ import java.util.concurrent.ExecutorService
  * same layout as the VoxCtrl desktop app. A dropdown of their names; the
  * picked skill's `SKILL.md` fills one box below. An edit shows Save skill
  * and Discard and locks the dropdown until one is tapped; New skill puts a
- * template in the box. A save names the version the skill was opened at, so
+ * template in the box. Delete skill (under the box while nothing is
+ * changed) asks first, then removes the picked skill for good. A save names the version the skill was opened at, so
  * one changed elsewhere since is refused rather than overwritten. The agent
  * keeps them (per account, shared with the desktop app); nothing is kept on
  * the phone. See docs/agent.md.
@@ -38,6 +40,7 @@ class SkillsSection(
     private val state: TextView = activity.findViewById(R.id.skill_state)
     private val newSkill: Button = activity.findViewById(R.id.btn_skill_new)
     private val fetch: Button = activity.findViewById(R.id.btn_skills_fetch)
+    private val delete: Button = activity.findViewById(R.id.btn_skill_delete)
     private val editor: View = activity.findViewById(R.id.skill_editor)
     private val text: EditText = activity.findViewById(R.id.edit_skill)
     private val count: TextView = activity.findViewById(R.id.skill_count)
@@ -88,6 +91,7 @@ class SkillsSection(
         }
         newSkill.setOnClickListener { startNew() }
         fetch.setOnClickListener { backend?.let { fetchList(it, open?.id) } }
+        delete.setOnClickListener { confirmDelete() }
         discard.setOnClickListener { discardEdit() }
         save.setOnClickListener { saveSkill() }
         render()
@@ -198,6 +202,32 @@ class SkillsSection(
         }
     }
 
+    /** Deleting cannot be undone, so it asks first, naming the skill. */
+    private fun confirmDelete() {
+        val id = open?.id ?: return
+        val name = skills?.skills?.firstOrNull { it.id == id }?.name ?: return
+        AlertDialog.Builder(activity)
+            .setTitle(activity.getString(R.string.skills_delete_title, name))
+            .setMessage(activity.getString(R.string.skills_delete_message, agentName))
+            .setPositiveButton(R.string.skills_delete) { _, _ -> deleteSkill(id, name) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun deleteSkill(id: String, name: String) {
+        val agent = backend ?: return
+        // Nothing is open for editing once it is asked, so nothing typed is lost.
+        if (open?.id != id || changed) return
+        run({ agent.deleteSkill(id) }) { done, error ->
+            if (done == null) {
+                show(error, ok = false)
+                return@run
+            }
+            close()
+            fetchList(agent, null, activity.getString(R.string.skills_deleted, name, agentName))
+        }
+    }
+
     private fun setOpen(value: Open) {
         open = value
         fill(value.original)
@@ -300,6 +330,9 @@ class SkillsSection(
         discard.visibility = if (changed) View.VISIBLE else View.GONE
         save.isEnabled = !busy && bytes <= AgentSkills.MAX_BYTES && text.text.isNotBlank()
         discard.isEnabled = !busy
+        // Under the box in place of Save and Discard: an edit is saved or discarded first.
+        delete.visibility = if (edit?.id != null && !changed) View.VISIBLE else View.GONE
+        delete.isEnabled = !busy
 
         val notSaved = activity.getString(R.string.skills_not_saved)
         val atLimit = activity.getString(R.string.skills_at_limit)

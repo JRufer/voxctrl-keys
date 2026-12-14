@@ -62,6 +62,7 @@ this page (and probably the code) has a bug. See
 | `GET /v1/agent/voice` | Yes | Which reply voice is set | `shared` (boolean), `engine`, `voice` (strings or null) |
 | `PUT` / `DELETE /v1/agent/voice` | Yes (plus client id for an uploaded voice) | Picking a reply voice, or going back to the default | 200. With a per-user key, 403 from a server before 1.0.16 |
 | `GET` / `PUT /v1/agent/soul` | Yes | The soul.md editor in Settings → AI agent, for the hosted agent behind the server (VoxCtrl 1.0.23) | `soul` (string), `default` (boolean), `updated_at`, `max_chars`. `PUT` sends `{"soul"}` (blank: the default). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
+| `DELETE /v1/agent/skills/{id}` | Yes | Delete skill (0.26.0) | 2xx. Not served by VoxCtrl 1.0.28: 404 or 405 shows "can't delete skills yet. Update it"; the agent's refusals come as `502` as above |
 | `GET` / `POST /v1/agent/skills`, `GET` / `PUT /v1/agent/skills/{id}` | Yes | The Skills card in Settings → AI agent, for the hosted agent behind the server (VoxCtrl 1.0.28) | The same shapes as the hosted agent's `/v1/skills` (below). 404 or 405: "too old"; the agent's refusals come as `502` with its `error.message`, shown as it is; a per-user key's `403` likewise |
 
 With a hosted agent chosen, agent turns go to that service instead, and the
@@ -520,6 +521,7 @@ when there is no path.
 | `GET /v1/skills` | The Skills list in Settings (0.23.0) | `skills` (array of `id`, `name`, `description`, `enabled`, `version`, `gallery_slug`), `limit` (the plan's `skills_max`, or null). 404 or 405: "too old to keep your skills" |
 | `GET /v1/skills/{id}` | Edit | `{"skill": {…}, "skill_md"}`. 404: the skill was deleted elsewhere. The id must be a UUID; anything else is not sent |
 | `POST /v1/skills` | Save skill, for a new one | Body `{"skill_md"}` (Windows line ends sent as `\n`); answers the saved skill. Refusals (400 invalid, 409 name taken, 429 plan limit) show `error.message`. Empty or over 16 KB (UTF-8) is refused on the phone, before sending |
+| `DELETE /v1/skills/{id}` | Delete skill (0.26.0), after the user confirms | 204. 404 (already deleted elsewhere) counts as done; 405: "too old to delete skills" |
 | `PUT /v1/skills/{id}` | Save skill, for an edited one | Body `{"skill_md", "expected_version"}`, the version it was opened at; answers the saved skill. 409 when it changed since |
 
 "Done with …" does not call the service: the next turn simply starts a new

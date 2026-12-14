@@ -150,6 +150,8 @@ class ServerClientTest {
                     502,
                     """{"error":{"message":"You have reached your plan's limit of 20 skills. Delete one to add another.","type":"upstream_error"}}""",
                 )
+                // As VoxCtrl 1.0.28 answers: no DELETE on this route yet.
+                path == "/v1/agent/skills/$SKILL_ID" && it.requestMethod == "DELETE" -> it.reply(405, "")
                 path == "/v1/agent/skills/$SKILL_ID" -> {
                     if (it.requestMethod == "PUT") {
                         serverSkillMd = Json.parseObject(body)!!["skill_md"] as String
@@ -312,6 +314,8 @@ class ServerClientTest {
         // The agent's refusal, passed on by the server, is shown as it is.
         val refused = failureOf { agent.saveSkill(null, AgentSkills.NEW_SKILL, null) }
         assertTrue(refused.message!!.contains("plan's limit of 20 skills"))
+        // A server that can't delete yet says so, rather than a bare 405.
+        assertTrue(failureOf { agent.deleteSkill(SKILL_ID) }.message!!.contains("can't delete skills yet"))
     }
 
     @Test

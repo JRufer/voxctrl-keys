@@ -193,6 +193,7 @@
                 <LinearLayout style="@style/SettingsButtonRow">
                     <Button android:id="@+id/btn_skill_save" style="@style/SettingsButton" android:text="@string/skills_save" android:visibility="gone" />
                     <Button android:id="@+id/btn_skill_discard" style="@style/SettingsButton" android:text="@string/skills_discard" android:visibility="gone" />
+                    <Button android:id="@+id/btn_skill_delete" style="@style/SettingsButton" android:text="@string/skills_delete" android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
             <TextView
