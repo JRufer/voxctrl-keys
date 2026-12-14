@@ -254,7 +254,12 @@ and never uploaded. Phonon stays the default.
 checks that a 2-second sample is refused, makes a voice from the bundled
 11-second `jfk.wav`, speaks in Alba and in the new voice, reloads, speaks in
 the kept voice, and removes it. Timings go to its "Pocket TTS results" log
-group. Not yet run on a phone.
+group. On the CI emulator (4 cores, x86-64 generic build, 2026-12-14):
+loading the model and making a voice took 8.6 s; a sentence spoke at 0.8x to
+1.6x real time (Phonon: 1.5x to 2.5x on the same run), first audio after
+0.8 s once the voice was loaded and 3 to 4 s on a voice's first use; a fresh
+load plus re-making the kept voice took 11 s before its first words. Not yet
+run on a phone.
 
 ## What is not done
 
