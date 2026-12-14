@@ -1,0 +1,25 @@
+name: Pocket pins (temporary)
+
+on:
+  push:
+    branches: [claude/project-thread-pjmspg]
+    paths: [.github/workflows/pocket-pins.yml]
+
+jobs:
+  pins:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read revisions and LFS checksums
+        run: |
+          set -u
+          for repo in kyutai/pocket-tts-without-voice-cloning lunahr/pocket-tts-ungated kyutai/pocket-tts; do
+            echo "=== $repo"
+            rev=$(curl -fsS "https://huggingface.co/api/models/$repo/revision/main" | jq -r .sha) || { echo "no revision"; continue; }
+            echo "revision $rev"
+            curl -fsS -X POST "https://huggingface.co/api/models/$repo/paths-info/$rev" \
+              -d 'paths=tokenizer.json&paths=tts_b6369a24.safetensors&paths=embeddings/alba.safetensors&paths=embeddings/azelma.safetensors&paths=embeddings/cosette.safetensors&paths=embeddings/eponine.safetensors&paths=embeddings/fantine.safetensors&paths=embeddings/javert.safetensors&paths=embeddings/jean.safetensors&paths=embeddings/marius.safetensors&expand=true' \
+              | jq -r '.[] | "\(.path) \(.size) \(.lfs.oid // .oid)"' || echo "paths-info failed"
+          done
+          echo "=== tokenizer.json sha256 (non-LFS, so hash the file)"
+          rev=$(curl -fsS "https://huggingface.co/api/models/kyutai/pocket-tts-without-voice-cloning/revision/main" | jq -r .sha)
+          curl -fsSL "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/$rev/tokenizer.json" | sha256sum
