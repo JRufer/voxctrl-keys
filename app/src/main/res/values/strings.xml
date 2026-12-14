@@ -486,9 +486,13 @@
         <item quantity="other">%1$d skills</item>
     </plurals>
     <string name="skills_count_limit">%1$d of %2$d skills</string>
-    <string name="skills_at_limit">You have reached your plan\'s limit of skills. Edit one of them instead.</string>
+    <string name="skills_at_limit">You have reached your plan\'s limit of skills. Edit or delete one of them instead.</string>
     <string name="skills_new">New skill</string>
     <string name="skills_fetch">Fetch again</string>
+    <string name="skills_delete">Delete skill</string>
+    <string name="skills_delete_title">Delete %1$s?</string>
+    <string name="skills_delete_message">%1$s forgets this skill and its earlier versions, here and in the VoxCtrl desktop app. This can\'t be undone.</string>
+    <string name="skills_deleted">Deleted %1$s. %2$s won\'t use it any more.</string>
     <string name="skills_editor_note">The part between the --- lines names the skill and says when to use it; the rest is what the agent should do.</string>
     <string name="skills_bytes">%1$s of %2$s bytes</string>
     <string name="skills_save">Save skill</string>

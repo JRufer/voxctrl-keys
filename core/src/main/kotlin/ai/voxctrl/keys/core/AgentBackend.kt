@@ -63,6 +63,9 @@ interface AgentBackend {
 
     /** Saves a new skill ([id] null) or an edited one, refused when it changed since [expectedVersion]. */
     fun saveSkill(id: String?, skillMd: String, expectedVersion: Long?): SkillInfo
+
+    /** Deletes a skill for good, with its history. One already gone counts as deleted. */
+    fun deleteSkill(id: String)
 }
 
 /** The agent behind the user's VoxCtrl server. [source] is `keys` or `assistant`. */
@@ -103,4 +106,6 @@ class ServerAgent(private val client: ServerClient, private val source: String) 
 
     override fun saveSkill(id: String?, skillMd: String, expectedVersion: Long?): SkillInfo =
         client.saveAgentSkill(id, skillMd, expectedVersion)
+
+    override fun deleteSkill(id: String) = client.deleteAgentSkill(id)
 }
