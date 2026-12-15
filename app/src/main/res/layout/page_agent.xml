@@ -27,6 +27,16 @@
     <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
         <!-- Signed in to an account that runs the agent: the agent is the account's. -->
         <TextView android:id="@+id/agent_account_note" style="@style/SettingsBody" android:layout_marginTop="10dp" android:visibility="gone" />
+        <!-- Signed in: the agent may use the commands of the account's PC (remote agent commands). -->
+        <LinearLayout
+            android:id="@+id/remote_commands_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <Switch android:id="@+id/switch_remote_commands" style="@style/SettingsSwitch" android:text="@string/remote_commands" />
+            <TextView style="@style/SettingsBody" android:text="@string/remote_commands_note" />
+        </LinearLayout>
         <RadioGroup
             android:id="@+id/agent_provider"
             android:layout_width="match_parent"

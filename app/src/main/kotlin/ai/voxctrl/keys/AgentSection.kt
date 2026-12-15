@@ -61,6 +61,8 @@ class AgentSection(
     private val alsoHeard: EditText = activity.findViewById(R.id.edit_agent_also_heard)
     private val alsoHeardNote: TextView = activity.findViewById(R.id.agent_also_heard_note)
     private val accountNote: TextView = activity.findViewById(R.id.agent_account_note)
+    private val remoteGroup: View = activity.findViewById(R.id.remote_commands_group)
+    private val remoteCommands: Switch = activity.findViewById(R.id.switch_remote_commands)
     private val hostedConnection: View = activity.findViewById(R.id.hosted_connection)
     private val hostedOwnChecks: View = activity.findViewById(R.id.hosted_own_checks)
 
@@ -132,6 +134,11 @@ class AgentSection(
                 return@setOnClickListener
             }
             saveAndTest()
+        }
+        remoteCommands.isChecked = prefs.remoteCommands
+        remoteCommands.setOnCheckedChangeListener { _, checked ->
+            prefs.remoteCommands = checked
+            RemoteCommands.forget()
         }
         speak.isChecked = prefs.speakReplies
         speak.setOnCheckedChangeListener { _, checked -> prefs.speakReplies = checked }
@@ -354,6 +361,7 @@ class AgentSection(
         hostedConnection.visibility = if (managed) View.GONE else View.VISIBLE
         hostedOwnChecks.visibility = if (managed) View.GONE else View.VISIBLE
         accountNote.visibility = if (managed) View.VISIBLE else View.GONE
+        remoteGroup.visibility = if (managed && prefs.signedIn) View.VISIBLE else View.GONE
         if (managed) {
             accountNote.text = activity.getString(R.string.account_managed_agent, Endpoint.displayName(prefs.accountServer))
         }

@@ -6,6 +6,7 @@ import ai.voxctrl.keys.core.FieldContext
 import ai.voxctrl.keys.core.FieldCommand
 import ai.voxctrl.keys.core.FieldMarker
 import ai.voxctrl.keys.core.FieldText
+import ai.voxctrl.keys.core.RemotePc
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.Speakable
 import ai.voxctrl.keys.core.StopPress
@@ -696,7 +697,16 @@ class AgentConversation(
                 // The turn's own stream reports what happens next.
                 false
             }
-            if (approve && answered && action != null) {
+            if (approve && answered && action != null && RemotePc.isPc(action.target)) {
+                // A command for the PC: sent through the account on a thread of its own,
+                // so a Stop press is not held up while the PC answers (up to 40 s).
+                RemoteCommands.send(prefs, action) { ok, output ->
+                    try {
+                        backend.toolResult(run, action.requestId, ok, output)
+                    } catch (_: Exception) {
+                    }
+                }
+            } else if (approve && answered && action != null) {
                 main.post {
                     if (mine != turn) return@post
                     val (ok, output) = LocalActions.run(app, action)

@@ -281,6 +281,7 @@ Settings → **AI agent**:
 |---|---|---|
 | Agent | The agent on my VoxCtrl server | Or **A hosted agent**, with its address, key and the name you call it: see [Hosted agents](#hosted-agents) |
 | Agent commands | On | Only matters when there is an agent. Off, "Hey Carl, …" is typed like anything else |
+| Run commands on my PC | Off | Shown while signed in to an account that provides the agent. On, the agent may use your PC's commands: see [Commands on your PC](#commands-on-your-pc) |
 | Also heard as | Empty | Other spellings your speech engine writes for the agent's name, separated by commas ("Karl" for Carl); "Hey" and any of them wakes the agent too. Saved as you type |
 | Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
 | Reply window (seconds) | 15 | 0 turns the reply window off |
@@ -290,6 +291,33 @@ Settings → **AI agent**:
 
 The status line above them says whether there is an agent and what it is
 called.
+
+## Commands on your PC
+
+Signed in to the same VoxCtrl account here and in the VoxCtrl desktop app,
+the agent you talk to on the phone can use the PC's output commands: "Hey
+Carl, add buy milk to my journal" adds it to the journal on the PC, as if
+you had said it at the PC (0.27.0, VoxCtrl 1.0.34).
+
+- **Turn it on in both places.** Here, Settings → AI agent → **Run commands
+  on my PC** (shown while signed in to an account that provides the agent;
+  off at first). On the PC, Settings → AI Agent → Connection → **Remote agent
+  commands**, and tick the commands the agent may use under **Targets … may
+  use on this computer**. Only those are offered, by name and label; what they
+  run never leaves the PC.
+- **Only commands go to the PC.** Dictation is typed on the phone as usual,
+  and the agent answers everything else here. Each turn, the agent is offered
+  the PC's commands next to the phone's own (copy to the clipboard), named
+  "PC: journal", and decides when one fits.
+- **You approve here.** The usual approval shows "PC: journal: buy milk", the
+  exact text; only a yes sends it, through the account, to the PC, which
+  checks the command is still allowed, runs it, shows a "From your phone" card
+  and says how it went. The agent's reply is spoken here as usual.
+- **No PC connected** (switched off, asleep, VoxCtrl not running): the agent
+  is told, and says "Your PC isn't connected". With several PCs signed in,
+  the one most recently in touch with the service gets the command.
+- The PC's commands are asked for at most every 30 seconds, and a turn goes
+  ahead without them when the account server can't be reached.
 
 ## Reminders and timers
 
