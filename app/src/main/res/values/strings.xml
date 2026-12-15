@@ -120,9 +120,7 @@
         <item quantity="other">Monthly turns used up: %d more in this conversation</item>
     </plurals>
     <string name="agent_server_cannot_type">Typing answers needs VoxCtrl server 1.0.3 or newer. Say “type that” to type the last answer as it is.</string>
-    <string name="assistant_speak">Speak</string>
-    <string name="assistant_stop_listening">Stop listening</string>
-    <string name="assistant_tap_to_speak">Tap the microphone to speak</string>
+    <string name="agent_talk_to">Talk to %1$s</string>
     <string name="assistant_checking">Checking your server…</string>
     <string name="assistant_needs_server">Open VoxCtrl Keys and set up your server first</string>
     <string name="assistant_needs_mic">Open VoxCtrl Keys and allow the microphone first</string>

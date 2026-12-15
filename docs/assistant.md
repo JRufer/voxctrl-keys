@@ -28,7 +28,10 @@ chosen one, Android's assistant settings open so you can choose another.
 ## Using it
 
 The sheet opens at the bottom of the screen, over whatever app is open, and
-listens straight away.
+listens straight away. It is the keyboard's voice bar with only the pill (no
+keyboard button and no backspace), always in the agent's green, since
+everything said there goes to the agent: "Talk to <agent>" when it waits for a
+tap, the green waveform while it listens, and the agent's panel above it.
 
 - Speak. It stops listening after a pause of about a second and a half, or
   tap the button to stop sooner.
@@ -68,7 +71,8 @@ All three services are `android:enabled="false"` in the manifest. The
 settings switch enables and disables them with
 `PackageManager.setComponentEnabledSetting`.
 
-The sheet uses the same `Recorder`, `ServerClient`, `AgentPanel` and
-`ReplyPlayer` as the keyboard, and the same rules: the microphone is open only
+The sheet uses the same `Recorder`, `ServerClient`, `KeyboardBar` (the
+voice bar, through `assistantBar`), `AgentPanel` and `ReplyPlayer` as the
+keyboard, and the same rules: the microphone is open only
 while the sheet shows it is listening, recordings are held in memory, and
 they go to your server and nowhere else.

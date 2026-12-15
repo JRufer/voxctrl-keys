@@ -135,6 +135,7 @@ Be precise about this when changing or releasing anything.
 | Final upload not queued behind a live clip (0.10.2) | **Nothing run.** A change of thread in the app only; not built here (CI builds and lints it) and not timed on a phone |
 | Sealed transport (0.9.0) | `core`: every voxagent-crypto test vector (content, wrapped keys, the session handshake and sealed frames, from `JRufer/voxagent-client` at `ec5c042`) is reproduced and opened by `VoxagentCryptoTest`, with HChaCha20 also checked against the XChaCha draft's vector. The handshake, test-quote check (refused unless "Trust test attestation" is on), sealed requests and event streams, `session_unknown` retry, replay refusal and the refusals (hardware quote, unbound quote, production with a test quote) are `SealedSessionTest`, against a stand-in enclave written from voxagent's `sealed.rs` that opens what the keyboard seals. Run on a desktop JVM. **Not run against a real voxagent** (the stand-in is not the service), **the app was not built where this was written** (CI builds and lints it; Bouncy Castle on Android is checked only by that build), and **not run on a phone**: the new settings switch and panel notes on every Fold 8 screen, and how long a handshake takes on a phone |
 | On-device transcription and Model test (0.14.0) | `core`: the model list, downloads against a stand-in Hugging Face, the loop and silence checks (the desktop app's cases), word error rate and the test page's arithmetic, on a desktop JVM. CI builds the native library for arm64 and x86-64 and lints. On the CI emulator (x86-64, Android 14), `LocalModelRun` downloaded all three models from Hugging Face (checksums matched) and ran each on the sample clip through the Model test page: all three transcribed it with 0% WER ([On-device transcription](./on-device.md#checked-on-the-emulator) has the numbers), and both pages were drawn at the Fold 8's cover and unfolded sizes. **Not run on a phone**: the arm64 build itself, speed and memory on a real phone, a dictation through the keyboard (live text, the final run stopping a live clip), recording on the Model test page, and memory pressure |
+| The assistant sheet as the keyboard's bar (0.27.3) | Android code only. `AssistantScreenshots` drew the sheet (its layout and `assistantBar`, put in each state by the test) on the CI emulator at the Fold 8's cover and unfolded sizes; see the PR for the run. **Not run on a phone**: the sheet called up from the side button, and the real session moving between the states |
 | The phone assistant (0.5.0) | Compiles and passes lint. **Nothing else is verified.** Whether Android lists the app as a digital assistant once the switch is on, the sheet, listening that ends on a pause, and the side-button behaviour on the Galaxy Z Fold 8 have not been run on any device |
 | Contextual swipe decoding and next words (0.6.0) | `core`: the decoder against simulated straight and corner-cutting swipes and swiped messages (`SwipeDecoderTest`), the word pairs (`WordPairsTest`) and the strip's completions and next words (`TypistTest`), run on a desktop JVM; `core` only, since the app was not built where this was written (CI builds it). **Not yet run on a phone**: real swiping accuracy, how fast decoding is on the phone, next words in real apps and the cursor-move rule that puts them away |
 | Swiping in address bars and no-suggestion fields (0.15.2) | `core`: `TypistTest`. On the CI emulator, `SwipeInRealField` (workflow "Swipe check") runs the real keyboard service and injects a swipe for "hello" into a message field and into a field that asks for no suggestions; see the PR for its result. **Not yet run on a phone**: Chrome's address bar itself |
@@ -172,9 +173,13 @@ the pictures is sample text.
 
 The same run also draws the settings screen (`SettingsScreenshots`) and the
 voice bar (`BarScreenshots`) at the Galaxy Z Fold's window sizes: cover and
-unfolded, upright and on their side, and unfolded half-open with a bent fold.
-Those files are named after the layout (`bar-cover-dark-idle.png`,
-`bar-book-dark-held.png`, …) and are for checking a change, not for the README.
+unfolded, upright and on their side, and unfolded half-open with a bent fold,
+and the phone-assistant sheet (`AssistantScreenshots`) at the cover and
+unfolded sizes. Those files are named after the layout
+(`bar-cover-dark-idle.png`, `assistant-cover-dark-listening.png`, …) and are
+for checking a change, not for the README. Run by hand with **only** set to
+`assistant`, the workflow takes just the assistant sheet, in a few minutes
+(`ONLY=assistant` for the script).
 
 To refresh them after a change to how the keyboard looks: Actions >
 Screenshots > Run workflow, download the `screenshots` artifact, and copy the

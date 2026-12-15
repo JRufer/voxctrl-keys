@@ -8,6 +8,11 @@ name: Screenshots
 # Run workflow), and on pull requests that change the screenshot code itself.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only these screenshots ("assistant" for the phone-assistant sheet); empty for all'
+        required: false
+        default: ''
   pull_request:
     paths:
       - app/src/androidTest/**
@@ -56,7 +61,7 @@ jobs:
           ram-size: 4096M
           disk-size: 6000M
           disable-animations: true
-          script: scripts/readme-screenshots.sh build/screenshots
+          script: ONLY="${{ github.event.inputs.only }}" scripts/readme-screenshots.sh build/screenshots
 
       - name: Upload the screenshots
         if: always()
