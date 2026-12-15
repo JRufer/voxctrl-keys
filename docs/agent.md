@@ -147,7 +147,8 @@ sheet has no text field, so there these are ordinary messages.
 "Type that", "type …" and which requests are rewrites are decided by VoxCtrl's
 `voxctrl-commands` crate, the desktop app's own code, which the keyboard runs
 ([Voice commands](./voice-commands.md)); acting on a rewrite is the keyboard's
-own, since the desktop app cannot read another app's text field.
+own. From VoxCtrl 1.0.31 the desktop app on Linux reads the focused field too
+(through accessibility) and rewrites it the same way, after a yes.
 
 ### When the wake phrase comes back as other words
 
