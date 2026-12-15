@@ -66,6 +66,7 @@ class HostedAgentTest {
         create: (HttpExchange) -> Unit = { it.reply(202, """{"run_id":"r_abc-1","status":"queued"}""") },
         events: (HttpExchange, Int) -> Unit = { ex, _ -> ex.reply(200, sse(*STANDARD), "text/event-stream") },
         status: String = """{"object":"voxctrl.run","run_id":"r_abc-1","status":"completed","output":"From status."}""",
+        moreTargets: () -> List<LocalTarget> = { emptyList() },
     ): HostedAgent {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         var streams = 0
@@ -171,6 +172,7 @@ class HostedAgentTest {
             localActions = true,
             pollIntervalMs = 10,
             pollLimit = 5,
+            moreTargets = moreTargets,
         )
     }
 
@@ -214,6 +216,25 @@ class HostedAgentTest {
             assertTrue(e.message!!.startsWith("Vox agent did not accept the key"))
         }
         assertTrue(agent.status().available)
+    }
+
+    @Test
+    fun `the PC's targets are offered with the phone's own`() {
+        var asked = 0
+        val agent = start(moreTargets = {
+            asked++
+            listOf(LocalTarget("PC: journal", "On the user's PC, not this phone: journal"), LocalTarget(LocalTarget.CLIPBOARD, "again"))
+        })
+        agent.turn("Add milk to my journal", false, TurnDelivery.Speak, emptySet(), null) { true }
+        val body = Json.parseObject(seen.first { it.path == "/v1/runs" }.body)!!
+        assertEquals(
+            listOf(
+                mapOf("name" to "clipboard", "description" to LocalTarget.PHONE[0].description),
+                mapOf("name" to "PC: journal", "description" to "On the user's PC, not this phone: journal"),
+            ),
+            body["local_targets"],
+        )
+        assertEquals(1, asked)
     }
 
     @Test

@@ -210,6 +210,7 @@ class Prefs(context: Context) {
                 hostedName,
                 LocalTarget.PHONE,
                 hostedLocalActions,
+                moreTargets = { RemoteCommands.offered(this) },
             )
         } else {
             ServerAgent(ServerClient(agentConfig(), readTimeoutMs = readTimeoutMs), source)
@@ -391,6 +392,17 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(ACCOUNT_AGENT, false)
         set(value) = prefs.edit().putBoolean(ACCOUNT_AGENT, value).apply()
 
+    /**
+     * "Run commands on my PC": while signed in, the agent may use the output
+     * commands of the account's PC ([RemoteCommands]). Off by default.
+     */
+    var remoteCommands: Boolean
+        get() = prefs.getBoolean(REMOTE_COMMANDS, false)
+        set(value) = prefs.edit().putBoolean(REMOTE_COMMANDS, value).apply()
+
+    /** Whether the agent is offered the PC's targets now: signed in, switched on. */
+    val remoteCommandsOn: Boolean get() = remoteCommands && signedIn && accountManagesAgent
+
     /** When the account was last asked for fresh credentials (ms since the epoch). */
     var accountRenewedAt: Long
         get() = prefs.getLong(ACCOUNT_RENEWED, 0L)
@@ -530,6 +542,7 @@ class Prefs(context: Context) {
         private const val HOSTED_TRUST_TEST_QUOTE = "hosted_trust_test_attestation"
 
         private const val ACCOUNT_SERVER = "account_server"
+        private const val REMOTE_COMMANDS = "remote_commands"
         private const val ACCOUNT_SESSION = "account_session_sealed"
         private const val ACCOUNT_INFO = "account_info"
         private const val ACCOUNT_BACKUP = "account_backup_sealed"

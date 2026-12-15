@@ -111,6 +111,7 @@ Shown for every server; they only matter when the server has an agent. See
 | **Also heard as** | empty | Other spellings your speech engine writes for the agent's name, comma separated; "Hey" and any of them wakes the agent too |
 | **Read replies aloud** | on | Speak the agent's replies with the server's text-to-speech |
 | **Reply window (seconds)** | 15 | How long after a reply the next dictation goes back to the agent. 0 to 120; 0 turns it off |
+| **Run commands on my PC** | off | Shown while signed in to an account that provides the agent. Lets the agent use the commands of the account's PC, each approved here (0.27.0). See [Commands on your PC](./agent.md#commands-on-your-pc) |
 | **Show replies in a floating bubble** | off | Replies float over other apps instead of showing above the bar. Needs "Display over other apps" |
 
 ### Phone assistant
@@ -185,6 +186,7 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `account_backup_sealed` | JSON of the settings signing in replaced, encrypted like the API key |
 | `account_manages_speech`, `account_manages_agent` | booleans: which settings are the account's now |
 | `account_renewed_at`, `account_agent_expires` | When the account was last asked, and when its agent token runs out |
+| `remote_commands` | boolean: **Run commands on my PC** (0.27.0) |
 | `account_problem`, `account_speech_problem` | What to show on the Account page about the last check |
 
 None of it is backed up or transferred to a new device. See

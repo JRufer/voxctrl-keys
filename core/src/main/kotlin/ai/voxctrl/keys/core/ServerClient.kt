@@ -961,6 +961,29 @@ class ServerClient(
         return (Json.parseObject(body)?.get("reply_voice") as? String)?.trim().orEmpty()
     }
 
+    /**
+     * `GET /account/v1/me/remote/pc`: the account's PC that takes remote agent
+     * commands, if one is connected ([RemotePc]).
+     */
+    fun accountRemotePc(): RemotePc? = RemotePc.parse(account("GET", "me/remote/pc", null))
+
+    /**
+     * `POST /account/v1/me/remote/commands`: has the account's PC send [text]
+     * to its target [target] (the PC's own name, without [RemotePc.PREFIX]),
+     * and waits for how it went (up to 40 s on the server: use a client with
+     * [REMOTE_READ_TIMEOUT_MS]). The user has said yes on the phone. A refusal
+     * (no PC connected, no answer in time) is an outcome too, so the agent
+     * can say what happened.
+     */
+    fun accountRemoteCommand(target: String, text: String): RemoteOutcome = try {
+        RemoteOutcome.parse(
+            account("POST", "me/remote/commands", "{\"target\":${Json.quote(target)},\"text\":${Json.quote(text)}}"),
+        )
+    } catch (e: AccountException) {
+        if (e.signedOut) throw e
+        RemoteOutcome(false, e.message ?: "The PC could not be reached.")
+    }
+
     /** `POST /account/v1/logout`: ends this session on the server. */
     fun accountLogout() {
         account("POST", "logout", "{}")
@@ -1318,6 +1341,9 @@ class ServerClient(
             ServerClient(ServerConfig("${server.trimEnd('/')}/account", sessionToken, null), readTimeoutMs = readTimeoutMs)
 
         const val ACCOUNT_READ_TIMEOUT_MS = 20_000
+
+        /** A command on the PC: the server waits up to 40 s for the PC's answer. */
+        const val REMOTE_READ_TIMEOUT_MS = 50_000
 
         /** Making a voice waits for Gradium: up to two minutes on the service's side. */
         const val VOICE_READ_TIMEOUT_MS = 180_000

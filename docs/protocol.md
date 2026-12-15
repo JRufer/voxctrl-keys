@@ -743,6 +743,8 @@ and `Account.kt` (core) reads them; `Accounts` (app) keeps the settings in step.
 | `DELETE /account/v1/me/voices/{id}` | The `GET …/voices` answer; a reply voice set to it goes back to the default |
 | `PUT /account/v1/me/reply-voice` `{voice}` | `{reply_voice}`: `""` (the model's own), a Phonon voice name, or `custom:<id>` |
 | `POST /account/v1/logout` | `{}` |
+| `GET /account/v1/me/remote/pc` | `{pc: {name, targets: [{name, description}]} \| null}`: the account's PC taking remote agent commands, if one is connected |
+| `POST /account/v1/me/remote/commands` `{target, text}` | `{ok, output, pc}` once the PC has run it (the server waits up to 40 s); `409` no PC connected, `404` a target the PC doesn't offer, `504` no answer in time |
 
 - `account` is `{username, name, email, plan, status, subscriber,
   agent_name, reply_voice, voice_cloning}`; `status` is `active` or `paused`.
@@ -793,6 +795,17 @@ the account's `reply_voice`; Settings → Voice picks it with `PUT
 voice cards are hidden. Making a voice sends the recording with
 `consent=true` only after the user ticks that it is their voice or the
 speaker agreed; the call waits up to 3 minutes.
+
+**Commands on your PC (0.27.0).** With **Run commands on my PC** on (and
+signed in to an account that provides the agent), each hosted turn asks `GET
+/me/remote/pc` (at most every 30 s, `RemotePcCache`) and declares the PC's
+targets in `local_targets` after the phone's own, as `PC: <name>` with the
+description "On the user's PC, not this phone: …" (names over 64 characters
+are left out, 32 targets at most). A `local_action.request` for a `PC: …`
+target is approved like any other; on a yes, `POST /me/remote/commands` sends
+the PC's own target name and the text, and its `{ok, output}` (or the refusal
+message) becomes the `tool_result`. The call has its own 50 s timeout and
+thread. The PC side is VoxCtrl's docs/agents.md, "Remote agent commands".
 
 **The agent's name, both ways.** The account's `agent_name` is taken at each
 renewal. A name changed under Settings → AI agent while signed in is sent with

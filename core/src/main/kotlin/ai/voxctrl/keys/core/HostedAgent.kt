@@ -26,6 +26,11 @@ class HostedAgent(
     private val localActions: Boolean = false,
     private val pollIntervalMs: Long = POLL_INTERVAL_MS,
     private val pollLimit: Int = POLL_LIMIT,
+    /**
+     * More targets, asked for at each turn on the turn's own thread: the
+     * account's PC's ([RemotePc]) while "Run commands on my PC" is on.
+     */
+    private val moreTargets: () -> List<LocalTarget> = { emptyList() },
 ) : AgentBackend {
 
     override fun status(): AgentStatus {
@@ -58,7 +63,7 @@ class HostedAgent(
         val (sessionId, fresh) = sessions.forTurn(newConversation)
         val (composed, plain) = HostedPrompt.compose(input, delivery, fieldAccess, context)
         val instructions = HostedPrompt.named(name, plain)
-        val targets = if (localActions) localTargets else emptyList()
+        val targets = if (localActions) (localTargets + moreTargets()).distinctBy { it.name }.take(MAX_TARGETS) else emptyList()
         val runId = try {
             client.runCreate(RunsApi.runBody(composed, sessionId, instructions, targets), RunsApi.newIdempotencyKey())
         } catch (e: ServerException) {
@@ -166,6 +171,8 @@ class HostedAgent(
         private const val STREAM_ATTEMPTS = 3
         private const val POLL_INTERVAL_MS = 1_000L
         private const val POLL_LIMIT = 120
+        /** The agent takes at most 32 targets per run. */
+        private const val MAX_TARGETS = 32
     }
 }
 

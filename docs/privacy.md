@@ -155,6 +155,12 @@ Signing in under Settings → Account is optional. The requests are listed in
   keyboard, to fetch a fresh agent token; the agent's name when you change it;
   the reply voice when you pick one; and your current and new password when
   you change it;
+- with **Run commands on my PC** on: a request for the PC's command names
+  and labels (at most every 30 seconds, during agent turns), and, for each
+  command you approve, its name and the exact text. That text passes through
+  the account server to your PC over HTTPS but is **not** end-to-end
+  encrypted like agent turns; the account server keeps it only until the PC
+  answers and does not log it;
 - a recording of a voice, **only** when you make a voice of your own under
   Settings → Voice and tick that it is your voice or the speaker agreed. The
   account sends it to Gradium, which makes it into a voice file; the account

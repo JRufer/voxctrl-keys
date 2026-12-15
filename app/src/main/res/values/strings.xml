@@ -446,6 +446,8 @@
     <string name="account_ended_not_offered">The account no longer offers the VoxCtrl service, so the keyboard is back on your own settings.</string>
     <string name="account_name_not_saved">The new name was not saved to your account: %1$s</string>
     <string name="account_managed_server">Dictation and reply voices come from the VoxCtrl service through your account (%1$s). To use your own server, sign out under Account.</string>
+    <string name="remote_commands">Run commands on my PC</string>
+    <string name="remote_commands_note">Lets the agent use the commands of the PC signed in to this account, such as "add that to my journal", as if you had asked at the PC. Turn on Remote agent commands in VoxCtrl on the PC too (Settings → AI Agent → Connection); only the commands ticked there are offered. You approve each one here, and only the commands go to the PC: dictation stays on this phone.</string>
     <string name="account_managed_agent">Set up by your VoxCtrl account (%1$s). Its name is saved to your account, so the VoxCtrl app answers to it too.</string>
     <string name="account_setup_link_refused">You are signed in to a VoxCtrl account, which sets up the server and agent. Sign out under Settings → Account to use a setup link.</string>
     <string name="sum_account_signed_in">Signed in as %1$s</string>
