@@ -1,5 +1,6 @@
 package ai.voxctrl.keys
 
+import ai.voxctrl.keys.core.AssistantListening
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.Wav
 import android.Manifest
@@ -44,8 +45,10 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     /** Goes up whenever a recording starts or is thrown away, so a late answer is ignored. */
     private var generation = 0
     private var listeningSince = 0L
-    private var lastLoud = 0L
     private var heardSpeech = false
+
+    /** The user started this recording (opened the sheet or tapped): only a tap ends it. */
+    private var startedByUser = false
     private var busy = false
 
     override fun onCreateContentView(): View {
@@ -107,7 +110,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     /** The server may have gained or lost its agent since the keyboard last asked. */
     private fun checkAgentThenListen() {
         if (prefs.agentUsable) {
-            startListening()
+            startListening(byUser = true)
             return
         }
         if (!prefs.agentEnabled) {
@@ -135,7 +138,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
                     }
                     else -> {
                         prefs.rememberAgent(agent)
-                        startListening()
+                        startListening(byUser = true)
                     }
                 }
             }
@@ -151,7 +154,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         }
     }
 
-    private fun startListening() {
+    private fun startListening(byUser: Boolean) {
         if (recorder != null || busy) return
         // Listening while the agent talks would record it.
         conversation.silence()
@@ -168,30 +171,27 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         conversation.holdReplyWindow()
         panel?.holdCountdown()
         listeningSince = SystemClock.elapsedRealtime()
-        lastLoud = listeningSince
         heardSpeech = false
+        startedByUser = byUser
         status?.visibility = View.INVISIBLE
         wave?.visibility = View.VISIBLE
         mic?.setImageResource(R.drawable.ic_stop)
         mic?.contentDescription = context.getString(R.string.assistant_stop_listening)
     }
 
-    /** Ends the recording by itself: a pause after speech, or nothing said at all. */
+    /**
+     * A pause never ends the recording: the user taps to send. Only a listen
+     * the sheet started by itself, with nothing said, is given up
+     * ([AssistantListening]).
+     */
     private fun onChunk(session: Int, level: Float) {
         if (session != generation || recorder == null) return
         wave?.push(level)
-        val now = SystemClock.elapsedRealtime()
-        if (level >= SPEECH_LEVEL) {
-            heardSpeech = true
-            lastLoud = now
-        }
-        when {
-            heardSpeech && now - lastLoud >= PAUSE_MS -> finishListening()
-            !heardSpeech && now - listeningSince >= NOTHING_SAID_MS -> {
-                stopRecording()
-                conversation.resumeReplyWindow()
-                say(R.string.assistant_tap_to_speak)
-            }
+        if (level >= SPEECH_LEVEL) heardSpeech = true
+        if (AssistantListening.givesUp(startedByUser, heardSpeech, SystemClock.elapsedRealtime() - listeningSince)) {
+            stopRecording()
+            conversation.resumeReplyWindow()
+            say(R.string.assistant_tap_to_speak)
         }
     }
 
@@ -200,7 +200,8 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         recording.stop()
         recorder = null
         showIdleMic()
-        if (recording.samples < Wav.SAMPLE_RATE / 3 || !heardSpeech) {
+        // A tap sends even speech too quiet to light SPEECH_LEVEL; the server says if it heard nothing.
+        if (recording.samples < Wav.SAMPLE_RATE / 3) {
             conversation.resumeReplyWindow()
             say(R.string.assistant_tap_to_speak)
             return
@@ -270,7 +271,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
                 status?.text = context.getString(R.string.agent_reply_goes_to, agent)
                 mic?.backgroundTintList = ColorStateList.valueOf(context.getColor(R.color.good))
                 // The reply has been spoken: listen for the answer without a tap.
-                startListening()
+                startListening(byUser = false)
             }
             is AgentUi.Approval -> {
                 showIdleMic()
@@ -291,7 +292,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
             when {
                 !conversation.approvalPending || recorder != null -> Unit
                 conversation.speaking -> listenOnceSpoken()
-                else -> startListening()
+                else -> startListening(byUser = false)
             }
         }, 400)
     }
@@ -299,11 +300,5 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     private companion object {
         /** On the recorder's 0–1 scale, what counts as someone speaking. */
         const val SPEECH_LEVEL = 0.25f
-
-        /** This long quiet after speech ends the recording. */
-        const val PAUSE_MS = 1_600L
-
-        /** Nothing said for this long: stop listening and wait for a tap. */
-        const val NOTHING_SAID_MS = 7_000L
     }
 }
