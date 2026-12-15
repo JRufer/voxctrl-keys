@@ -177,6 +177,7 @@ class VoxKeyboardService : InputMethodService() {
             onPillHold = ::onPillHeld,
             onPillRelease = ::onPillReleased,
             pillReady = ::pillReady,
+            holdIgnored = ::holdIgnored,
             onKeyboardButton = ::toggleTyping,
             onKeyboardButtonLong = ::showKeyboardPicker,
             onRight = ::discard,
@@ -313,6 +314,14 @@ class VoxKeyboardService : InputMethodService() {
         startListening(held = true)
         return true
     }
+
+    /**
+     * True when a long press on a pill at rest means nothing at all: no agent
+     * is set up, so there is nothing to hold for, and lifting does not
+     * dictate either. Only a tap dictates then. Elsewhere (a slow press to
+     * stop a recording, say) a refused hold stays the tap it began as.
+     */
+    private fun holdIgnored() = !prefs.agentUsable && state is BarState.Idle
 
     /** The finger holding the pill lifted: the held dictation is sent to the agent. */
     private fun onPillReleased() {

@@ -73,6 +73,21 @@ class PillPressTest {
     }
 
     @Test
+    fun anIgnoredHoldDoesNothingWhenLifted() {
+        val press = PillPress()
+        press.down(1_000, ready = true)
+        assertTrue(press.holdDue(1_400))
+        press.ignore()
+        assertFalse(press.retryHold())
+        assertFalse(press.holdDue(2_000))
+        assertEquals(PillPress.Lift.NOTHING, press.up())
+        press.down(3_000, ready = false)
+        press.ignore()
+        assertFalse(press.retryHold())
+        assertEquals(PillPress.Lift.NOTHING, press.cancel())
+    }
+
+    @Test
     fun eachPressStartsAfresh() {
         val press = PillPress()
         press.down(1_000, ready = false)

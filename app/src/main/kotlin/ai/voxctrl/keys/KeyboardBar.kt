@@ -82,6 +82,7 @@ class KeyboardBar(
     onPillHold: () -> Boolean,
     onPillRelease: () -> Unit,
     pillReady: () -> Boolean,
+    private val holdIgnored: () -> Boolean,
     onKeyboardButton: () -> Unit,
     onKeyboardButtonLong: () -> Unit,
     private val onRight: () -> Unit,
@@ -140,6 +141,9 @@ class KeyboardBar(
             if (!press.holdDue(SystemClock.uptimeMillis())) return
             if (onPillHold()) {
                 press.held()
+            } else if (holdIgnored()) {
+                // No agent to hold for: a long press means nothing, not even a tap.
+                press.ignore()
             } else if (press.retryHold()) {
                 pill.postDelayed(this, HOLD_RETRY_MS)
             }

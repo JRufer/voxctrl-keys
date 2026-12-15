@@ -58,7 +58,7 @@ continues behind them. The strip's height is the system's, not the bar's.
 | Part | Tap | Hold |
 |---|---|---|
 | **Keyboard** (left) | Shows the typing keyboard under the bar, or hides it. Cyan while it shows. A dictation in progress carries on | The system's keyboard picker |
-| **Microphone pill** (middle) | The primary action of the current state (see below). A press that began while the pill was finishing or showing a notice is never a tap | With an AI agent set up: after 0.4 s, records for as long as it is held, and sends what was said to the agent when the finger lifts ([Hold for the agent](./agent.md#hold-for-the-agent)). Otherwise the same as a tap |
+| **Microphone pill** (middle) | The primary action of the current state (see below). A press that began while the pill was finishing or showing a notice is never a tap | With an AI agent set up: after 0.4 s, records for as long as it is held, and sends what was said to the agent when the finger lifts ([Hold for the agent](./agent.md#hold-for-the-agent)). With none, a press on the resting pill that lasts 0.4 s does nothing, not even dictate |
 | **Right button** | Backspace (a letter of the word being typed, or a whole swiped word, like the typing keyboard's ⌫). While listening, or with a recording waiting for Retry: discard it | Backspace repeats |
 
 The pill's icon is the VoxCtrl app icon. Its right-hand end shows a status
@@ -103,6 +103,8 @@ began while the pill was **Finishing** or showing a **Notice** is never a tap:
 otherwise a finger put down in that grey moment, meaning to hold, would start
 a dictation the moment it lifted, because by then the pill is ready. If that
 press is still down when the pill becomes ready, it turns into a hold at once.
+With no AI agent set up, a press on the resting pill that lasts past 0.4 s
+does nothing at all: no click, no recording, and no dictation when it lifts.
 The rule is `PillPress` in the core module.
 
 ## The agent panel

@@ -279,8 +279,15 @@ class Prefs(context: Context) {
         get() = prefs.getInt(LOCAL_THREADS, DEFAULT_LOCAL_THREADS).coerceIn(1, 8)
         set(value) = prefs.edit().putInt(LOCAL_THREADS, value.coerceIn(1, 8)).apply()
 
-    /** True when agent commands are on and the server has an agent to send them to. */
-    val agentUsable: Boolean get() = agentEnabled && agentName.isNotEmpty()
+    /**
+     * True when agent commands are on, an agent is set up (signed in to an
+     * account that provides one, or a VoxCtrl server or hosted agent entered
+     * in Settings), and it last said it is there. [agentConfigured] is checked
+     * here too because [agentName] is only refreshed by a check that reaches
+     * the agent: with nothing set up (say, signed out and dictating on the
+     * phone) a name left over from before would otherwise keep the agent on.
+     */
+    val agentUsable: Boolean get() = agentEnabled && agentConfigured && agentName.isNotEmpty()
 
     /** Seconds after a reply in which the next dictation goes back to the agent; 0 = off. */
     var replyWindowSecs: Int
