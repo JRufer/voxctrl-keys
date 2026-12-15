@@ -307,9 +307,10 @@ you had said it at the PC (0.27.0, VoxCtrl 1.0.34).
   run never leaves the PC.
 - **Only commands go to the PC.** Dictation is typed on the phone as usual,
   and the agent answers everything else here. Each turn, the agent is offered
-  the PC's commands next to the phone's own (copy to the clipboard), named
-  "PC: journal", and decides when one fits.
-- **You approve here.** The usual approval shows "PC: journal: buy milk", the
+  the PC's commands next to the phone's own (copy to the clipboard), by the
+  names they have on the PC ("PC: Journal"; from 0.27.1, not the PC's
+  internal ids), and decides when one fits.
+- **You approve here.** The usual approval shows "PC: Journal: buy milk", the
   exact text; only a yes sends it, through the account, to the PC, which
   checks the command is still allowed, runs it, shows a "From your phone" card
   and says how it went. The agent's reply is spoken here as usual.

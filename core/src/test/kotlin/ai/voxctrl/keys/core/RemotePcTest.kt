@@ -64,13 +64,46 @@ class RemotePcTest {
         assertEquals("Desk", got.name)
         assertEquals(listOf("journal", "notes", "x".repeat(70)), got.targets.map { it.name })
         val offered = got.offered()
-        // Too long once prefixed: left out.
-        assertEquals(listOf("PC: journal", "PC: notes"), offered.map { it.name })
+        // Named by the PC's label; no label: its id; too long once prefixed: left out.
+        assertEquals(listOf("PC: Adds a line to my journal", "PC: notes"), offered.map { it.name })
         assertEquals("On the user's PC, not this phone: Adds a line to my journal", offered[0].description)
         assertEquals("On the user's PC, not this phone: notes", offered[1].description)
+        assertEquals("journal", got.idFor("PC: Adds a line to my journal"))
+        assertEquals("notes", got.idFor("PC: notes"))
+        assertNull(got.idFor("PC: journal"))
         assertTrue(RemotePc.isPc("PC: journal"))
         assertFalse(RemotePc.isPc(LocalTarget.CLIPBOARD))
         assertEquals("journal", RemotePc.onPc("PC: journal"))
+    }
+
+    @Test
+    fun theAgentSeesTheCommandsNamesNotTheirIds() {
+        val pc = RemotePc(
+            "Desk",
+            listOf(
+                LocalTarget("t_1734101", "Journal"),
+                LocalTarget("t_1734102", "Notes"),
+                LocalTarget("t_1734103", "notes"),
+                LocalTarget("t_1734104", "  Shopping\n list "),
+                LocalTarget("t_1734105", "x".repeat(61)),
+            ),
+        )
+        // Repeated and too-long labels fall back to the id, so every name is unique.
+        assertEquals(
+            listOf("PC: Journal", "PC: t_1734102", "PC: t_1734103", "PC: Shopping list", "PC: t_1734105"),
+            pc.offered().map { it.name },
+        )
+        assertEquals("t_1734101", pc.idFor("PC: Journal"))
+        assertEquals("t_1734104", pc.idFor("PC: Shopping list"))
+        assertEquals("t_1734103", pc.idFor("PC: t_1734103"))
+
+        // The cache maps back with the PC it last fetched, and strips "PC: " when it has none.
+        val cache = RemotePcCache()
+        assertEquals("Journal", cache.idFor("PC: Journal"))
+        cache.offered("a") { pc }
+        assertEquals("t_1734101", cache.idFor("PC: Journal"))
+        cache.forget()
+        assertEquals("Journal", cache.idFor("PC: Journal"))
     }
 
     @Test

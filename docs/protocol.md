@@ -799,11 +799,14 @@ speaker agreed; the call waits up to 3 minutes.
 **Commands on your PC (0.27.0).** With **Run commands on my PC** on (and
 signed in to an account that provides the agent), each hosted turn asks `GET
 /me/remote/pc` (at most every 30 s, `RemotePcCache`) and declares the PC's
-targets in `local_targets` after the phone's own, as `PC: <name>` with the
-description "On the user's PC, not this phone: …" (names over 64 characters
-are left out, 32 targets at most). A `local_action.request` for a `PC: …`
-target is approved like any other; on a yes, `POST /me/remote/commands` sends
-the PC's own target name and the text, and its `{ok, output}` (or the refusal
+targets in `local_targets` after the phone's own, as `PC: <label>` (the
+target's `description` from the PC, which is its label there; from 0.27.1)
+with the description "On the user's PC, not this phone: …". A label that is
+empty, repeated or too long for the agent's 64 characters gives `PC: <name>`
+(the PC's id) instead, and a name still over 64 characters is left out; 32
+targets at most. A `local_action.request` for a `PC: …` target is approved
+like any other; on a yes, `POST /me/remote/commands` sends the PC's id for it
+(`RemotePc.idFor`, from the targets last fetched) and the text, and its `{ok, output}` (or the refusal
 message) becomes the `tool_result`. The call has its own 50 s timeout and
 thread. The PC side is VoxCtrl's docs/agents.md, "Remote agent commands".
 
