@@ -2,7 +2,6 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.AgentEvent
 import ai.voxctrl.keys.core.LocalTarget
-import ai.voxctrl.keys.core.RemotePc
 import ai.voxctrl.keys.core.RemotePcCache
 import ai.voxctrl.keys.core.ServerClient
 
@@ -45,7 +44,7 @@ object RemoteCommands {
         val session = prefs.accountSession ?: return false to "The phone is signed out of the account."
         return try {
             val outcome = ServerClient.forAccount(prefs.accountServer, session, ServerClient.REMOTE_READ_TIMEOUT_MS)
-                .accountRemoteCommand(RemotePc.onPc(action.target), action.text)
+                .accountRemoteCommand(cache.idFor(action.target), action.text)
             outcome.ok to outcome.output
         } catch (e: Exception) {
             false to (e.message ?: "The PC could not be reached.")
