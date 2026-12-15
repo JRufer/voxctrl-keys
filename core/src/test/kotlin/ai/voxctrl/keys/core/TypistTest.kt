@@ -204,6 +204,25 @@ class TypistTest {
     }
 
     @Test
+    fun aDoubleSpaceTypesAFullStopInANoSuggestionField() {
+        // Many chat apps ask keyboards for no suggestions; the full stop still works there.
+        typist.startField(wordMode = false, autoCaps = false, swipe = true, fullStops = true)
+        type("ok")
+        typist.tapSpace(0)
+        typist.tapSpace(300)
+        assertEquals("ok. ", field.text)
+    }
+
+    @Test
+    fun aDoubleSpaceAfterAClosingBracketOrQuoteTypesAFullStop() {
+        typist.startField(wordMode = true, autoCaps = false)
+        type("(hi)")
+        typist.tapSpace(0)
+        typist.tapSpace(300)
+        assertEquals("(hi). ", field.text)
+    }
+
+    @Test
     fun passwordFieldsNeverTurnSpacesIntoAFullStop() {
         typist.startField(wordMode = false, autoCaps = false)
         type("ab")
