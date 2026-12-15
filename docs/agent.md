@@ -68,6 +68,13 @@ finger sends what you said to the agent; nothing is typed. A quicker press is
 a tap and dictates as usual. There is no double tap and no agent mode: each
 message to the agent is its own hold (or starts with "Hey Carl").
 
+**With no agent set up, holding does nothing.** An agent is set up when you
+are signed in to an account that provides one, or a VoxCtrl server or hosted
+agent is entered in Settings, and it says it is there. Without one there is no
+"Hold for …" hint, a press longer than 0.4 s gives no click, records nothing
+and does not dictate when lifted (only a tap dictates), and "Hey Vox, …" is
+typed as plain text. Signing out turns this off at once.
+
 Afterwards the button is back to typing: there is no reply window, so your
 next tap types as usual. The reply stays on the panel for the reply window's
 length so it can be read, marked "Hold the mic to reply to Carl"; hold again

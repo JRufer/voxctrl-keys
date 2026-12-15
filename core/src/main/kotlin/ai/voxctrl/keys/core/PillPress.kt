@@ -48,6 +48,12 @@ class PillPress(private val holdMs: Long = HOLD_MS) {
      */
     fun retryHold(): Boolean = downAt != null && !holding && !tappable
 
+    /**
+     * The hold was due but means nothing here (no agent is set up): the press
+     * is dropped, so lifting does nothing, not even a tap.
+     */
+    fun ignore() = reset()
+
     /** The finger lifted. */
     fun up(): Lift {
         val lift = when {
