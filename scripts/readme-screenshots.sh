@@ -3,6 +3,9 @@
 # emulator, runs ReadmeScreenshots, and copies the PNGs to $1.
 # Used by .github/workflows/screenshots.yml; build first with
 #   ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+#
+# ONLY=assistant takes just the phone-assistant sheet (AssistantScreenshots),
+# a few minutes instead of most of an hour.
 set -euo pipefail
 
 out="${1:-build/screenshots}"
@@ -39,6 +42,51 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 094
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+
+# Copies the PNGs off the device, and prints them as text for tools that
+# can read a run's log but not its artifacts.
+pull_screenshots() {
+  adb exec-out run-as "$app" tar -c -C files screenshots | tar -x -C "$out" --strip-components=1
+  ls -l "$out"
+  echo "::group::Screenshots as base64"
+  for f in "$out"/*.png; do
+    echo "=== BEGIN $(basename "$f")"
+    base64 -w 0 "$f"
+    echo
+    echo "=== END $(basename "$f")"
+  done
+  echo "::endgroup::"
+}
+
+# The phone-assistant sheet over another screen: the keyboard's voice bar
+# with only the pill, in the agent's green.
+assistant_ok=true
+assistant() {
+  local prefix="$1" size="$2" night="$3"
+  adb shell wm size "$size"
+  adb shell wm density 420
+  adb shell cmd uimode night "$night"
+  sleep 3
+  local r
+  r=$(adb shell am instrument -w -e class "$app.AssistantScreenshots" -e prefix "$prefix" "$app.test/androidx.test.runner.AndroidJUnitRunner")
+  echo "$r"
+  grep -q "^OK (" <<<"$r" || assistant_ok=false
+}
+all_assistants() {
+  assistant assistant-cover-dark 1080x2520 yes
+  assistant assistant-cover-light 1080x2520 no
+  assistant assistant-unfolded-dark 1968x2184 yes
+}
+
+if [ "${ONLY:-}" = assistant ]; then
+  all_assistants
+  adb shell wm size reset
+  adb shell wm density reset
+  adb shell cmd uimode night no
+  pull_screenshots
+  [ "$assistant_ok" = true ] || { echo "Some screenshots failed; see above." >&2; exit 1; }
+  exit 0
+fi
 
 result=$(adb shell am instrument -w -e class "$app.ReadmeScreenshots" "$app.test/androidx.test.runner.AndroidJUnitRunner")
 echo "$result"
@@ -132,24 +180,14 @@ bar bar-cover-landscape-dark 2520x1080 yes
 bar bar-unfolded-dark 1968x2184 yes
 bar bar-unfolded-landscape-dark 2184x1968 yes
 bar bar-book-dark 1968x2184 yes true
+all_assistants
 adb shell wm size reset
 adb shell wm density reset
 adb shell cmd uimode night no
 
-adb exec-out run-as "$app" tar -c -C files screenshots | tar -x -C "$out" --strip-components=1
-ls -l "$out"
+pull_screenshots
 
-# The images again as text, for tools that can read a run's log but not its artifacts.
-echo "::group::Screenshots as base64"
-for f in "$out"/*.png; do
-  echo "=== BEGIN $(basename "$f")"
-  base64 -w 0 "$f"
-  echo
-  echo "=== END $(basename "$f")"
-done
-echo "::endgroup::"
-
-if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ] || [ "$models_ok" != true ] || [ "$voice_ok" != true ] || [ "$pocket_ok" != true ]; then
+if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ] || [ "$assistant_ok" != true ] || [ "$models_ok" != true ] || [ "$voice_ok" != true ] || [ "$pocket_ok" != true ]; then
   echo "Some screenshots failed; see above." >&2
   exit 1
 fi

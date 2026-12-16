@@ -113,8 +113,15 @@ Above the bar while the AI agent has something to show: the message going
 out, the agent working, its reply, an approval, the reply window, text it
 is writing for the field, what it typed, and a rewrite waiting for a yes. It is
 `agent_panel.xml`, filled in by `AgentPanel`, and the same panel is used by
-the floating bubble (`ReplyBubble`) and the phone-assistant sheet
-(`assistant_sheet.xml`). What each state shows, and the reply window's
+the floating bubble (`ReplyBubble`) and the phone-assistant sheet.
+
+The phone-assistant sheet (`assistant_sheet.xml`) is this same bar
+(`keyboard_bar.xml` and `KeyboardBar`, made by `assistantBar` in
+`AssistantSession.kt`) with only the pill: no keyboard button and no
+backspace, since the sheet has no text field. Everything said there goes to
+the agent, so the pill stays in the agent's green: "Talk to <agent>" at rest,
+the green waveform while listening, "<agent> is replying" (a tap stops it),
+and "Reply to <agent>" after a reply. What each state shows, and the reply window's
 indicator, are in [Talking to the agent](./agent.md#what-you-see).
 
 The panel is as wide as the bar on every screen and posture, above the row

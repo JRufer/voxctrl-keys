@@ -50,8 +50,9 @@ sealed class BarState {
     /**
      * The next dictation goes to the AI agent, not into the text field: the
      * reply window is open, or ([approval]) the agent waits for a yes or no.
+     * [label] replaces the pill's words (the assistant sheet's "Talk to <agent>").
      */
-    data class AgentReply(val agent: String, val approval: Boolean) : BarState()
+    data class AgentReply(val agent: String, val approval: Boolean, val label: String? = null) : BarState()
 
     object Finishing : BarState()
 
@@ -89,9 +90,16 @@ class KeyboardBar(
     private val onBackspace: () -> Unit,
     onAgentStop: () -> Unit,
     onAgentClose: () -> Unit,
+    /** What the agent panel's close button says when the reply window is open. */
+    agentCloseLabel: Int = R.string.agent_type_normally,
+    /**
+     * Only the pill: no keyboard button and no backspace. The assistant
+     * sheet, which has no text field to type into or delete from.
+     */
+    pillOnly: Boolean = false,
 ) {
     /** The AI agent's panel above the bar. */
-    val agentPanel = AgentPanel(root.findViewById(R.id.agent_panel), onAgentStop, onAgentClose)
+    val agentPanel = AgentPanel(root.findViewById(R.id.agent_panel), onAgentStop, onAgentClose, agentCloseLabel)
 
     private val row: LinearLayout = root.findViewById(R.id.bar_row)
     private val pill: LinearLayout = root.findViewById(R.id.pill)
@@ -271,6 +279,12 @@ class KeyboardBar(
         root.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
             if (right - left != oldRight - oldLeft || applied == null) root.post { applyLayout() }
         }
+        if (pillOnly) {
+            switchButton.visibility = View.GONE
+            rightButton.visibility = View.GONE
+            // The sheet's messages ("Open VoxCtrl Keys and allow the microphone first") need the room.
+            label.maxLines = 2
+        }
         show(state)
         setExpanded(false)
     }
@@ -406,7 +420,7 @@ class KeyboardBar(
                 glyph.setImageResource(R.drawable.ic_mic)
                 glyph.setBackgroundResource(R.drawable.bg_circle_agent)
                 glyph.imageTintList = ColorStateList.valueOf(context.getColor(R.color.bg_0))
-                label.text = context.getString(
+                label.text = next.label ?: context.getString(
                     if (next.approval) R.string.agent_tap_yes_or_no else R.string.agent_reply_to,
                     next.agent,
                 )

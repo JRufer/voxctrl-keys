@@ -6,17 +6,12 @@ import ai.voxctrl.keys.core.Wav
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.service.voice.VoiceInteractionSession
 import android.view.View
-import android.view.WindowInsets
-import android.widget.ImageButton
-import android.widget.TextView
 import java.util.concurrent.Executors
 
 /**
@@ -24,6 +19,9 @@ import java.util.concurrent.Executors
  * it listens straight away and sends everything said to the AI agent behind
  * the user's VoxCtrl server: no "Hey Carl", no "tell Carl". The reply is
  * spoken and shown, and the sheet listens again for an answer.
+ *
+ * It looks like the keyboard's voice bar in its green agent colours, with
+ * only the pill: see [assistantBar].
  *
  * As everywhere in this app, the microphone is open only while the sheet
  * shows that it is listening, the recording lives in memory, and it goes to
@@ -35,10 +33,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     private val network = Executors.newSingleThreadExecutor()
     private val conversation = AgentConversation(context, prefs, AgentConversation.SOURCE_ASSISTANT, ::onAgentState)
 
-    private var panel: AgentPanel? = null
-    private var status: TextView? = null
-    private var wave: WaveformView? = null
-    private var mic: ImageButton? = null
+    private var bar: KeyboardBar? = null
 
     private var recorder: Recorder? = null
 
@@ -53,35 +48,22 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
     override fun onCreateContentView(): View {
         val view = layoutInflater.inflate(R.layout.assistant_sheet, null)
-        val sheet: View = view.findViewById(R.id.assistant_sheet)
-        panel = AgentPanel(
-            view.findViewById(R.id.agent_panel),
+        bar = assistantBar(
+            view.findViewById(R.id.bar_container),
+            prefs,
+            onPill = ::onMic,
             onStop = { conversation.stop() },
             onClose = { conversation.dismiss() },
-            closeLabel = R.string.agent_close,
         )
-        status = view.findViewById(R.id.assistant_status)
-        wave = view.findViewById(R.id.assistant_wave)
-        mic = view.findViewById<ImageButton>(R.id.assistant_mic).also { it.setOnClickListener { onMic() } }
         // A tap above the sheet puts it away.
         view.findViewById<View>(R.id.assistant_root).setOnClickListener { hide() }
-        // Keep the row clear of the navigation bar.
-        sheet.setOnApplyWindowInsetsListener { v, insets ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                v.setPadding(bars.left, 0, bars.right, bars.bottom)
-            } else {
-                @Suppress("DEPRECATION")
-                v.setPadding(insets.systemWindowInsetLeft, 0, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            }
-            insets
-        }
         return view
     }
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
-        panel?.render(conversation.ui)
+        bar?.agentPanel?.render(conversation.ui)
+        ready()
         when {
             !prefs.agentConfig().configured -> say(R.string.assistant_needs_server)
             context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
@@ -169,14 +151,11 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         }
         recorder = started
         conversation.holdReplyWindow()
-        panel?.holdCountdown()
+        bar?.agentPanel?.holdCountdown()
         listeningSince = SystemClock.elapsedRealtime()
         heardSpeech = false
         startedByUser = byUser
-        status?.visibility = View.INVISIBLE
-        wave?.visibility = View.VISIBLE
-        mic?.setImageResource(R.drawable.ic_stop)
-        mic?.contentDescription = context.getString(R.string.assistant_stop_listening)
+        bar?.show(BarState.Listening(toAgent = agentName()))
     }
 
     /**
@@ -186,12 +165,14 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
      */
     private fun onChunk(session: Int, level: Float) {
         if (session != generation || recorder == null) return
-        wave?.push(level)
+        bar?.pushLevel(level)
+        val now = SystemClock.elapsedRealtime()
+        bar?.setSeconds(((now - listeningSince) / 1000).toInt())
         if (level >= SPEECH_LEVEL) heardSpeech = true
-        if (AssistantListening.givesUp(startedByUser, heardSpeech, SystemClock.elapsedRealtime() - listeningSince)) {
+        if (AssistantListening.givesUp(startedByUser, heardSpeech, now - listeningSince)) {
             stopRecording()
             conversation.resumeReplyWindow()
-            say(R.string.assistant_tap_to_speak)
+            ready()
         }
     }
 
@@ -199,11 +180,10 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         val recording = recorder ?: return
         recording.stop()
         recorder = null
-        showIdleMic()
         // A tap sends even speech too quiet to light SPEECH_LEVEL; the server says if it heard nothing.
         if (recording.samples < Wav.SAMPLE_RATE / 3) {
             conversation.resumeReplyWindow()
-            say(R.string.assistant_tap_to_speak)
+            ready()
             return
         }
         val session = generation
@@ -212,7 +192,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         val prompt = prefs.vocabulary
         val language = prefs.language
         busy = true
-        say(R.string.finishing_up)
+        bar?.show(BarState.Finishing)
         network.execute {
             val text: String? = try {
                 client.transcribe(wav, prompt, language)
@@ -226,7 +206,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
                     text == null -> say(R.string.cant_reach_server)
                     text.isEmpty() -> {
                         conversation.resumeReplyWindow()
-                        say(R.string.nothing_heard)
+                        ready(context.getString(R.string.nothing_heard))
                     }
                     // Everything said here is for the agent.
                     else -> conversation.handleTranscript(text, toAgent = true)
@@ -237,52 +217,49 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
     private fun stopRecording() {
         generation++
+        val was = recorder
         recorder?.stop()
         recorder = null
-        showIdleMic()
+        if (was != null && !busy) ready()
     }
 
-    private fun showIdleMic() {
-        wave?.clear()
-        wave?.visibility = View.GONE
-        status?.visibility = View.VISIBLE
-        mic?.setImageResource(R.drawable.ic_mic)
-        mic?.contentDescription = context.getString(R.string.assistant_speak)
+    private fun agentName() = prefs.agentName.ifBlank { Prefs.DEFAULT_AGENT_NAME }
+
+    /** Waiting for a tap, in the agent's green: everything said here goes to it. */
+    private fun ready(label: String = context.getString(R.string.agent_talk_to, agentName())) {
+        bar?.show(BarState.AgentReply(agentName(), approval = false, label = label))
     }
 
+    /** A message on the pill: something to fix, or the server that did not answer (a tap tries again). */
     private fun say(message: Int) {
-        status?.setText(message)
-        status?.visibility = if (recorder == null) View.VISIBLE else View.INVISIBLE
+        val text = context.getString(message)
+        bar?.show(
+            when (message) {
+                R.string.cant_reach_server, R.string.cant_reach_hosted_agent ->
+                    BarState.Unreachable("", holdsAudio = false, label = text)
+                else -> BarState.Notice(text)
+            },
+        )
     }
 
     private fun onAgentState(ui: AgentUi) {
-        panel?.render(ui)
-        val agent = prefs.agentName.ifBlank { Prefs.DEFAULT_AGENT_NAME }
-        mic?.backgroundTintList = null
+        bar?.agentPanel?.render(ui)
+        val agent = agentName()
         when (ui) {
-            is AgentUi.Hidden -> if (recorder == null && !busy) say(R.string.assistant_tap_to_speak)
-            is AgentUi.Sent, is AgentUi.Working, is AgentUi.Replying, is AgentUi.Writing -> {
-                status?.text = context.getString(R.string.agent_is_replying, agent)
-                mic?.setImageResource(R.drawable.ic_stop)
-                mic?.contentDescription = context.getString(R.string.agent_stop)
-            }
+            is AgentUi.Hidden -> if (recorder == null && !busy) ready()
+            is AgentUi.Sent, is AgentUi.Working, is AgentUi.Replying, is AgentUi.Writing ->
+                bar?.show(BarState.AgentBusy(agent))
             is AgentUi.ReplyWindow -> {
-                showIdleMic()
-                status?.text = context.getString(R.string.agent_reply_goes_to, agent)
-                mic?.backgroundTintList = ColorStateList.valueOf(context.getColor(R.color.good))
+                bar?.show(BarState.AgentReply(agent, approval = false))
                 // The reply has been spoken: listen for the answer without a tap.
                 startListening(byUser = false)
             }
             is AgentUi.Approval -> {
-                showIdleMic()
-                status?.text = context.getString(R.string.agent_yes_or_no)
+                bar?.show(BarState.AgentReply(agent, approval = true))
                 listenOnceSpoken()
             }
             // The sheet has no text field, so nothing is typed or rewritten from it.
-            is AgentUi.Problem, is AgentUi.Typed, is AgentUi.ConfirmRewrite -> {
-                showIdleMic()
-                status?.setText(R.string.assistant_tap_to_speak)
-            }
+            is AgentUi.Problem, is AgentUi.Typed, is AgentUi.ConfirmRewrite -> ready()
         }
     }
 
@@ -301,4 +278,43 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         /** On the recorder's 0–1 scale, what counts as someone speaking. */
         const val SPEECH_LEVEL = 0.25f
     }
+}
+
+/**
+ * The assistant sheet's bar: the keyboard's own [KeyboardBar] on
+ * `keyboard_bar.xml` with only the pill, so the sheet looks like the keyboard.
+ * A tap on the pill starts or stops listening or stops the agent ([onPill]);
+ * a long press does the same, since everything said here goes to the agent
+ * anyway. Made here so `AssistantScreenshots` draws the same bar.
+ */
+fun assistantBar(
+    root: View,
+    prefs: Prefs,
+    onPill: () -> Unit,
+    onStop: () -> Unit,
+    onClose: () -> Unit,
+): KeyboardBar {
+    // Taps on the sheet's own gaps must not reach the root, which puts it away.
+    root.isClickable = true
+    return KeyboardBar(
+        root = root,
+        prefs = prefs,
+        haptics = Haptics(root.context, prefs),
+        onPill = onPill,
+        onPillHold = {
+            onPill()
+            true
+        },
+        onPillRelease = {},
+        pillReady = { true },
+        holdIgnored = { false },
+        onKeyboardButton = {},
+        onKeyboardButtonLong = {},
+        onRight = {},
+        onBackspace = {},
+        onAgentStop = onStop,
+        onAgentClose = onClose,
+        agentCloseLabel = R.string.agent_close,
+        pillOnly = true,
+    )
 }
