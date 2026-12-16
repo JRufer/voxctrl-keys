@@ -64,11 +64,13 @@ next part:
 2. **The island alone says "send".** The burst is transcribed **on the
    phone** with an On this phone model and must be exactly the word. This is
    why the switch needs a downloaded model; nothing extra leaves the phone.
-3. **Something comes before it.**
+3. **Something comes before it.** A "send" said again on its own after a
+   part went has nothing to send and is dropped, not typed.
 4. **No dangling word before it** ("I will send", "the big send", "if you
    send", "did u send", "pls send", a comma or "um" before it).
-5. **No quoting word** in the four words before it ("say send", "the word
-   send", quote marks).
+5. **No quoting word** in the four words before it, in its own sentence
+   ("say send", "the word send", quote marks; "Write to my notes. Send." does
+   send).
 6. **The part's own transcript agrees**: the part, transcribed where
    dictation already goes (once, as usual), ends with "send" and passes 3 to 5.
 
