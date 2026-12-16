@@ -33,13 +33,15 @@ keyboard button and no backspace), always in the agent's green, since
 everything said there goes to the agent: "Talk to <agent>" when it waits for a
 tap, the green waveform while it listens, and the agent's panel above it.
 
-- Speak. It stops listening after a pause of about a second and a half, or
-  tap the button to stop sooner.
+- Speak, and tap the button when you are done. It keeps listening through
+  pauses until you tap (or for at most five minutes), so you can stop and
+  think mid-sentence.
 - The agent's panel shows the message going out, the agent working, and the
   reply, which is read aloud.
 - When the reply has been spoken the sheet listens again for your answer, so
-  a conversation needs no more taps. If you say nothing for seven seconds it
-  stops listening; tap the microphone to speak again.
+  a conversation needs no more taps; tap the button when you have answered.
+  If you say nothing at all for seven seconds it stops listening, so the
+  microphone is not left open; tap the bar to speak again.
 - An approval is read out, and then the sheet listens for "yes" or "no".
 - Tap above the sheet, or go back, to put it away. That stops the speech. The
   conversation stays on the server, and the keyboard or the desktop app can
