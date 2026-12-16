@@ -15,8 +15,10 @@ name: Release
 # just puts a signed APK in this run's Artifacts.
 #
 # A push to develop builds and signs the APK the same way, for testing before
-# main, and publishes nothing: the APK is only in the run's Artifacts. Signed
-# with the release key, it installs over the released app.
+# main. Signed with the release key, it installs over the released app. It is
+# put in the run's Artifacts and on the "develop-build" pre-release (one,
+# replaced by each push), so a phone can download it straight away. A
+# pre-release is never "latest", so the in-app updater never offers it.
 on:
   push:
     branches:
@@ -117,6 +119,30 @@ jobs:
             dist/*.apk
             dist/*.sha256
           if-no-files-found: error
+
+      - name: Put the APK on the develop-build pre-release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          # Not "develop": a tag named like the branch would make the name
+          # ambiguous to git.
+          TAG: develop-build
+        run: |
+          short=${GITHUB_SHA:0:7}
+          {
+            echo "Test build of \`develop\` at \`$short\` (version $VERSION), signed with the release key, so it installs over the released app."
+            echo
+            echo "Not a release: replaced by every push to \`develop\`, and never offered by the in-app updater."
+            echo
+            echo "Built by [this run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})."
+          } > develop-notes.md
+          # One develop build at a time: the old one and its tag go first, so
+          # the tag moves to this commit.
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" dist/*.apk dist/*.sha256 --prerelease --latest=false \
+            --target "$GITHUB_SHA" --title "VoxCtrl Keys $VERSION develop ($short)" --notes-file develop-notes.md
+          echo "Develop build: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Write the release description
         env:

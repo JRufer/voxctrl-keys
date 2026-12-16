@@ -44,8 +44,10 @@ developer run the same script:
 `.github/workflows/release.yml` wraps it:
 
 - **When it runs:** on every push to `main` or `develop`, and by hand from the
-  Actions tab on any branch. A push to `develop` only builds: the signed APK
-  is in the run's Artifacts and no release is made or changed.
+  Actions tab on any branch. A push to `develop` builds the signed APK and
+  puts it in the run's Artifacts and on the `develop-build` pre-release (one,
+  replaced by each push), to install from the phone. The real releases are not
+  touched, and the in-app updater never offers a pre-release.
 - **Before building:** it checks that `docs/release-notes/<version>.md`
   exists, and that the signing secrets are set. Without the secrets it stops
   with an error that names the missing ones. It never falls back to another
