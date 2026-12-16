@@ -142,7 +142,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         conversation.silence()
         val session = ++generation
         val started = Recorder(
-            onChunk = { _, level -> main.post { onChunk(session, level) } },
+            onChunk = { _, level, _ -> main.post { onChunk(session, level) } },
             onLimit = { main.post { if (session == generation) finishListening() } },
         )
         if (!started.start()) {

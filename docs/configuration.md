@@ -82,6 +82,7 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 | Setting | Default | Meaning |
 |---|---|---|
 | **Show words as I speak** | on | Live text. Off: the words appear only when you stop, with one request per dictation instead of several a second |
+| **Keep listening after "send"** (beta) | off | Hands-free tap recordings: pause, say "send", pause, and what you said so far is typed while the mic stays on. Needs an On this phone model, which hears the word on the phone; greyed out until one is downloaded. See [Voice commands](./voice-commands.md#hands-free-send) |
 | **Language** | empty | A language code (`en`, `de`, …) sent with each request. Empty uses the server's own setting. Only whisper.cpp models honour it |
 | **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Vox Control" and "Hey" with the agent's name ("Hey Vox" for an agent with no name) are sent ahead of them without being listed here. Only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it |
 | **Microphone position on wide screens** | Centre | Where the microphone pill sits when the keyboard is 600 dp or wider: Left, Centre or Right. See [The Keyboard Bar](./ui.md#layout-rules) |
@@ -172,6 +173,7 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `fingerprint` | The paired certificate's SHA-256, lowercase hex. Absent when not paired with an encrypted server |
 | `api_key_sealed` | The API key, AES-256-GCM encrypted (12-byte IV followed by ciphertext, base64) under the Android Keystore key `voxctrl_keys_api_key` |
 | `live_text` | boolean |
+| `hands_free` | boolean: **Keep listening after "send"** (0.28.0) |
 | `language`, `vocabulary` | strings |
 | `pill_position` | `left`, `center` or `right` |
 | `keyboard_hand` | `right` or `left` |

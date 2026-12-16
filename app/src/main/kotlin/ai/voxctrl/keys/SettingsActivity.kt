@@ -161,6 +161,10 @@ class SettingsActivity : Activity() {
         live.isChecked = prefs.liveText
         live.setOnCheckedChangeListener { _, checked -> prefs.liveText = checked }
 
+        val handsFree = findViewById<Switch>(R.id.switch_hands_free)
+        handsFree.isChecked = prefs.handsFree
+        handsFree.setOnCheckedChangeListener { _, checked -> prefs.handsFree = checked }
+
         val language = findViewById<EditText>(R.id.edit_language)
         language.setText(prefs.language)
         language.setOnFocusChangeListener { _, focused -> if (!focused) prefs.language = language.text.toString() }
@@ -440,6 +444,14 @@ class SettingsActivity : Activity() {
         account.resume()
         onDevice.attach(true)
         reminders()
+        showHandsFree()
+    }
+
+    /** Hands-free needs a model on the phone to hear "send"; without one the switch says so. */
+    private fun showHandsFree() {
+        val ready = LocalEngine.supported && LocalModels.ALL.any { ModelStore.ready(this, it) }
+        findViewById<Switch>(R.id.switch_hands_free).isEnabled = ready
+        findViewById<TextView>(R.id.hands_free_note).setText(if (ready) R.string.hands_free_note else R.string.hands_free_needs_model)
     }
 
     /**

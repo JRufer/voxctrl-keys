@@ -324,6 +324,7 @@ class KeyboardBar(
 
     fun show(next: BarState) {
         state = next
+        sending = false
         rightButton.removeCallbacks(repeatBackspace)
 
         // Defaults, overridden per state below.
@@ -479,7 +480,15 @@ class KeyboardBar(
     fun pushLevel(level: Float) = wave.push(level)
 
     fun setSeconds(seconds: Int) {
-        if (state is BarState.Listening) trailing.text = formatTime(seconds)
+        if (state is BarState.Listening && !sending) trailing.text = formatTime(seconds)
+    }
+
+    /** Hands-free mode: a part is about to be sent ("send" was heard); speaking cancels it. */
+    private var sending = false
+
+    fun setSending(on: Boolean) {
+        sending = on && state is BarState.Listening
+        if (sending) trailing.text = context.getString(R.string.hands_free_sending)
     }
 
     fun setFold(feature: FoldingFeature?) {

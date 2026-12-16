@@ -43,6 +43,49 @@ crates/voxctrl-commands  ──(git, pinned)──▶ build/voxctrl-commands
   dictation is ordinary dictation: nothing goes to the agent unless the mic
   is held or the keyboard is in agent mode.
 
+## Hands-free: "send"
+
+With **Keep listening after "send"** on (Settings → Dictation, off by
+default), a tap recording no longer has to end for its words to be typed. Say
+something, pause, say "send" on its own, and pause again: what you said up to
+"send" is typed (or goes to the agent, if it starts "Hey Carl") and the mic
+stays on for the next part. Tap the mic to stop; what is left is typed
+without saying "send". After three minutes with nothing said the recording
+stops by itself.
+
+"Send" must never fire where it isn't meant as the command, so six checks
+all have to pass, and when any fails the words are kept and typed with the
+next part:
+
+1. **An island of sound.** The audio holds a short burst (0.2 to 1.0 s) with
+   at least 0.35 s of quiet before it and 0.7 s after, and something said
+   before it in the same part. Speaking again inside the 0.7 s cancels it;
+   the bar shows "Sending…" in that window.
+2. **The island alone says "send".** The burst is transcribed **on the
+   phone** with an On this phone model and must be exactly the word. This is
+   why the switch needs a downloaded model; nothing extra leaves the phone.
+3. **Something comes before it.**
+4. **No dangling word before it** ("I will send", "the big send", "if you
+   send", "did u send", "pls send", a comma or "um" before it).
+5. **No quoting word** in the four words before it ("say send", "the word
+   send", quote marks).
+6. **The part's own transcript agrees**: the part, transcribed where
+   dictation already goes (once, as usual), ends with "send" and passes 3 to 5.
+
+These rules are VoxCtrl's shared code, like the rest of this page:
+`crates/voxctrl-commands/src/segment_end.rs` (`EndPhrases`, `end_part`,
+`join_parts`) decides what a part's transcript means, and
+`crates/voxctrl-segments` (`Segmenter`, `InOrder`) finds the islands and
+cuts the parts and keeps them in order. `native/voxcommands/src/hands_free.rs`
+exports them and `core/.../HandsFree.kt` wraps them; `HandsFreeTest` runs the
+whole corpus (`crates/voxctrl-commands/tests/hands_free_corpus.txt`, hundreds
+of sentences that must never send and the ones that must) through the JNI
+layer.
+
+Not hands-free: holding the mic for the agent, a reply in the agent's reply
+window, and the phone-assistant sheet. A part that fails to transcribe stops
+the recording and says why.
+
 ## The agent's name
 
 The name comes from the agent: the VoxCtrl server's agent name, or for a

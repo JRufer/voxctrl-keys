@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   # Every pull request, whatever it targets, as in the VoxCtrl repository: a
   # change stacked on another branch is still compiled and tested on its own.
   pull_request:

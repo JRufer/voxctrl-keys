@@ -288,7 +288,7 @@ class ReplyVoiceSection(
         voiceName() ?: return
         val total = ReplyVoice.RECORD_SECONDS * Wav.SAMPLE_RATE
         val rec = Recorder(
-            onChunk = { samples, _ ->
+            onChunk = { samples, _, _ ->
                 activity.runOnUiThread {
                     progress.progress = samples
                     val left = ((total - samples) / Wav.SAMPLE_RATE.toDouble()).roundToInt().coerceAtLeast(0)

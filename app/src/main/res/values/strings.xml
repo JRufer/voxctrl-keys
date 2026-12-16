@@ -166,6 +166,10 @@
     <string name="net_https">HTTPS address: the connection is encrypted.</string>
 
     <string name="live_text">Show words as I speak</string>
+    <string name="hands_free">Keep listening after “send” (beta)</string>
+    <string name="hands_free_note">Tap the mic once and talk. Pause, say “send”, and pause again: what you said so far is typed and the mic stays on. Keep talking right after “send” to cancel it. The word is heard on this phone and nothing extra leaves it. Tap the mic to stop; what is left is typed without saying “send”. Not used when holding the mic or replying to the agent.</string>
+    <string name="hands_free_needs_model">Needs a model on this phone, to hear “send”: download one under On this phone.</string>
+    <string name="hands_free_sending">Sending…</string>
     <string name="live_text_note">Sends what you have said so far to your server a few times a second. Turn it off for a slow server.</string>
     <string name="language">Language</string>
     <string name="language_hint">Leave empty for the server\'s setting (e.g. en)</string>
