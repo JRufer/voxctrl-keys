@@ -157,8 +157,10 @@ the run.
 
 `.github/workflows/release.yml` runs on pushes to `main` and by hand: it
 builds the signed release APK and publishes it as the latest GitHub
-release. A push to `develop` builds and signs the same APK for testing and
-publishes nothing; download it from the run's Artifacts. CI also runs on
+release. A push to `develop` builds and signs the same APK for testing; it is on the
+[`develop-build` pre-release](https://github.com/JRufer/voxctrl-keys/releases/tag/develop-build)
+(replaced by each push, never offered by the in-app updater) and in the run's
+Artifacts. CI also runs on
 pushes to `develop`. See [Building and Signing Releases](./release-signing.md). Like VoxCtrl's CI, it runs for pull requests against any
 branch, so a stacked change is still built on its own.
 
