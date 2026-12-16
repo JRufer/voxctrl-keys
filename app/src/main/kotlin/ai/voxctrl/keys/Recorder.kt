@@ -16,16 +16,23 @@ import kotlin.math.sqrt
  * forget it.
  *
  * [onChunk] is called on the recording thread about ten times a second with
- * the number of samples so far and the loudness of the latest chunk (0 to 1).
- * [onLimit] is called once, on the same thread, if [MAX_SAMPLES] is reached.
+ * the number of samples held, the loudness of the latest chunk (0 to 1) and
+ * the chunk itself (a copy). [onLimit] is called once, on the same thread, if
+ * [MAX_SAMPLES] are held.
+ *
+ * Hands-free mode sends a recording in parts: [takeAll] hands over what is
+ * held and starts the buffer afresh, while the microphone stays open.
+ * Positions given to [snapshotRange] count from the start of the recording.
  */
 class Recorder(
-    private val onChunk: (totalSamples: Int, level: Float) -> Unit,
+    private val onChunk: (totalSamples: Int, level: Float, chunk: ShortArray) -> Unit,
     private val onLimit: () -> Unit,
 ) {
     private val lock = Any()
     private var buffer = ShortArray(Wav.SAMPLE_RATE * 15)
     private var size = 0
+    /** Samples handed over by [takeAll]: the recording position of buffer[0]. */
+    private var dropped = 0
 
     @Volatile
     private var running = false
@@ -103,6 +110,30 @@ class Recorder(
     /** Everything recorded so far, as a WAV file. */
     fun snapshotWav(): ByteArray = synchronized(lock) { Wav.encode(buffer, size) }
 
+    /** Samples [from] until [to], counted from the start of the recording; what is still held of them. */
+    fun snapshotRange(from: Int, to: Int): ShortArray = synchronized(lock) {
+        val start = (from - dropped).coerceIn(0, size)
+        val end = (to - dropped).coerceIn(start, size)
+        buffer.copyOfRange(start, end)
+    }
+
+    /** Hands over everything held and starts afresh; recording carries on. */
+    fun takeAll(): ShortArray = synchronized(lock) { takeLocked(size) }
+
+    /**
+     * Hands over what is held up to [position] (counted from the start of
+     * the recording) and keeps the rest, which begins the next part.
+     */
+    fun takeUntil(position: Int): ShortArray = synchronized(lock) { takeLocked((position - dropped).coerceIn(0, size)) }
+
+    private fun takeLocked(count: Int): ShortArray {
+        val taken = buffer.copyOf(count)
+        System.arraycopy(buffer, count, buffer, 0, size - count)
+        size -= count
+        dropped += count
+        return taken
+    }
+
     private fun loop(audio: AudioRecord) {
         val chunk = ShortArray(Wav.SAMPLE_RATE / 10)
         while (running) {
@@ -123,7 +154,7 @@ class Recorder(
                 total = size
                 full = size >= MAX_SAMPLES
             }
-            onChunk(total, level(chunk, read))
+            onChunk(total, level(chunk, read), chunk.copyOf(read))
             if (full) {
                 running = false
                 onLimit()

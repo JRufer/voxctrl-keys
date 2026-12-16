@@ -50,6 +50,7 @@ go anywhere else.
 | The keyboard appears (at most every 15 s) | `GET /health`, and `GET /v1/models` with the API key | To show whether the server is reachable |
 | While you speak, with live text on | The recording so far, as a WAV file, a few times a second, plus the language and "names and jargon" settings if set, and the wake phrases and the agent's name while commands for the agent are on | To show words as you speak |
 | When you stop | The whole recording, as a WAV file, with the same two settings | To get the transcript |
+| With **Keep listening after "send"**, each time "send" ends a part | That part of the recording, as a WAV file, with the same two settings. Each part is sent once; the check for the word "send" itself runs on the phone and sends nothing | To get that part's transcript |
 | **Save and test** in the settings | The same two requests | To verify the address and key |
 | The settings open, with a server set up | `GET /v1/voice-sample` with the client id | To show whether voice isolation is available and on |
 | You turn **Only transcribe my voice** on (or record again while it is on) | Your 20-second voice sample, as a WAV file, with the client id | The server keeps it to recognise your voice |

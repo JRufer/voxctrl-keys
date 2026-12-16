@@ -7,8 +7,9 @@ kotlin {
 }
 
 // VoxCtrl's voice command rules (docs/voice-commands.md): the `voxctrl-commands`
-// crate from the VoxCtrl repository at the commit pinned in gradle.properties,
-// fetched (that one folder only) into build/voxctrl-commands, where
+// and `voxctrl-segments` crates from the VoxCtrl repository at the commit
+// pinned in gradle.properties, fetched (those two folders only) into
+// build/voxctrl-commands, where
 // native/voxcommands/Cargo.toml looks for it. app/build.gradle.kts builds the
 // same JNI library for the phone.
 val voxctrlCommit = providers.gradleProperty("VOXCTRL_COMMANDS_COMMIT").get()
@@ -16,7 +17,7 @@ val voxctrlDir = rootProject.layout.buildDirectory.dir("voxctrl-commands").get()
 val voxcommandsDir = rootProject.file("native/voxcommands")
 
 val fetchVoxctrlCommands by tasks.registering {
-    description = "Checks out VoxCtrl's crates/voxctrl-commands at $voxctrlCommit."
+    description = "Checks out VoxCtrl's crates/voxctrl-commands and crates/voxctrl-segments at $voxctrlCommit."
     inputs.property("commit", voxctrlCommit)
     outputs.dir(voxctrlDir)
     doLast {
@@ -32,7 +33,7 @@ val fetchVoxctrlCommands by tasks.registering {
             voxctrlDir.mkdirs()
             git("init", "-q")
             git("remote", "add", "origin", "https://github.com/JRufer/VoxCtrl.git")
-            git("sparse-checkout", "set", "--no-cone", "/crates/voxctrl-commands/")
+            git("sparse-checkout", "set", "--no-cone", "/crates/voxctrl-commands/", "/crates/voxctrl-segments/")
             git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", voxctrlCommit)
             git("-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD")
             check(git("rev-parse", "HEAD") == voxctrlCommit) { "VoxCtrl checkout is not $voxctrlCommit" }
@@ -76,6 +77,11 @@ tasks.test {
     inputs.file(wordList)
     inputs.file(wordPairs)
     inputs.file(misspellings)
+    // HandsFreeTest runs the desktop's hands-free corpus, from the pinned VoxCtrl checkout.
+    systemProperty(
+        "voxkeys.handsfreecorpus",
+        voxctrlDir.resolve("crates/voxctrl-commands/tests/hands_free_corpus.txt").absolutePath,
+    )
     systemProperty("voxkeys.wordlist", wordList.absolutePath)
     systemProperty("voxkeys.wordpairs", wordPairs.absolutePath)
     systemProperty("voxkeys.misspellings", misspellings.absolutePath)

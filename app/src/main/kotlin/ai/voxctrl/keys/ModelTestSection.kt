@@ -137,7 +137,7 @@ class ModelTestSection(private val activity: Activity, private val prefs: Prefs)
             return
         }
         val started = Recorder(
-            onChunk = { total, _ -> if (total >= MAX_TEST_SAMPLES) activity.runOnUiThread { stopRecording() } },
+            onChunk = { total, _, _ -> if (total >= MAX_TEST_SAMPLES) activity.runOnUiThread { stopRecording() } },
             onLimit = { activity.runOnUiThread { stopRecording() } },
         )
         if (!started.start()) {

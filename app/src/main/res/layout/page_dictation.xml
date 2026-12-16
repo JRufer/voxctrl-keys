@@ -13,6 +13,11 @@
     </LinearLayout>
 
     <LinearLayout style="@style/SettingsPageCard">
+        <Switch android:id="@+id/switch_hands_free" style="@style/SettingsSwitch" android:text="@string/hands_free" />
+        <TextView android:id="@+id/hands_free_note" style="@style/SettingsBody" android:text="@string/hands_free_note" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
         <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_language" android:text="@string/language" />
         <EditText
             android:id="@+id/edit_language"

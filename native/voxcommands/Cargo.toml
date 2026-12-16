@@ -2,8 +2,9 @@
 # crate, the same code the desktop app runs, behind a small JNI layer for
 # `VoxCommands.kt`. See docs/voice-commands.md.
 #
-# The crate is not copied here. `:core:fetchVoxctrlCommands` checks out
-# crates/voxctrl-commands at the commit pinned in core/build.gradle.kts into
+# The crates are not copied here. `:core:fetchVoxctrlCommands` checks out
+# crates/voxctrl-commands and crates/voxctrl-segments (hands-free mode) at the
+# commit pinned in gradle.properties into
 # build/voxctrl-commands, which the path below points at. Built for the
 # computer running the core tests by core/build.gradle.kts, and for the
 # phone's ABIs by app/build.gradle.kts (with the NDK's linker).
@@ -21,6 +22,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 voxctrl-commands = { path = "../../build/voxctrl-commands/crates/voxctrl-commands" }
+voxctrl-segments = { path = "../../build/voxctrl-commands/crates/voxctrl-segments" }
 jni = { version = "0.21", default-features = false }
 
 [profile.release]

@@ -4,6 +4,7 @@ import ai.voxctrl.keys.core.AccountInfo
 import ai.voxctrl.keys.core.AgentBackend
 import ai.voxctrl.keys.core.BarLayout
 import ai.voxctrl.keys.core.Endpoint
+import ai.voxctrl.keys.core.HandsFree
 import ai.voxctrl.keys.core.HostedAgent
 import ai.voxctrl.keys.core.HostedSettings
 import ai.voxctrl.keys.core.LocalTarget
@@ -72,6 +73,25 @@ class Prefs(context: Context) {
     var liveText: Boolean
         get() = prefs.getBoolean(LIVE_TEXT, true)
         set(value) = prefs.edit().putBoolean(LIVE_TEXT, value).apply()
+
+    /**
+     * Hands-free mode (Settings → Dictation, "Keep listening after "send""):
+     * a tap recording keeps going after a lone "send", which delivers what was
+     * said so far. Off by default. See docs/voice-commands.md.
+     */
+    var handsFree: Boolean
+        get() = prefs.getBoolean(HANDS_FREE, false)
+        set(value) = prefs.edit().putBoolean(HANDS_FREE, value).apply()
+
+    /** The end phrases, one per line. Only "send" is offered for now. */
+    val handsFreePhrases: List<String>
+        get() = (prefs.getString(HANDS_FREE_PHRASES, null) ?: HandsFree.DEFAULT_PHRASE)
+            .lines().map { it.trim() }.filter { it.isNotEmpty() }
+            .ifEmpty { listOf(HandsFree.DEFAULT_PHRASE) }
+
+    /** A hands-free recording stops after this many seconds without speech. */
+    val handsFreeIdleSecs: Int
+        get() = prefs.getInt(HANDS_FREE_IDLE_SECS, HandsFree.DEFAULT_IDLE_SECS).coerceAtLeast(10)
 
     /** A language code for the server, or empty for the server's own setting. */
     var language: String
@@ -507,6 +527,9 @@ class Prefs(context: Context) {
         private const val FINGERPRINT = "fingerprint"
         private const val API_KEY = "api_key_sealed"
         private const val LIVE_TEXT = "live_text"
+        private const val HANDS_FREE = "hands_free"
+        private const val HANDS_FREE_PHRASES = "hands_free_phrases"
+        private const val HANDS_FREE_IDLE_SECS = "hands_free_idle_secs"
         private const val LANGUAGE = "language"
         private const val VOCABULARY = "vocabulary"
         private const val PILL_POSITION = "pill_position"

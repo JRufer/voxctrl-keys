@@ -4,6 +4,7 @@ import ai.voxctrl.keys.core.Compatibility
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.Failure
 import ai.voxctrl.keys.core.FieldText
+import ai.voxctrl.keys.core.HandsFree
 import ai.voxctrl.keys.core.KeyboardLayout
 import ai.voxctrl.keys.core.LiveClips
 import ai.voxctrl.keys.core.LiveTranscript
@@ -114,6 +115,28 @@ class VoxKeyboardService : InputMethodService() {
      * goes to the agent this once, and the mic types again afterwards.
      */
     private var heldDictation = false
+
+    /**
+     * Hands-free mode (Settings → Dictation, "Keep listening after "send""):
+     * set while a tap recording keeps listening after a lone "send". Each
+     * part is cut by the shared rules ([HandsFree]), transcribed where
+     * dictation goes, and handed on in order: typed or sent to the agent when
+     * it ended with "send" as the command, carried to the next part when not.
+     */
+    private var handsFree: HandsFree? = null
+
+    /** The on-device model that hears the islands; never the server. */
+    private var islandModel: LocalModel? = null
+    private var partsSent = 0
+    /** The index of the last part, once the recording has stopped; -1 before. */
+    private var lastPart = -1
+    private var carried = ""
+    private val partResults = HashMap<Int, PartResult>()
+
+    private sealed class PartResult {
+        data class Text(val text: String) : PartResult()
+        data class Failed(val state: BarState) : PartResult()
+    }
 
     /** Types for the typing keyboard; see [Typist]. Its word list arrives from a background read. */
     private val typist = Typist(null, FieldEditor())
@@ -527,8 +550,9 @@ class VoxKeyboardService : InputMethodService() {
         // say, and the mic would record the reply.
         conversation.silence()
         val session = ++generation
+        endHandsFree()
         val started = Recorder(
-            onChunk = { total, level -> main.post { onChunk(session, total, level) } },
+            onChunk = { total, level, chunk -> main.post { onChunk(session, total, level, chunk) } },
             onLimit = { main.post { if (session == generation && state is BarState.Listening) finishListening() } },
         )
         if (!started.start()) {
@@ -556,9 +580,29 @@ class VoxKeyboardService : InputMethodService() {
         show(BarState.Listening(if (replyDictation) agentName() else null))
         // Load the phone's model while the user speaks; usually already loaded.
         if (onPhone != null) preload(onPhone)
+        // Hands-free: a tap recording that isn't for the agent, with a model
+        // on the phone to hear "send" (it is never listened for on a server).
+        val hearing = if (prefs.handsFree && !held && !replyDictation) handsFreeModel() else null
+        if (hearing != null) {
+            handsFree = HandsFree.start(prefs.handsFreeIdleSecs, prefs.handsFreePhrases)
+            if (handsFree != null) {
+                islandModel = hearing
+                if (hearing != onPhone) preload(hearing)
+            }
+        }
     }
 
-    private fun onChunk(session: Int, totalSamples: Int, level: Float) {
+    /**
+     * The model that hears hands-free islands: the On this phone model if
+     * dictation uses it, else the first downloaded one. Null when the phone
+     * can't run one or none is downloaded; then a recording isn't hands-free.
+     */
+    private fun handsFreeModel(): LocalModel? {
+        if (!LocalEngine.supported) return null
+        return localModel() ?: LocalModels.ALL.firstOrNull { ModelStore.ready(this, it) }
+    }
+
+    private fun onChunk(session: Int, totalSamples: Int, level: Float, chunk: ShortArray) {
         if (session != generation || state !is BarState.Listening) return
         bar?.pushLevel(level)
         bar?.setSeconds(totalSamples / Wav.SAMPLE_RATE)
@@ -566,6 +610,176 @@ class VoxKeyboardService : InputMethodService() {
         if (prefs.liveText && !replyDictation && LiveClips.shouldSend(totalSamples, lastLiveSamples, liveInFlight)) {
             sendLiveClip(session, totalSamples)
         }
+        val hf = handsFree ?: return
+        // A reply being read aloud must not be heard as the user.
+        hf.mute(prefs.agentUsable && conversation.speaking)
+        for (event in hf.push(chunk)) onHandsFree(session, hf, event)
+    }
+
+    // ── Hands-free ────────────────────────────────────────────────────────────
+
+    private fun onHandsFree(session: Int, hf: HandsFree, event: HandsFree.Event) {
+        if (session != generation || handsFree !== hf) return
+        when (event) {
+            is HandsFree.Event.Candidate -> hearIsland(session, hf, event)
+            is HandsFree.Event.Withdrawn -> bar?.setSending(false)
+            is HandsFree.Event.Cut -> cutPart(session, event.partEnd)
+            HandsFree.Event.Idle -> if (state is BarState.Listening) finishListening()
+        }
+    }
+
+    /** Transcribes the island on the phone, and only there, to hear whether it said "send". */
+    private fun hearIsland(session: Int, hf: HandsFree, candidate: HandsFree.Event.Candidate) {
+        val model = islandModel ?: return
+        val pcm = recorder?.snapshotRange(candidate.islandStart, candidate.islandEnd) ?: return
+        val file = ModelStore.file(this, model)
+        val threads = prefs.localThreads
+        val language = prefs.language
+        local.execute {
+            val heard = try {
+                LocalEngine.load(model, file, threads)
+                HandsFree.isIsland(LocalEngine.transcribeIsland(Wav.toFloats(pcm), language), hf.phrases)
+            } catch (_: Throwable) {
+                false
+            }
+            main.post {
+                if (session != generation || handsFree !== hf) return@post
+                // Speaking now still cancels it: the bar says so until the pause has lasted.
+                if (heard && state is BarState.Listening) bar?.setSending(true)
+                hf.islandHeard(candidate.id, heard)?.let { onHandsFree(session, hf, it) }
+            }
+        }
+    }
+
+    /** "send" was heard and the pause lasted: what was said since the last cut goes as one dictation. */
+    private fun cutPart(session: Int, partEnd: Int) {
+        val recording = recorder ?: return
+        bar?.setSending(false)
+        val pcm = recording.takeUntil(partEnd)
+        // Live text starts again with the next part.
+        liveTranscript = LiveTranscript()
+        lastLiveSamples = 0
+        sendPart(session, partsSent++, pcm)
+    }
+
+    /** Transcribes part [index] where dictation goes: on the phone, or the server or account service. */
+    private fun sendPart(session: Int, index: Int, pcm: ShortArray) {
+        val onPhone = localModel()
+        if (onPhone != null) {
+            val file = ModelStore.file(this, onPhone)
+            val threads = prefs.localThreads
+            val language = prefs.language
+            local.execute {
+                val outcome: Any = try {
+                    LocalEngine.load(onPhone, file, threads)
+                    LocalEngine.transcribe(Wav.toFloats(pcm), language)
+                } catch (e: Throwable) {
+                    e
+                }
+                main.post {
+                    if (session != generation) return@post
+                    partDone(index, if (outcome is String) PartResult.Text(outcome) else PartResult.Failed(BarState.Problem(getString(R.string.local_failed))))
+                }
+            }
+            return
+        }
+        val wav = Wav.encode(pcm)
+        val client = ServerClient(prefs.serverConfig(), readTimeoutMs = ServerClient.DICTATION_READ_TIMEOUT_MS)
+        val prompt = prefs.dictationPrompt
+        val language = prefs.language
+        network.execute {
+            val outcome: Any = try {
+                client.transcribe(wav, prompt, language)
+            } catch (e: ServerException) {
+                e
+            } catch (e: Exception) {
+                ServerException(Failure.SERVER_ERROR, e.message ?: "", e)
+            }
+            main.post {
+                if (session != generation) return@post
+                val result = when {
+                    outcome is String -> PartResult.Text(outcome)
+                    outcome is ServerException && outcome.failure == Failure.UNREACHABLE ->
+                        PartResult.Failed(BarState.Unreachable(serverName(), holdsAudio = false))
+                    outcome is ServerException -> PartResult.Failed(problemFor(outcome))
+                    else -> PartResult.Failed(BarState.Problem(getString(R.string.local_failed)))
+                }
+                partDone(index, result)
+            }
+        }
+    }
+
+    /** Part [index] has its transcript: hand on every part now ready, in the order they were said. */
+    private fun partDone(index: Int, result: PartResult) {
+        val hf = handsFree ?: return
+        partResults[index] = result
+        for (ready in hf.ready(index)) {
+            val part = partResults.remove(ready) ?: continue
+            val last = ready == lastPart
+            when (part) {
+                is PartResult.Failed -> {
+                    // A part that wasn't transcribed: say so, and stop listening.
+                    generation++
+                    recorder?.stop()
+                    recorder = null
+                    endHandsFree()
+                    currentInputConnection?.finishComposingText()
+                    show(part.state)
+                    return
+                }
+                is PartResult.Text -> if (last) {
+                    val text = HandsFree.joinParts(carried, part.text)
+                    endHandsFree()
+                    if (text.isEmpty()) {
+                        clearComposing()
+                        show(restingState())
+                    } else {
+                        onTranscribed(text)
+                    }
+                    return
+                } else {
+                    when (val end = hf.end(carried, part.text)) {
+                        is HandsFree.PartEnd.Send -> {
+                            carried = ""
+                            deliverPart(end.text)
+                        }
+                        is HandsFree.PartEnd.Carry -> carried = end.carry
+                    }
+                }
+            }
+        }
+    }
+
+    /** A part that ended with "send": typed, or sent to the agent when it says "Hey Carl, …". The mic stays on. */
+    private fun deliverPart(text: String) {
+        if (text.isEmpty()) return
+        if (prefs.agentUsable && conversation.handleTranscript(text, false, false)) {
+            clearComposing()
+            return
+        }
+        currentInputConnection?.commitText(TextJoiner.join(textBefore, text), 1)
+        textBefore = text.takeLast(1)
+    }
+
+    /** The recording stopped: the rest is the last part, delivered with what was carried, no "send" needed. */
+    private fun finishHandsFree(recording: Recorder) {
+        bar?.setSending(false)
+        val pcm = recording.takeAll()
+        val index = partsSent++
+        lastPart = index
+        show(BarState.Finishing)
+        if (pcm.size < MIN_SAMPLES) partDone(index, PartResult.Text("")) else sendPart(generation, index, pcm)
+    }
+
+    private fun endHandsFree() {
+        handsFree?.close()
+        handsFree = null
+        islandModel = null
+        partsSent = 0
+        lastPart = -1
+        carried = ""
+        partResults.clear()
+        bar?.setSending(false)
     }
 
     /**
@@ -611,6 +825,10 @@ class VoxKeyboardService : InputMethodService() {
         val recording = recorder ?: return
         recording.stop()
         recorder = null
+        if (handsFree != null) {
+            finishHandsFree(recording)
+            return
+        }
         if (recording.samples < MIN_SAMPLES) {
             // A slip of the thumb, not a dictation.
             clearComposing()
@@ -764,6 +982,7 @@ class VoxKeyboardService : InputMethodService() {
         generation++
         recorder?.stop()
         recorder = null
+        endHandsFree()
         heldAudio = null
         liveInFlight = false
         clearComposing()
@@ -781,6 +1000,8 @@ class VoxKeyboardService : InputMethodService() {
         generation++
         recorder?.stop()
         recorder = null
+        // A keyboard that isn't shown must not keep the mic open; parts on their way are dropped.
+        endHandsFree()
         heldAudio = null
         liveInFlight = false
         currentInputConnection?.finishComposingText()

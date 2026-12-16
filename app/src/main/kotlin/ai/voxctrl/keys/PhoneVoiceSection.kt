@@ -352,7 +352,7 @@ class PhoneVoiceSection(
         val total = ReplyVoice.RECORD_SECONDS * Wav.SAMPLE_RATE
         recordProgress.max = total
         val rec = Recorder(
-            onChunk = { samples, _ ->
+            onChunk = { samples, _, _ ->
                 activity.runOnUiThread {
                     recordProgress.progress = samples
                     val left = ((total - samples) / Wav.SAMPLE_RATE.toDouble()).roundToInt().coerceAtLeast(0)

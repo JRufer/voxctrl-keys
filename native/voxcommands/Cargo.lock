@@ -156,10 +156,15 @@ version = "1.0.0"
 dependencies = [
  "jni",
  "voxctrl-commands",
+ "voxctrl-segments",
 ]
 
 [[package]]
 name = "voxctrl-commands"
+version = "1.0.0"
+
+[[package]]
+name = "voxctrl-segments"
 version = "1.0.0"
 
 [[package]]

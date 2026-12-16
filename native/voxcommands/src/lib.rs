@@ -9,6 +9,8 @@
 //! Nothing here may unwind into the JVM: each call is wrapped in
 //! `catch_unwind` and answers "no command" if the rules ever panic.
 
+mod hands_free;
+
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
