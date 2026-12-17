@@ -429,7 +429,7 @@ VoxCtrl desktop app 1.0.37), under Skills:
   Skills are read again.
 
 With the agent behind your VoxCtrl server, the server passes both on (VoxCtrl
-1.0.36 or later; an older one says it is too old). Files written by the
+1.0.37 or later; an older one says it is too old). Files written by the
 desktop app and the phone are the same, so either can read the other's. The
 file is written only where you choose; nothing else is kept on the phone.
 
