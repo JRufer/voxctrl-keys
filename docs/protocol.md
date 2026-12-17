@@ -64,6 +64,7 @@ this page (and probably the code) has a bug. See
 | `GET` / `PUT /v1/agent/soul` | Yes | The soul.md editor in Settings → AI agent, for the hosted agent behind the server (VoxCtrl 1.0.23) | `soul` (string), `default` (boolean), `updated_at`, `max_chars`. `PUT` sends `{"soul"}` (blank: the default). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
 | `DELETE /v1/agent/skills/{id}` | Yes | Delete skill (0.26.0) | 2xx. Not served by VoxCtrl 1.0.28: 404 or 405 shows "can't delete skills yet. Update it"; the agent's refusals come as `502` as above |
 | `GET` / `POST /v1/agent/skills`, `GET` / `PUT /v1/agent/skills/{id}` | Yes | The Skills card in Settings → AI agent, for the hosted agent behind the server (VoxCtrl 1.0.28) | The same shapes as the hosted agent's `/v1/skills` (below). 404 or 405: "too old"; the agent's refusals come as `502` with its `error.message`, shown as it is; a per-user key's `403` likewise |
+| `POST /v1/agent/export`, `POST /v1/agent/import` | Yes | Back up your agent in Settings → AI agent (0.29.0), for the hosted agent behind the server (VoxCtrl 1.0.36) | The same shapes as the hosted agent's `/v1/me/export` and `/v1/me/import` (below). 404 or 405: "too old"; a body that is not an export is refused on the phone; the agent's refusals come as `502` with its `error.message` |
 
 With a hosted agent chosen, agent turns go to that service instead, and the
 `/v1/agent/*` routes are not used; see [Hosted agents](#hosted-agents).
@@ -523,6 +524,8 @@ when there is no path.
 | `POST /v1/skills` | Save skill, for a new one | Body `{"skill_md"}` (Windows line ends sent as `\n`); answers the saved skill. Refusals (400 invalid, 409 name taken, 429 plan limit) show `error.message`. Empty or over 16 KB (UTF-8) is refused on the phone, before sending |
 | `DELETE /v1/skills/{id}` | Delete skill (0.26.0), after the user confirms | 204. 404 (already deleted elsewhere) counts as done; 405: "too old to delete skills" |
 | `PUT /v1/skills/{id}` | Save skill, for an edited one | Body `{"skill_md", "expected_version"}`, the version it was opened at; answers the saved skill. 409 when it changed since |
+| `POST /v1/me/export` | Export all (0.29.0) | The export JSON (`format` starting `voxagent-export-`, with `soul`, `memory`, `memories`, `tasks`, `skills` with `skill_md`, `settings`, `conversations`), saved to the file the user chose as it came. Anything else is "not an export". 404 or 405: "too old to export the agent" |
+| `POST /v1/me/import` | Import (0.29.0) | Body: the chosen file's export without `conversations` (at most 1 MB, else refused on the phone; a file that is not an export is never sent). Answers `{"imported": {"soul", "settings", "memory", "memories", "tasks", "skills_added", "skills_updated"}, "skipped": ["…"]}`; each `skipped` reason is shown. 404 or 405: "too old to import" |
 
 "Done with …" does not call the service: the next turn simply starts a new
 `session_id`.

@@ -504,6 +504,15 @@
     <string name="skills_saved">Saved %1$s. %2$s can use it from your next question.</string>
     <string name="skills_created">Taught %2$s %1$s. It can use it from your next question.</string>
     <string name="skills_failed">The agent could not be reached.</string>
+    <string name="backup_heading">Back up your agent</string>
+    <string name="backup_intro">Export all saves everything your agent keeps for you to one file: soul.md, memory, skills, to-dos, settings and past conversations. Import puts a file like that back, here or on a new account, so the agent can be rebuilt if anything is lost. Import only adds: what the agent already has stays, and a skill with the same name gets the file\'s text as a new version. The VoxCtrl desktop app makes and reads the same files.</string>
+    <string name="backup_export">Export all…</string>
+    <string name="backup_import">Import…</string>
+    <string name="backup_working">Working…</string>
+    <string name="backup_exported">Saved everything %1$s knows to the file. Keep it somewhere safe: it holds your memories and to-dos.</string>
+    <string name="backup_not_saved">The file could not be written.</string>
+    <string name="backup_unreadable">That file could not be read.</string>
+    <string name="backup_left_out">Left out: %1$s</string>
     <string name="agent_replies_heading">Replies</string>
 
     <!-- On this phone: transcription by a downloaded model (docs/on-device.md). -->

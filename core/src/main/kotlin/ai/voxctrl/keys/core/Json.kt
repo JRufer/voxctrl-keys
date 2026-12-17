@@ -6,7 +6,8 @@ package ai.voxctrl.keys.core
  * and behaves the same on a desktop JVM (the tests) and on Android.
  *
  * Objects become `Map<String, Any?>`, arrays `List<Any?>`, numbers `Double`,
- * and the rest `String`, `Boolean` or `null`.
+ * and the rest `String`, `Boolean` or `null`. [write] turns such a value back
+ * into JSON text.
  */
 object Json {
     class ParseException(message: String) : Exception(message)
@@ -45,6 +46,44 @@ object Json {
         }
         out.append('"')
         return out.toString()
+    }
+
+    /**
+     * [value] (as [parse] gives them: maps, lists, strings, numbers, booleans,
+     * null) as compact JSON text. A whole number is written without ".0".
+     */
+    fun write(value: Any?): String = StringBuilder().also { write(value, it) }.toString()
+
+    private fun write(value: Any?, out: StringBuilder) {
+        when (value) {
+            null -> out.append("null")
+            is String -> out.append(quote(value))
+            is Boolean -> out.append(value)
+            is Double -> out.append(
+                if (value.isFinite() && value == Math.rint(value) && Math.abs(value) < 1e15) value.toLong().toString() else value.toString(),
+            )
+            is Number -> out.append(value.toString())
+            is Map<*, *> -> {
+                out.append('{')
+                var first = true
+                for ((k, v) in value) {
+                    if (!first) out.append(',')
+                    first = false
+                    out.append(quote(k.toString())).append(':')
+                    write(v, out)
+                }
+                out.append('}')
+            }
+            is List<*> -> {
+                out.append('[')
+                value.forEachIndexed { i, v ->
+                    if (i > 0) out.append(',')
+                    write(v, out)
+                }
+                out.append(']')
+            }
+            else -> out.append(quote(value.toString()))
+        }
     }
 
     private class Reader(private val text: String) {
