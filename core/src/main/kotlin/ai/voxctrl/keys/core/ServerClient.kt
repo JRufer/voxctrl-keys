@@ -855,7 +855,7 @@ class ServerClient(
 
     /**
      * The same for the hosted agent behind this VoxCtrl server: `POST
-     * /v1/agent/export` (VoxCtrl 1.0.36). The server's own key only.
+     * /v1/agent/export` (VoxCtrl 1.0.37). The server's own key only.
      */
     fun agentExport(): String {
         requireUsable()
@@ -863,7 +863,7 @@ class ServerClient(
         return exportFrom(response, "The VoxCtrl server")
     }
 
-    /** `POST /v1/agent/import` (VoxCtrl 1.0.36). */
+    /** `POST /v1/agent/import` (VoxCtrl 1.0.37). */
     fun agentImport(fileText: String): ImportReport {
         requireUsable()
         val body = AgentBackup.importBody(fileText).toByteArray(Charsets.UTF_8)

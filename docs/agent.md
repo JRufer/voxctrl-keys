@@ -409,7 +409,7 @@ instead. Nothing of them is kept on the phone.
 ## Back up your agent
 
 Settings → **AI agent** → **Back up your agent** (0.29.0, the same card as the
-VoxCtrl desktop app 1.0.36), under Skills:
+VoxCtrl desktop app 1.0.37), under Skills:
 
 - **Export all…** asks where to save (the name is suggested as
   `<agent>-export-<date>.json`) and writes everything the hosted agent keeps
