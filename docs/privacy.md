@@ -82,7 +82,7 @@ play.
 
 ## Hosted agents
 
-With **A hosted agent** chosen in Settings → AI agent, agent turns go to the
+With **A hosted agent** chosen in Settings → **Vox AI Agent**, agent turns go to the
 address entered there instead of to your server. The requests are listed in
 [Server Protocol](./protocol.md#hosted-agents). A setup link
 ([Setup links](./protocol.md#setup-links)) only fills in these settings, after

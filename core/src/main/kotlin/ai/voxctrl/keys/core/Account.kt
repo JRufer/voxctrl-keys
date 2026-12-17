@@ -75,7 +75,7 @@ data class HostedCredentials(val agent: Agent?, val speech: Speech?) {
     /** The speech server's `/v1` address, as Settings → Server keeps one. */
     val speechEndpoint: String? get() = speech?.let { Endpoint.normalize(it.url, encrypted = it.fingerprint != null) }
 
-    /** The agent's `/v1` address, as Settings → AI agent keeps one. */
+    /** The agent's `/v1` address, as Settings → Vox AI Agent keeps one. */
     val agentEndpoint: String? get() = agent?.let { Endpoint.normalizeHosted(it.url) }
 }
 
@@ -291,7 +291,7 @@ object AccountRules {
     /**
      * The AI agent is for subscribers: usable only while signed in to an
      * account that is one and isn't paused. Otherwise everything under
-     * Settings → AI agent is off, and no turn reaches any agent (docs/agent.md,
+     * Settings → Vox AI Agent is off, and no turn reaches any agent (docs/agent.md,
      * "Who can use the agent"). [info] is what the account server last said.
      */
     fun agentUnlocked(signedIn: Boolean, info: AccountInfo?): Boolean =

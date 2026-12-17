@@ -214,7 +214,7 @@ class Prefs(context: Context) {
         get() = if (agentHosted) hostedEndpoint.isNotBlank() else agentConfig().configured
 
     /**
-     * Where agent turns go, as chosen in Settings → AI agent. [source] is
+     * Where agent turns go, as chosen in Settings → Vox AI Agent. [source] is
      * `keys` or `assistant`. Speech for the replies comes from the VoxCtrl
      * server either way ([agentConfig]).
      */

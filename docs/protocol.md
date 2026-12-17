@@ -61,9 +61,9 @@ this page (and probably the code) has a bug. See
 | `DELETE /v1/voices/{name}` | Yes, plus client id | Removing one | 200; 404 is not an error |
 | `GET /v1/agent/voice` | Yes | Which reply voice is set | `shared` (boolean), `engine`, `voice` (strings or null) |
 | `PUT` / `DELETE /v1/agent/voice` | Yes (plus client id for an uploaded voice) | Picking a reply voice, or going back to the default | 200. With a per-user key, 403 from a server before 1.0.16 |
-| `GET` / `PUT /v1/agent/soul` | Yes | The soul.md editor in Settings → AI agent, for the hosted agent behind the server (VoxCtrl 1.0.23) | `soul` (string), `default` (boolean), `updated_at`, `max_chars`. `PUT` sends `{"soul"}` (blank: the default). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
+| `GET` / `PUT /v1/agent/soul` | Yes | The soul.md editor in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.23) | `soul` (string), `default` (boolean), `updated_at`, `max_chars`. `PUT` sends `{"soul"}` (blank: the default). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
 | `DELETE /v1/agent/skills/{id}` | Yes | Delete skill (0.26.0) | 2xx. Not served by VoxCtrl 1.0.28: 404 or 405 shows "can't delete skills yet. Update it"; the agent's refusals come as `502` as above |
-| `GET` / `POST /v1/agent/skills`, `GET` / `PUT /v1/agent/skills/{id}` | Yes | The Skills card in Settings → AI agent, for the hosted agent behind the server (VoxCtrl 1.0.28) | The same shapes as the hosted agent's `/v1/skills` (below). 404 or 405: "too old"; the agent's refusals come as `502` with its `error.message`, shown as it is; a per-user key's `403` likewise |
+| `GET` / `POST /v1/agent/skills`, `GET` / `PUT /v1/agent/skills/{id}` | Yes | The Skills card in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.28) | The same shapes as the hosted agent's `/v1/skills` (below). 404 or 405: "too old"; the agent's refusals come as `502` with its `error.message`, shown as it is; a per-user key's `403` likewise |
 
 With a hosted agent chosen, agent turns go to that service instead, and the
 `/v1/agent/*` routes are not used; see [Hosted agents](#hosted-agents).
@@ -439,7 +439,7 @@ protocol revision stays 1.
 Replies spoken on the phone (0.18.0, docs/on-device.md) make no speech
 request to the server. What follows is for replies the server speaks.
 
-From 0.11.0, Settings → AI agent → **Reply voice** (Settings → Voice from 0.12.0) picks the voice agent
+From 0.11.0, Settings → **Vox AI Agent** → **Reply voice** (Settings → Voice from 0.12.0) picks the voice agent
 replies are spoken in, and adds new voices, without the VoxCtrl desktop app.
 It is for hosted subscribers above all, who have a per-user key (`vxu_…`) and
 no VoxCtrl server of their own to set a voice on. Everything is kept on the
@@ -491,7 +491,7 @@ the server-wide one the desktop app also sets, and the last to set it wins.
 
 ## Hosted agents
 
-From 0.8.0, Settings → AI agent can send agent turns straight to a hosted
+From 0.8.0, Settings → **Vox AI Agent** can send agent turns straight to a hosted
 agent service instead of the agent behind the VoxCtrl server: VoxCtrl's hosted
 agent (voxagent, in the private `JRufer/voxctrl-cloud` repository, design doc
 Sections 6.2, 8.7 and 10), or any service that speaks the same **Runs API**
@@ -811,7 +811,7 @@ message) becomes the `tool_result`. The call has its own 50 s timeout and
 thread. The PC side is VoxCtrl's docs/agents.md, "Remote agent commands".
 
 **The agent's name, both ways.** The account's `agent_name` is taken at each
-renewal. A name changed under Settings → AI agent while signed in is sent with
+renewal. A name changed under Settings → **Vox AI Agent** while signed in is sent with
 `PUT /me/agent-name` when the field is left, so the desktop app answers to it too.
 
 While signed in, Settings → Server and the agent's address, key and test

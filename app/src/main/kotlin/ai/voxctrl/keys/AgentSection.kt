@@ -25,7 +25,7 @@ import java.text.NumberFormat
 import java.util.concurrent.ExecutorService
 
 /**
- * Settings → AI agent: which agent to talk to (the one behind the VoxCtrl
+ * Settings → Vox AI Agent: which agent to talk to (the one behind the VoxCtrl
  * server, or a hosted agent reached directly), how its replies are shown and
  * spoken, and whether this app is offered to Android as the phone's assistant.
  *
