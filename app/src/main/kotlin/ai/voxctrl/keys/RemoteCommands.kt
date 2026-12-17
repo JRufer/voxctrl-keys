@@ -6,7 +6,7 @@ import ai.voxctrl.keys.core.RemotePcCache
 import ai.voxctrl.keys.core.ServerClient
 
 /**
- * "Run commands on my PC" (Settings → AI agent, docs/agent.md "Commands on
+ * "Run commands on my PC" (Settings → Vox AI Agent, docs/agent.md "Commands on
  * your PC"): the agent on this phone may use the output commands of the PC
  * signed in to the same account, which runs them as if asked there. Both
  * calls go to the account server ([ServerClient.forAccount]); they block, so

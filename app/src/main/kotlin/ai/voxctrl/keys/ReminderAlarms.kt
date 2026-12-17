@@ -35,7 +35,7 @@ object ReminderAlarms {
         Thread({
             try {
                 val prefs = Prefs(app)
-                val list = if (prefs.agentEnabled && prefs.agentConfigured) {
+                val list = if (prefs.agentOn && prefs.agentConfigured) {
                     try {
                         prefs.agentBackend("keys").reminders()
                     } catch (_: Exception) {
@@ -45,7 +45,7 @@ object ReminderAlarms {
                     emptyList()
                 }
                 if (list != null) schedule(app, list)
-                keepChecking(app, list?.isNotEmpty() == true || prefs.agentEnabled)
+                keepChecking(app, list?.isNotEmpty() == true || prefs.agentOn)
             } finally {
                 done()
             }

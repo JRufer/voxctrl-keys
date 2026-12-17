@@ -125,8 +125,9 @@
     <string name="assistant_needs_server">Open VoxCtrl Keys and set up your server first</string>
     <string name="assistant_needs_mic">Open VoxCtrl Keys and allow the microphone first</string>
     <string name="assistant_agent_off">Agent commands are turned off in VoxCtrl Keys</string>
+    <string name="assistant_agent_locked">The Vox AI Agent is for VoxCtrl subscribers. Sign in under Settings, Account.</string>
     <string name="assistant_no_agent">No agent is set up on your VoxCtrl server</string>
-    <string name="assistant_no_hosted_agent">The hosted agent is not ready. Check Settings → AI agent in VoxCtrl Keys</string>
+    <string name="assistant_no_hosted_agent">The hosted agent is not ready. Check Settings → Vox AI Agent in VoxCtrl Keys</string>
     <string name="cant_reach_hosted_agent">The hosted agent could not be reached</string>
     <string name="assistant_name">VoxCtrl assistant</string>
     <string name="stop_and_insert">Stop and insert text</string>
@@ -373,7 +374,7 @@
     <string name="page_dictation">Dictation</string>
     <string name="page_voice">Voice</string>
     <string name="page_keyboard">Keyboard</string>
-    <string name="page_agent">AI agent</string>
+    <string name="page_agent">Vox AI Agent</string>
     <string name="page_assistant">Phone assistant</string>
     <string name="page_updates">Updates</string>
     <string name="page_about">Privacy and about</string>
@@ -395,6 +396,10 @@
     <string name="sum_click">%1$s click</string>
     <string name="sum_mic">Mic %1$s</string>
     <string name="sum_off">Off</string>
+    <string name="sum_agent_locked">Needs a subscription</string>
+    <string name="agent_locked_signed_out">The Vox AI Agent is part of a VoxCtrl subscription. Sign in to your VoxCtrl account to use it.</string>
+    <string name="agent_locked_paused">Your VoxCtrl account is paused, so the Vox AI Agent is off. It comes back when your subscription is active again.</string>
+    <string name="agent_locked_open_account">Account</string>
     <string name="sum_on">On</string>
     <string name="sum_agent_hosted">%1$s · hosted</string>
     <string name="sum_agent_server">%1$s · through your server</string>

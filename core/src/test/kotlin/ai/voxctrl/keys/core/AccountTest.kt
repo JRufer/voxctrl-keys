@@ -300,4 +300,14 @@ class AccountTest {
         assertFalse(AccountRules.renewalDue(now - hour, now, "not a time"))
         assertTrue(AccountRules.renewalDue(now + hour, now, null)) // the clock went back
     }
+
+    @Test
+    fun agentOnlyForSubscribers() {
+        val active = AccountInfo("ada", null, null, "plus", "active", subscriber = true, agentName = "")
+        assertTrue(AccountRules.agentUnlocked(signedIn = true, info = active))
+        assertFalse(AccountRules.agentUnlocked(signedIn = false, info = active)) // signed out, info left over
+        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = null))
+        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = active.copy(subscriber = false)))
+        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = active.copy(status = "paused")))
+    }
 }
