@@ -30,8 +30,9 @@ import java.util.concurrent.ExecutorService
  *
  * The server's agent keeps its address and key on the server. A hosted
  * agent's address and key are entered here (the key encrypted, see [Prefs]),
- * with its usage meter. Either way, the agent's soul.md and skills can be
- * edited here ([SoulSection], [SkillsSection]). See docs/agent.md and docs/assistant.md.
+ * with its usage meter. Either way, the agent's soul.md, skills and memory can
+ * be edited here ([SoulSection], [SkillsSection], [MemorySection]). See
+ * docs/agent.md and docs/assistant.md.
  */
 class AgentSection(
     private val activity: Activity,
@@ -75,6 +76,9 @@ class AgentSection(
     /** The skills list and editor, filled from the agent once it answers. */
     private val skills = SkillsSection(activity, prefs, network)
 
+    /** The memory file editor, filled from the agent once it answers. */
+    private val memory = MemorySection(activity, prefs, network)
+
     init {
         enabled.isChecked = prefs.agentEnabled
         enabled.setOnCheckedChangeListener { _, checked ->
@@ -91,6 +95,7 @@ class AgentSection(
             lastProblem = null
             soul.load(null)
             skills.load(null)
+            memory.load(null)
             hostedUsage.visibility = View.GONE
             hostedResult.visibility = View.GONE
             refresh()
@@ -176,6 +181,7 @@ class AgentSection(
         if (!prefs.agentConfigured) {
             soul.load(null)
             skills.load(null)
+            memory.load(null)
             return
         }
         val backend = prefs.agentBackend(AgentConversation.SOURCE_KEYS, readTimeoutMs = 6_000)
@@ -212,6 +218,7 @@ class AgentSection(
                     showUsage(usage)
                     soul.load(if (agent?.available == true) backend else null)
                     skills.load(if (agent?.available == true) backend else null)
+                    memory.load(if (agent?.available == true) backend else null)
                     render(reached = agent != null)
                     if (test && hosted) check?.let { showResult(it) }
                 }
@@ -247,6 +254,7 @@ class AgentSection(
         lastProblem = null
         soul.load(null)
         skills.load(null)
+        memory.load(null)
         refresh()
     }
 

@@ -26,6 +26,9 @@ class HostedAgentTest {
     /** The stand-in's saved soul.md; null is its default. */
     private var soul: String? = null
 
+    /** The stand-in's memory file. */
+    private var memory: String = ""
+
     /** The stand-in's skills: id to (name, version, text). */
     private val skills = linkedMapOf<String, Triple<String, Int, String>>()
 
@@ -82,6 +85,12 @@ class HostedAgentTest {
                 path.endsWith("/tool_result") -> ex.reply(200, """{"ok":true}""")
                 else -> ex.reply(200, status)
             }
+        }
+        http.createContext("/v1/me/memory") { ex ->
+            if (!ex.record()) return@createContext
+            if (ex.requestMethod == "PUT") memory = (Json.parseObject(seen.last().body)!!["memory"] as String).trim()
+            val at = if (memory.isEmpty()) "null" else "\"2026-12-17T10:00:00Z\""
+            ex.reply(200, """{"memory":${Json.quote(memory)},"updated_at":$at,"max_chars":6000}""")
         }
         http.createContext("/v1/me/soul") { ex ->
             if (!ex.record()) return@createContext
@@ -454,6 +463,35 @@ class HostedAgentTest {
         ""
     } catch (e: ServerException) {
         e.message!!
+    }
+
+    @Test
+    fun `the memory file is read, saved, and refused here when too long`() {
+        val agent = start()
+        val first = agent.memory()
+        assertEquals("", first.text)
+        assertNull(first.updatedAt)
+        assertEquals(6000, first.maxChars)
+        val text = "# Memory\n\n## Places\n- Home: Huntsville, Alabama"
+        val saved = agent.saveMemory(text.replace("\n", "\r\n"), first.maxChars)
+        assertEquals(text, saved.text)
+        assertEquals("2026-12-17T10:00:00Z", saved.updatedAt)
+        val put = seen.last { it.path == "/v1/me/memory" }
+        assertEquals("PUT", put.method)
+        assertEquals("Bearer $key", put.headers["Authorization"])
+        assertEquals("{\"memory\":${Json.quote(text)}}", put.body)
+        assertEquals(text, agent.memory().text)
+
+        val before = seen.size
+        try {
+            agent.saveMemory("x".repeat(41), 40)
+            fail()
+        } catch (e: ServerException) {
+            assertTrue(e.message!!.contains("41 characters; the most is 40"))
+        }
+        assertEquals(before, seen.size)
+        assertNull(AgentMemory.parse("""{"soul":"x"}"""))
+        assertEquals(AgentMemory.DEFAULT_MAX_CHARS, AgentMemory.parse("""{"memory":""}""")!!.maxChars)
     }
 
     @Test

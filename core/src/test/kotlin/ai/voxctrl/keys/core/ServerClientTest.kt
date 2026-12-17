@@ -37,6 +37,9 @@ class ServerClientTest {
     /** The soul.md the stand-in server's hosted agent keeps; null is its default. */
     private var serverSoul: String? = null
 
+    /** The memory file the stand-in server's hosted agent keeps. */
+    private var serverMemory: String = ""
+
     /** The stand-in server's hosted agent's skill, as last saved. */
     private var serverSkillMd = "---\nname: standup\ndescription: Morning summary\n---\nThree bullets.\n"
     private var serverSkillVersion = 1
@@ -128,6 +131,10 @@ class ServerClientTest {
                 path == "/v1/agent/reminders" -> {
                     val soon = java.time.Instant.now().plusSeconds(600).toString()
                     it.reply(200, """{"name":"Vox","reminders":[{"id":"t2","title":"Timer: pasta (10 minutes)","due_at":"$soon","timer":true}]}""")
+                }
+                path == "/v1/agent/memory" -> {
+                    if (it.requestMethod == "PUT") serverMemory = (Json.parseObject(body)!!["memory"] as String).trim()
+                    it.reply(200, """{"memory":${Json.quote(serverMemory)},"updated_at":null,"max_chars":6000}""")
                 }
                 path == "/v1/agent/soul" -> {
                     if (it.requestMethod == "PUT") serverSoul = (Json.parseObject(body)!!["soul"] as String).trim().ifEmpty { null }
@@ -286,6 +293,18 @@ class ServerClientTest {
     }
 
     @Test
+    fun theMemoryFileOfTheServersAgentPassesThrough() {
+        val agent = ServerAgent(ServerClient(ServerConfig(plainServer(), key, null)), "keys")
+        val first = agent.memory()
+        assertEquals("", first.text)
+        assertEquals(6000, first.maxChars)
+        val saved = agent.saveMemory("## Places\r\n- Home: Huntsville", first.maxChars)
+        assertEquals("## Places\n- Home: Huntsville", saved.text)
+        assertEquals("## Places\n- Home: Huntsville", serverMemory)
+        assertEquals("## Places\n- Home: Huntsville", agent.memory().text)
+    }
+
+    @Test
     fun theSoulOfTheServersAgentPassesThrough() {
         val agent = ServerAgent(ServerClient(ServerConfig(plainServer(), key, null)), "keys")
         val first = agent.soul()
@@ -327,6 +346,7 @@ class ServerClientTest {
             val none = ServerClient(ServerConfig("http://127.0.0.1:${http.address.port}/v1", key, null))
             assertEquals(AgentStatus(false, ""), none.agentStatus())
             assertTrue(failureOf { none.agentSoul() }.message!!.contains("too old to keep a soul.md"))
+            assertTrue(failureOf { none.agentMemory() }.message!!.contains("too old to keep a memory file"))
             assertTrue(failureOf { none.agentSkills() }.message!!.contains("too old to keep your skills"))
         } finally {
             http.stop(0)

@@ -52,6 +52,12 @@ interface AgentBackend {
     /** Saves an edited soul.md (blank: the default). The agent's next turn uses it. */
     fun saveSoul(text: String, maxChars: Int): AgentSoul
 
+    /** The user's memory file, for the editor in Settings → Agent. Throws [ServerException] when the agent keeps none. */
+    fun memory(): AgentMemory
+
+    /** Saves an edited memory file (blank: empty). The agent's next turn uses it. */
+    fun saveMemory(text: String, maxChars: Int): AgentMemory
+
     /** The reminders and timers still to come, soonest first. Throws [ServerException] when the agent sets none. */
     fun reminders(): List<Reminder>
 
@@ -99,6 +105,10 @@ class ServerAgent(private val client: ServerClient, private val source: String) 
     override fun reminders(): List<Reminder> = client.agentReminders()
 
     override fun saveSoul(text: String, maxChars: Int): AgentSoul = client.saveAgentSoul(text)
+
+    override fun memory(): AgentMemory = client.agentMemory()
+
+    override fun saveMemory(text: String, maxChars: Int): AgentMemory = client.saveAgentMemory(text)
 
     override fun skills(): SkillList = client.agentSkills()
 

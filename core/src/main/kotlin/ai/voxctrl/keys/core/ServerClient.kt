@@ -861,6 +861,45 @@ class ServerClient(
         throw errorFor(response)
     }
 
+    /** A hosted agent's memory file: `GET /v1/me/memory` (empty when nothing is saved). */
+    fun memory(): AgentMemory {
+        requireUsable()
+        return memoryFrom(hosted("GET", "me/memory"), "The agent")
+    }
+
+    /** Replaces it: `PUT /v1/me/memory`. Blank text empties it. The next turn uses it. */
+    fun saveMemory(text: String, maxChars: Int): AgentMemory {
+        requireUsable()
+        return memoryFrom(hosted("PUT", "me/memory", AgentMemory.body(text, maxChars)), "The agent")
+    }
+
+    /**
+     * The memory file of the hosted agent behind this VoxCtrl server:
+     * `GET /v1/agent/memory` (VoxCtrl 1.0.38). The server's own key only; the
+     * agent is the server owner's.
+     */
+    fun agentMemory(): AgentMemory {
+        requireUsable()
+        return memoryFrom(get(Endpoint.apiUrl(config.endpoint, "agent/memory"), withKey = true), "The VoxCtrl server")
+    }
+
+    /** Replaces it: `PUT /v1/agent/memory`. The agent checks the length. */
+    fun saveAgentMemory(text: String): AgentMemory {
+        requireUsable()
+        val body = AgentMemory.body(text, Int.MAX_VALUE).toByteArray(Charsets.UTF_8)
+        val response = send(Endpoint.apiUrl(config.endpoint, "agent/memory"), "PUT", true, "application/json", body)
+        return memoryFrom(response, "The VoxCtrl server")
+    }
+
+    private fun memoryFrom(response: Response, who: String): AgentMemory {
+        if (response.status == 404 || response.status == 405) {
+            throw ServerException(Failure.SERVER_ERROR, "$who is too old to keep a memory file. Update it.")
+        }
+        if (response.status != 200) throw errorFor(response)
+        return AgentMemory.parse(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "$who's answer about the memory file could not be read.")
+    }
+
     private fun soulFrom(response: Response, who: String): AgentSoul {
         if (response.status == 404 || response.status == 405) {
             throw ServerException(Failure.SERVER_ERROR, "$who is too old to keep a soul.md. Update it.")
