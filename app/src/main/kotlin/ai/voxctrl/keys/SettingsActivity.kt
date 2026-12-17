@@ -190,7 +190,7 @@ class SettingsActivity : Activity() {
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
         replyVoice = ReplyVoiceSection(this, prefs, network)
         phoneVoice = PhoneVoiceSection(this, prefs, network)
-        agent = AgentSection(this, prefs, network, ::offerSetup)
+        agent = AgentSection(this, prefs, network, ::offerSetup) { show(Page.ACCOUNT) }
         account = AccountSection(this, prefs, ::onAccountChanged)
         UpdateSection(this, prefs, network)
         onDevice = OnDeviceSection(this, prefs)
@@ -336,6 +336,7 @@ class SettingsActivity : Activity() {
             ),
         ).joinToString(" · ")
         Page.AGENT -> when {
+            !prefs.agentUnlocked -> getString(R.string.sum_agent_locked)
             !prefs.agentEnabled -> getString(R.string.sum_off)
             prefs.agentHosted -> getString(R.string.sum_agent_hosted, prefs.hostedName)
             prefs.agentName.isNotEmpty() -> getString(R.string.sum_agent_server, prefs.agentName)
@@ -351,7 +352,7 @@ class SettingsActivity : Activity() {
             }
         }
         Page.MODEL_TEST -> getString(R.string.sum_model_test)
-        Page.ASSISTANT -> getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
+        Page.ASSISTANT -> if (!prefs.agentUnlocked) getString(R.string.sum_agent_locked) else getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
         Page.UPDATES -> when {
             prefs.updateAvailable.isNotEmpty() -> getString(R.string.sum_updates_available, prefs.updateAvailable)
             prefs.autoUpdateCheck -> getString(R.string.sum_updates_auto, Updater.currentVersion(this))
@@ -460,7 +461,7 @@ class SettingsActivity : Activity() {
      */
     private fun reminders() {
         val p = Prefs(this)
-        if (!p.agentEnabled) return
+        if (!p.agentOn) return
         ReminderAlarms.sync(this)
         val store = getSharedPreferences("reminder_alarms", MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ReminderAlarms.allowed(this) &&

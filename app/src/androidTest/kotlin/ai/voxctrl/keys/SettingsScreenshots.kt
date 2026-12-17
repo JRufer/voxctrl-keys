@@ -107,8 +107,22 @@ class SettingsScreenshots {
         keyboard(on = true)
     }
 
+    /**
+     * Signed in as a subscriber without going through the account server: the
+     * AI agent is only for subscribers (docs/agent.md, "Who can use the
+     * agent"). Just renewed, so nothing asks the account server for more.
+     */
+    private fun subscribed(prefs: Prefs) {
+        prefs.accountSession = "vxs_screenshot"
+        prefs.accountInfo = ai.voxctrl.keys.core.AccountInfo(
+            username = "josh", name = null, email = null, plan = "plus", status = "active", subscriber = true, agentName = "",
+        )
+        prefs.accountRenewedAt = System.currentTimeMillis()
+    }
+
     @Test
     fun settings() {
+        // Signed out first: everything but the agent works without an account.
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             lateinit var activity: SettingsActivity
             scenario.onActivity {
@@ -120,7 +134,8 @@ class SettingsScreenshots {
             capture("home")
             var status = ""
             var voiceLabel = ""
-            var skillRows = -1
+            var lockShown = false
+            var switchOn = true
             main { status = activity.findViewById<android.widget.TextView>(R.id.server_status).text.toString() }
 
             main {
@@ -144,27 +159,13 @@ class SettingsScreenshots {
                     activity.currentFocus?.clearFocus()
                 }
                 settle(1200)
-                capture(page.name.lowercase())
+                // Signed out, the AI agent page says it needs a subscription and its controls are off.
+                capture(if (page == SettingsActivity.Page.AGENT) "agent-locked" else page.name.lowercase())
                 if (page == SettingsActivity.Page.AGENT) {
-                    // The stand-in agent's two skills are in the dropdown, and the first one's text is in the box.
-                    val shown = {
-                        var n = 0
-                        var box = ""
-                        main {
-                            n = activity.findViewById<android.widget.Spinner>(R.id.spinner_skill).adapter?.count ?: 0
-                            box = activity.findViewById<android.widget.EditText>(R.id.edit_skill).text.toString()
-                        }
-                        n to box
-                    }
-                    runCatching { waitFor("listing skills") { shown().let { it.first == 2 && it.second.contains("morning-summary") } } }
-                    shown().let { (n, box) -> skillRows = if (box.contains("morning-summary")) n else -n }
                     main {
-                        val card = activity.findViewById<View>(R.id.skills_card)
-                        card.parent.requestChildFocus(card, card)
-                        card.requestRectangleOnScreen(android.graphics.Rect(0, 0, card.width, card.height), true)
+                        lockShown = activity.findViewById<View>(R.id.agent_locked).visibility == View.VISIBLE
+                        switchOn = activity.findViewById<View>(R.id.switch_agent).isEnabled
                     }
-                    settle()
-                    capture("agent-skills")
                 }
                 if (page == SettingsActivity.Page.VOICE) {
                     // The reply voice box shows the voice set on the server, not just its arrow.
@@ -176,14 +177,50 @@ class SettingsScreenshots {
                 }
             }
             check(voiceLabel == "Kokoro: af_heart") { "The reply voice box showed \"$voiceLabel\"" }
-            check(skillRows == 2) {
-                "The skills dropdown held ${kotlin.math.abs(skillRows)} skills, not the stand-in agent's 2" +
-                    if (skillRows < 0) ", and the first one's text was not in the box" else ""
-            }
+            check(lockShown && !switchOn) { "Signed out, the AI agent page was not locked (note shown $lockShown, switch enabled $switchOn)" }
             check(status.startsWith("Connected")) {
                 "The stand-in server was not reached: \"$status\"; requests $requests; proxy failures $failures"
             }
         }
+
+        // A subscriber: the AI agent page, with the stand-in agent's skills.
+        subscribed(Prefs(context))
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            lateinit var activity: SettingsActivity
+            scenario.onActivity {
+                activity = it
+                it.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                it.show(SettingsActivity.Page.AGENT)
+                it.currentFocus?.clearFocus()
+            }
+            settle(1200)
+            capture("agent")
+            // The stand-in agent's two skills are in the dropdown, and the first one's text is in the box.
+            val shown = {
+                var n = 0
+                var box = ""
+                main {
+                    n = activity.findViewById<android.widget.Spinner>(R.id.spinner_skill).adapter?.count ?: 0
+                    box = activity.findViewById<android.widget.EditText>(R.id.edit_skill).text.toString()
+                }
+                n to box
+            }
+            runCatching { waitFor("listing skills") { shown().let { it.first == 2 && it.second.contains("morning-summary") } } }
+            val skillRows = shown().let { (n, box) -> if (box.contains("morning-summary")) n else -n }
+            main {
+                val card = activity.findViewById<View>(R.id.skills_card)
+                card.parent.requestChildFocus(card, card)
+                card.requestRectangleOnScreen(android.graphics.Rect(0, 0, card.width, card.height), true)
+            }
+            settle()
+            capture("agent-skills")
+            check(skillRows == 2) {
+                "The skills dropdown held ${kotlin.math.abs(skillRows)} skills, not the stand-in agent's 2" +
+                    if (skillRows < 0) ", and the first one's text was not in the box" else ""
+            }
+        }
+        Prefs(context).accountSession = null
+        Prefs(context).accountInfo = null
 
         // A first run: the keyboard not turned on and no server yet.
         Prefs(context).endpoint = ""

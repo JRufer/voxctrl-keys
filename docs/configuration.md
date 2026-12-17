@@ -55,7 +55,7 @@ changes.
 | **Change password** | | At least 10 characters. Your other devices are signed out |
 
 While signed in, Settings → Server shows the account's server with no fields,
-and Settings → AI agent shows only the agent's name (saved to the account, so
+and Settings → **Vox AI Agent** shows only the agent's name (saved to the account, so
 the desktop app answers to the same name) and the reply settings. **On this
 phone** keeps working as before: on, dictation stays on the phone.
 

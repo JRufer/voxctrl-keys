@@ -72,9 +72,9 @@ voxctrl-keys/
         │   ├── ReplyPlayer.kt          # Speech for a reply: fetched per sentence, played in order
         │   ├── Accounts.kt             # Signing in and out of a VoxCtrl account, renewal, the agent's name to the account
         │   ├── AccountSection.kt       # Settings → Account
-        │   ├── AgentSection.kt         # Settings → AI agent (server or hosted agent, usage meter) and Phone assistant
-        │   ├── MemorySection.kt        # Settings → AI agent → Memory: the agent's memory file, Save once edited
-        │   ├── SoulSection.kt          # Settings → AI agent → soul.md: filled from the agent, Reload once edited
+        │   ├── AgentSection.kt         # Settings → Vox AI Agent (server or hosted agent, usage meter) and Phone assistant
+        │   ├── MemorySection.kt        # Settings → Vox AI Agent → Memory: the agent's memory file, Save once edited
+        │   ├── SoulSection.kt          # Settings → Vox AI Agent → soul.md: filled from the agent, Reload once edited
         │   ├── LocalActions.kt         # What a hosted agent may do on the phone after a yes: copy to the clipboard
         │   ├── AssistantService.kt     # The three services that make the app selectable as the assistant
         │   ├── AssistantSession.kt     # The assistant sheet: listen, send to the agent, speak, listen again
