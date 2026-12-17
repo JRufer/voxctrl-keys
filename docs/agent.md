@@ -13,9 +13,14 @@ either of two kinds (Settings → AI agent → **Agent**):
 - **A hosted agent.** A hosted agent service the phone talks to directly,
   such as VoxCtrl's hosted agent: see [Hosted agents](#hosted-agents).
 
+Either way, the agent is part of a **VoxCtrl subscription**: it works only
+while you are signed in to a VoxCtrl account that is a subscriber. See
+[Who can use the agent](#who-can-use-the-agent).
+
 Everything below works the same with either. The examples call the agent
 Carl; say whatever your agent is called. An agent with no name is **Vox**.
 
+- [Who can use the agent](#who-can-use-the-agent)
 - [What to say](#what-to-say)
 - [Putting answers in your text](#putting-answers-in-your-text)
 - [What you see](#what-you-see)
@@ -24,6 +29,27 @@ Carl; say whatever your agent is called. An agent with no name is **Vox**.
 - [Settings](#settings)
 - [Hosted agents](#hosted-agents)
 - [How it works](#how-it-works)
+
+## Who can use the agent
+
+Only subscribers: signed in under Settings → **Account** to a VoxCtrl account
+that is a subscriber and not paused (`AccountRules.agentUnlocked` in core,
+from what the account server last said). Signed out, or paused:
+
+- Settings → **AI agent** and **Phone assistant** say why at the top, with an
+  **Account** button, and every control under that is off. Their home rows
+  read "Needs a subscription". Your settings are kept and come back when you
+  sign in.
+- Nothing is sent to any agent, the server's or a hosted one: "Hey Carl, …"
+  is typed like anything else, the mic offers no "Hold for Carl", reminders are not
+  fetched, and the agent is not asked whether it is there.
+- The phone assistant sheet says "The AI agent is for VoxCtrl subscribers"
+  instead of listening.
+
+The keyboard learns whether you are a subscriber when you sign in and at each
+account check (when the keyboard opens, at most every 6 hours). This is the
+app's own gate: a hosted agent also refuses anyone without a valid account
+token. The desktop app has the same rule.
 
 ## What to say
 
@@ -275,7 +301,8 @@ denied: silence never approves anything.
 
 ## Settings
 
-Settings → **AI agent**:
+Settings → **AI agent** (locked unless you are signed in as a subscriber, see
+[Who can use the agent](#who-can-use-the-agent)):
 
 | Setting | Default | |
 |---|---|---|

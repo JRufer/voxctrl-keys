@@ -288,6 +288,15 @@ object AccountRules {
         return name
     }
 
+    /**
+     * The AI agent is for subscribers: usable only while signed in to an
+     * account that is one and isn't paused. Otherwise everything under
+     * Settings → AI agent is off, and no turn reaches any agent (docs/agent.md,
+     * "Who can use the agent"). [info] is what the account server last said.
+     */
+    fun agentUnlocked(signedIn: Boolean, info: AccountInfo?): Boolean =
+        signedIn && info != null && info.subscriber && !info.paused
+
     /** Whether to ask the account for fresh credentials now. */
     fun renewalDue(lastRenewedMs: Long, nowMs: Long, agentExpiresAt: String?): Boolean {
         if (nowMs - lastRenewedMs >= RENEW_EVERY_MS || nowMs < lastRenewedMs) return true

@@ -163,7 +163,7 @@ class VoxKeyboardService : InputMethodService() {
             AgentConversation(this, prefs, AgentConversation.SOURCE_KEYS, ::onAgentState, TextField(), ::onAgentTyped)
         haptics = Haptics(this, prefs)
         // Reminders set from another device get their alarms here too.
-        if (prefs.agentEnabled) ReminderAlarms.sync(this)
+        if (prefs.agentOn) ReminderAlarms.sync(this)
         typist.onChange = { bar?.refreshTyping() }
         // About 50,000 words, 140,000 pairs and 41,000 misspellings: read off the main thread so the keyboard appears at once.
         Thread({
@@ -1086,7 +1086,7 @@ class VoxKeyboardService : InputMethodService() {
             // A hosted agent is asked directly, the server's agent only once the server answered.
             val agent = if (failure == null || prefs.agentHosted) {
                 try {
-                    if (prefs.agentConfigured) {
+                    if (prefs.agentUnlocked && prefs.agentConfigured) {
                         prefs.agentBackend(AgentConversation.SOURCE_KEYS, PROBE_READ_TIMEOUT_MS).status()
                     } else {
                         ai.voxctrl.keys.core.AgentStatus(false, "")
