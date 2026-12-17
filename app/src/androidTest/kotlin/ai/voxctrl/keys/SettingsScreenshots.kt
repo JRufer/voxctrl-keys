@@ -107,8 +107,22 @@ class SettingsScreenshots {
         keyboard(on = true)
     }
 
+    /**
+     * Signed in as a subscriber without going through the account server: the
+     * AI agent is only for subscribers (docs/agent.md, "Who can use the
+     * agent"). Just renewed, so nothing asks the account server for more.
+     */
+    private fun subscribed(prefs: Prefs) {
+        prefs.accountSession = "vxs_screenshot"
+        prefs.accountInfo = ai.voxctrl.keys.core.AccountInfo(
+            username = "josh", name = null, email = null, plan = "plus", status = "active", subscriber = true, agentName = "",
+        )
+        prefs.accountRenewedAt = System.currentTimeMillis()
+    }
+
     @Test
     fun settings() {
+        subscribed(Prefs(context))
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             lateinit var activity: SettingsActivity
             scenario.onActivity {
@@ -195,6 +209,28 @@ class SettingsScreenshots {
             }
             settle(1500)
             capture("first-run")
+        }
+
+        // Signed out: the AI agent page says it needs a subscription, and its controls are off.
+        Prefs(context).accountSession = null
+        Prefs(context).accountInfo = null
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            lateinit var activity: SettingsActivity
+            scenario.onActivity {
+                activity = it
+                it.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                it.show(SettingsActivity.Page.AGENT)
+                it.currentFocus?.clearFocus()
+            }
+            settle(1200)
+            capture("agent-locked")
+            var cardShown = false
+            var switchOn = true
+            main {
+                cardShown = activity.findViewById<View>(R.id.agent_locked).visibility == View.VISIBLE
+                switchOn = activity.findViewById<View>(R.id.switch_agent).isEnabled
+            }
+            check(cardShown && !switchOn) { "Signed out, the AI agent page was not locked (note shown $cardShown, switch enabled $switchOn)" }
         }
     }
 

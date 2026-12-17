@@ -7,6 +7,20 @@
     android:orientation="vertical"
     android:visibility="gone">
 
+    <!-- Not signed in as a subscriber: the agent is locked, everything below is off (docs/agent.md). -->
+    <LinearLayout android:id="@+id/agent_locked" style="@style/SettingsPageCard" android:visibility="gone">
+        <TextView android:id="@+id/agent_locked_text" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/agent_btn_account" style="@style/SettingsButton" android:text="@string/agent_locked_open_account" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/agent_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
     <LinearLayout style="@style/SettingsPageCard">
         <Switch android:id="@+id/switch_agent" style="@style/SettingsSwitch" android:text="@string/agent_commands" />
         <TextView style="@style/SettingsBody" android:text="@string/agent_intro" />
@@ -251,5 +265,6 @@
 
         <Switch android:id="@+id/switch_agent_bubble" style="@style/SettingsSwitch" android:text="@string/agent_bubble" />
         <TextView android:id="@+id/agent_bubble_note" style="@style/SettingsBody" />
+    </LinearLayout>
     </LinearLayout>
 </LinearLayout>

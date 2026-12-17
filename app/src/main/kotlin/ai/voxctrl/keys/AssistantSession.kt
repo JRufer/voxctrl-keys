@@ -95,6 +95,10 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
             startListening(byUser = true)
             return
         }
+        if (!prefs.agentUnlocked) {
+            say(R.string.assistant_agent_locked)
+            return
+        }
         if (!prefs.agentEnabled) {
             say(R.string.assistant_agent_off)
             return

@@ -19,7 +19,7 @@ import java.text.NumberFormat
 import java.util.concurrent.ExecutorService
 
 /**
- * Settings → AI agent → Skills: the skills the user taught the agent, the
+ * Settings → Vox AI Agent → Skills: the skills the user taught the agent, the
  * same layout as the VoxCtrl desktop app. A dropdown of their names; the
  * picked skill's `SKILL.md` fills one box below. An edit shows Save skill
  * and Discard and locks the dropdown until one is tapped; New skill puts a

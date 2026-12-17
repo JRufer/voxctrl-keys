@@ -16,6 +16,7 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioGroup
@@ -25,7 +26,7 @@ import java.text.NumberFormat
 import java.util.concurrent.ExecutorService
 
 /**
- * Settings → AI agent: which agent to talk to (the one behind the VoxCtrl
+ * Settings → Vox AI Agent: which agent to talk to (the one behind the VoxCtrl
  * server, or a hosted agent reached directly), how its replies are shown and
  * spoken, and whether this app is offered to Android as the phone's assistant.
  *
@@ -40,6 +41,8 @@ class AgentSection(
     private val network: ExecutorService,
     /** A setup link pasted where an address goes: the activity asks and applies it. */
     private val onSetupLink: (String) -> Unit,
+    /** Opens Settings → Account, from the note on a locked agent. */
+    private val onOpenAccount: () -> Unit,
 ) {
     private val status: TextView = activity.findViewById(R.id.agent_status)
     private val enabled: Switch = activity.findViewById(R.id.switch_agent)
@@ -66,6 +69,22 @@ class AgentSection(
     private val remoteCommands: Switch = activity.findViewById(R.id.switch_remote_commands)
     private val hostedConnection: View = activity.findViewById(R.id.hosted_connection)
     private val hostedOwnChecks: View = activity.findViewById(R.id.hosted_own_checks)
+
+    /** Not signed in as a subscriber: these pages show why, and the rest is off. */
+    private val locks = listOf(
+        Lock(R.id.agent_locked, R.id.agent_locked_text, R.id.agent_btn_account, R.id.agent_body),
+        Lock(R.id.assistant_locked, R.id.assistant_locked_text, R.id.assistant_btn_account, R.id.assistant_body),
+    )
+
+    private inner class Lock(card: Int, text: Int, button: Int, body: Int) {
+        val card: View = activity.findViewById(card)
+        val text: TextView = activity.findViewById(text)
+        val body: ViewGroup = activity.findViewById(body)
+
+        init {
+            activity.findViewById<Button>(button).setOnClickListener { onOpenAccount() }
+        }
+    }
 
     /** What the last check found: why the agent can't be used, when it can't. */
     private var lastProblem: String? = null
@@ -185,7 +204,8 @@ class AgentSection(
      */
     fun refresh(test: Boolean = false) {
         render()
-        if (!prefs.agentConfigured) {
+        // Locked (not a subscriber): nothing is asked of any agent.
+        if (!prefs.agentUnlocked || !prefs.agentConfigured) {
             soul.load(null)
             skills.load(null)
             backup.load(null)
@@ -428,6 +448,28 @@ class AgentSection(
             },
         )
         assistantButton.visibility = if (prefs.assistantEnabled || chosen) View.VISIBLE else View.GONE
+        showLock()
+    }
+
+    /**
+     * The AI agent is for subscribers ([ai.voxctrl.keys.core.AccountRules.agentUnlocked]):
+     * signed out or paused, a note says so and every control on these pages
+     * is off. Done last in [render], after anything that turns controls on.
+     */
+    private fun showLock() {
+        val locked = !prefs.agentUnlocked
+        val why = if (prefs.signedIn) R.string.agent_locked_paused else R.string.agent_locked_signed_out
+        for (lock in locks) {
+            lock.card.visibility = if (locked) View.VISIBLE else View.GONE
+            lock.text.setText(why)
+            lock.body.alpha = if (locked) 0.45f else 1f
+            setEnabledDeep(lock.body, !locked)
+        }
+    }
+
+    private fun setEnabledDeep(view: View, on: Boolean) {
+        view.isEnabled = on
+        if (view is ViewGroup) for (i in 0 until view.childCount) setEnabledDeep(view.getChildAt(i), on)
     }
 
     /** True when Android's digital assistant is this app. */

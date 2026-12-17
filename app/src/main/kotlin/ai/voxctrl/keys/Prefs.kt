@@ -214,7 +214,7 @@ class Prefs(context: Context) {
         get() = if (agentHosted) hostedEndpoint.isNotBlank() else agentConfig().configured
 
     /**
-     * Where agent turns go, as chosen in Settings → AI agent. [source] is
+     * Where agent turns go, as chosen in Settings → Vox AI Agent. [source] is
      * `keys` or `assistant`. Speech for the replies comes from the VoxCtrl
      * server either way ([agentConfig]).
      */
@@ -308,7 +308,13 @@ class Prefs(context: Context) {
      * the agent: with nothing set up (say, signed out and dictating on the
      * phone) a name left over from before would otherwise keep the agent on.
      */
-    val agentUsable: Boolean get() = agentEnabled && agentConfigured && agentName.isNotEmpty()
+    val agentUsable: Boolean get() = agentOn && agentConfigured && agentName.isNotEmpty()
+
+    /** Signed in as a subscriber: the AI agent may be used at all ([AccountRules.agentUnlocked]). */
+    val agentUnlocked: Boolean get() = ai.voxctrl.keys.core.AccountRules.agentUnlocked(signedIn, accountInfo)
+
+    /** Agent commands are switched on and the agent is unlocked. */
+    val agentOn: Boolean get() = agentEnabled && agentUnlocked
 
     /** Seconds after a reply in which the next dictation goes back to the agent; 0 = off. */
     var replyWindowSecs: Int
