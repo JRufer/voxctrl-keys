@@ -100,6 +100,9 @@ What goes to the service:
   worked;
 - your soul.md, only when you tap **Reload soul.md** (from 0.19.0). The
   service keeps it with your account; the phone keeps no copy.
+- your memory file, only when you tap **Save memory** (from 0.31.0). The
+  service keeps it with your account (the agent also adds the facts you tell
+  it to keep); the phone reads it to show it and keeps no copy.
 - a skill's text, only when you tap **Save skill** (from 0.23.0). The
   service keeps your skills with your account; the phone reads the list and
   the skill you open, and keeps no copy.

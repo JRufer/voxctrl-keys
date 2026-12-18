@@ -61,6 +61,7 @@ this page (and probably the code) has a bug. See
 | `DELETE /v1/voices/{name}` | Yes, plus client id | Removing one | 200; 404 is not an error |
 | `GET /v1/agent/voice` | Yes | Which reply voice is set | `shared` (boolean), `engine`, `voice` (strings or null) |
 | `PUT` / `DELETE /v1/agent/voice` | Yes (plus client id for an uploaded voice) | Picking a reply voice, or going back to the default | 200. With a per-user key, 403 from a server before 1.0.16 |
+| `GET` / `PUT /v1/agent/memory` | Yes | The Memory card in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.38) | `memory` (string, Markdown, empty when nothing is saved), `updated_at` (null until saved), `max_chars`. `PUT` sends `{"memory"}` (blank empties it). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
 | `GET` / `PUT /v1/agent/soul` | Yes | The soul.md editor in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.23) | `soul` (string), `default` (boolean), `updated_at`, `max_chars`. `PUT` sends `{"soul"}` (blank: the default). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
 | `DELETE /v1/agent/skills/{id}` | Yes | Delete skill (0.26.0) | 2xx. Not served by VoxCtrl 1.0.28: 404 or 405 shows "can't delete skills yet. Update it"; the agent's refusals come as `502` as above |
 | `GET` / `POST /v1/agent/skills`, `GET` / `PUT /v1/agent/skills/{id}` | Yes | The Skills card in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.28) | The same shapes as the hosted agent's `/v1/skills` (below). 404 or 405: "too old"; the agent's refusals come as `502` with its `error.message`, shown as it is; a per-user key's `403` likewise |
@@ -519,6 +520,8 @@ when there is no path.
 | `GET /v1/me/usage` | The usage meter in the settings | Any of `plan`, `period_start`, `period_end`, `turns`/`searches`/`fetches` as `{used, limit, remaining}`, `skills_max`; missing parts are left out |
 | `GET /v1/me/soul` | Filling the soul.md editor (0.19.0) | `soul` (string, the service's default while `default` is true), `updated_at`, `max_chars` (4,000 if missing). 404 or 405: "too old to keep a soul.md" |
 | `PUT /v1/me/soul` | Reload soul.md | Body `{"soul": "…"}` (Windows line ends sent as `\n`; blank goes back to the default); answers the same shape. Longer than `max_chars` (trimmed, in code points) is refused on the phone, before sending |
+| `GET /v1/me/memory` | Filling the Memory card (0.31.0) | `memory` (string, empty when nothing is saved), `updated_at` (null until saved), `max_chars` (6,000 if missing). 404 or 405: "too old to keep a memory file" |
+| `PUT /v1/me/memory` | Save memory | Body `{"memory": "…"}` (Windows line ends sent as `\n`; blank empties it); answers the same shape. Longer than `max_chars` (trimmed, in code points) is refused on the phone, before sending |
 | `GET /v1/skills` | The Skills list in Settings (0.23.0) | `skills` (array of `id`, `name`, `description`, `enabled`, `version`, `gallery_slug`), `limit` (the plan's `skills_max`, or null). 404 or 405: "too old to keep your skills" |
 | `GET /v1/skills/{id}` | Edit | `{"skill": {…}, "skill_md"}`. 404: the skill was deleted elsewhere. The id must be a UUID; anything else is not sent |
 | `POST /v1/skills` | Save skill, for a new one | Body `{"skill_md"}` (Windows line ends sent as `\n`); answers the saved skill. Refusals (400 invalid, 409 name taken, 429 plan limit) show `error.message`. Empty or over 16 KB (UTF-8) is refused on the phone, before sending |
@@ -534,6 +537,12 @@ when there is no path.
 Section 7.3.1) and reads it on every turn, so a saved change shapes the very
 next reply; the keyboard keeps no copy. It is shared with the VoxCtrl desktop
 app, which edits the same one.
+
+**Memory.** The service keeps one memory file per account (voxagent design
+doc Section 8.3): the facts the user told the agent to keep, in Markdown. The
+agent adds to it with its own tools and reads all of it on every turn; the
+keyboard only shows and replaces it and keeps no copy. It is shared with the
+VoxCtrl desktop app.
 
 **Starting a turn.** `POST /v1/runs` with an `Idempotency-Key: voxctrl-<32 hex>`
 header (a retry never runs a turn twice) and

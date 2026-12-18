@@ -315,6 +315,7 @@ Settings → **Vox AI Agent** (locked unless you are signed in as a subscriber, 
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
 | soul.md | The agent's own | How the agent sounds: see [soul.md](#soulmd). Shown once the agent answers |
 | Skills | The agent's own | What you have taught the agent: see [Skills](#skills). Shown once the agent answers |
+| Memory | The agent's own | What the agent remembers about you: see [Memory](#memory). Shown once the agent answers |
 | Back up your agent | — | Export all and Import: see [Back up your agent](#back-up-your-agent). Shown once the agent answers |
 
 The status line above them says whether there is an agent and what it is
@@ -392,6 +393,27 @@ spoken or typed into a field. With the agent behind your VoxCtrl server, the
 server passes it on (VoxCtrl 1.0.23 or later); a Hermes there keeps no
 soul.md, and the box shows the server's reason instead. Nothing of it is kept
 on the phone.
+
+## Memory
+
+The hosted VoxCtrl agent keeps a memory file for you: the facts you tell it
+to keep ("remember our home is Huntsville, Alabama", "my birthday is 3 May"),
+one line each under headings such as Places and Important dates. It reads the
+whole file with every question (agent rules v10, voxctrl-cloud PR 37), so a
+saved home is where you are even when the phone's time zone names another
+city, and an important date in the next week gets mentioned. Your open tasks
+are its to-do list, sent with every question as before. One file per account,
+so the VoxCtrl desktop app (1.0.38) shows the same one.
+
+Settings → **Vox AI Agent** → **Memory**, under Skills, shows the file (0.31.0).
+Edit it in the box; **Save memory** and **Discard** appear, with "Not in use
+yet" under them. Tap **Save memory** and the next question uses it.
+**Discard** puts the saved one back; **Fetch again** reads it from the agent
+again, for facts it saved since. Up to 6,000 characters (the count is under
+the box; Save is off while it is longer). With the agent behind your VoxCtrl
+server, the server passes it on (VoxCtrl 1.0.38 or later); a Hermes there
+keeps none, and the box shows the server's reason. Nothing of it is kept on
+the phone.
 
 ## Skills
 

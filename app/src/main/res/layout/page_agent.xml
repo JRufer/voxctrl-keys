@@ -228,6 +228,45 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Memory: the facts the agent keeps about the user (its memory file), read whole on every
+         turn. Kept by the agent, shared with the desktop app; shown once the agent answers. -->
+    <LinearLayout
+        android:id="@+id/memory_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <TextView style="@style/SettingsHeading" android:text="@string/memory_heading" />
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+            <TextView style="@style/SettingsBody" android:text="@string/memory_intro" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_agent_memory" android:text="@string/memory_label" />
+            <EditText
+                android:id="@+id/edit_agent_memory"
+                style="@style/SettingsField"
+                android:gravity="top|start"
+                android:hint="@string/memory_hint"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textCapSentences"
+                android:maxLength="20000"
+                android:minLines="6"
+                android:maxLines="14"
+                android:scrollbars="vertical"
+                android:fontFamily="monospace"
+                android:textSize="14sp" />
+            <TextView android:id="@+id/agent_memory_count" style="@style/SettingsBody" />
+            <LinearLayout style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_memory_save" style="@style/SettingsButton" android:text="@string/memory_save" android:visibility="gone" />
+                <Button android:id="@+id/btn_memory_discard" style="@style/SettingsButton" android:text="@string/memory_discard" android:visibility="gone" />
+                <Button android:id="@+id/btn_memory_refetch" style="@style/SettingsButton" android:text="@string/memory_refetch" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/agent_memory_result"
+                style="@style/SettingsBody"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/backup_card"
         android:layout_width="match_parent"

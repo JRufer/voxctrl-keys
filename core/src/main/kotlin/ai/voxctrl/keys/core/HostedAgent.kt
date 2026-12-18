@@ -149,6 +149,10 @@ class HostedAgent(
 
     override fun saveSoul(text: String, maxChars: Int): AgentSoul = client.saveSoul(text, maxChars)
 
+    override fun memory(): AgentMemory = client.memory()
+
+    override fun saveMemory(text: String, maxChars: Int): AgentMemory = client.saveMemory(text, maxChars)
+
     override fun skills(): SkillList = client.skills()
 
     override fun skill(id: String): SkillText = client.skill(id)

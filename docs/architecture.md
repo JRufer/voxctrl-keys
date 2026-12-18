@@ -39,6 +39,7 @@ voxctrl-keys/
 │       ├── AgentBackend.kt     # Where agent turns go: ServerAgent (the VoxCtrl server's agent) or HostedAgent
 │       ├── HostedAgent.kt      # A hosted agent over the Runs API: runs, events, local actions, usage, sessions
 │       ├── HostedPrompt.kt     # What a hosted agent is told: the desktop app's instructions, word for word
+│       ├── AgentMemory.kt      # The agent's memory file as the service answers it; the body of a save
 │       ├── AgentSoul.kt        # The agent's soul.md as the service answers it; the length it counts; the body of a save
 │       ├── SealedSession.kt    # A hosted agent's end-to-end encrypted session: handshake, sealed requests and events
 │       ├── SetupLink.kt        # voxkeys://setup#vxsetup_…: a hosted agent (and server) in one link, read and checked
@@ -72,6 +73,7 @@ voxctrl-keys/
         │   ├── Accounts.kt             # Signing in and out of a VoxCtrl account, renewal, the agent's name to the account
         │   ├── AccountSection.kt       # Settings → Account
         │   ├── AgentSection.kt         # Settings → Vox AI Agent (server or hosted agent, usage meter) and Phone assistant
+        │   ├── MemorySection.kt        # Settings → Vox AI Agent → Memory: the agent's memory file, Save once edited
         │   ├── SoulSection.kt          # Settings → Vox AI Agent → soul.md: filled from the agent, Reload once edited
         │   ├── LocalActions.kt         # What a hosted agent may do on the phone after a yes: copy to the clipboard
         │   ├── AssistantService.kt     # The three services that make the app selectable as the assistant

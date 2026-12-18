@@ -32,8 +32,9 @@ import java.util.concurrent.ExecutorService
  *
  * The server's agent keeps its address and key on the server. A hosted
  * agent's address and key are entered here (the key encrypted, see [Prefs]),
- * with its usage meter. Either way, the agent's soul.md and skills can be
- * edited here ([SoulSection], [SkillsSection]). See docs/agent.md and docs/assistant.md.
+ * with its usage meter. Either way, the agent's soul.md, skills and memory can
+ * be edited here ([SoulSection], [SkillsSection], [MemorySection]). See
+ * docs/agent.md and docs/assistant.md.
  */
 class AgentSection(
     private val activity: Activity,
@@ -95,13 +96,17 @@ class AgentSection(
     /** The skills list and editor, filled from the agent once it answers. */
     private val skills = SkillsSection(activity, prefs, network)
 
-    /** The agent the soul.md, skills and backup cards talk to; null while there is none. */
+    /** The memory file editor, filled from the agent once it answers. */
+    private val memory = MemorySection(activity, prefs, network)
+
+    /** The agent the soul.md, skills, memory and backup cards talk to; null while there is none. */
     private var backupAgent: AgentBackend? = null
 
-    /** Export all and Import; after an import, the soul.md and skills are read again. */
+    /** Export all and Import; after an import, the soul.md, skills and memory are read again. */
     private val backup = BackupSection(activity, prefs, network) {
         soul.load(backupAgent)
         skills.load(backupAgent)
+        memory.load(backupAgent)
     }
 
     init {
@@ -120,6 +125,7 @@ class AgentSection(
             lastProblem = null
             soul.load(null)
             skills.load(null)
+            memory.load(null)
             backup.load(null)
             backupAgent = null
             hostedUsage.visibility = View.GONE
@@ -208,6 +214,7 @@ class AgentSection(
         if (!prefs.agentUnlocked || !prefs.agentConfigured) {
             soul.load(null)
             skills.load(null)
+            memory.load(null)
             backup.load(null)
             backupAgent = null
             return
@@ -247,6 +254,7 @@ class AgentSection(
                     backupAgent = if (agent?.available == true) backend else null
                     soul.load(backupAgent)
                     skills.load(backupAgent)
+                    memory.load(backupAgent)
                     backup.load(backupAgent)
                     render(reached = agent != null)
                     if (test && hosted) check?.let { showResult(it) }
@@ -283,6 +291,7 @@ class AgentSection(
         lastProblem = null
         soul.load(null)
         skills.load(null)
+        memory.load(null)
         backup.load(null)
         backupAgent = null
         refresh()
