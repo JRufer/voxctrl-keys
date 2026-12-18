@@ -148,8 +148,9 @@ Anything other than 200 fails the check; see [Errors](#errors).
 
 ## `POST /v1/audio/transcriptions`
 
-A `multipart/form-data` request with a fixed `Content-Length` (the keyboard
-does not use chunked transfer).
+A `multipart/form-data` request with a fixed `Content-Length`, or, for a
+dictation going to the server, the same request streamed while it is recorded
+(see [Streamed dictation](#streamed-dictation) below).
 
 | Field | Sent | Value |
 |---|---|---|
@@ -191,6 +192,39 @@ dictation on its CPU can take a while, and this is the answer the user is
 waiting for. 30 s for everything else. A server that took the request and did
 not answer in time is `TIMEOUT`, not `UNREACHABLE`: the bar says **Server too
 slow** and keeps the recording for Retry.
+
+### Streamed dictation
+
+From 0.33.0 a dictation for the server (not one transcribed on the phone, and
+not a hands-free recording, which goes in parts) is sent while the user
+speaks, as the desktop app's streamed upload is
+(`ServerClient.transcribeStreaming`):
+
+- The request starts when recording starts, with `Transfer-Encoding:
+  chunked` and the same fields as above. The `file` part begins with a 44-byte
+  WAV header whose RIFF and data sizes are `0xFFFFFFFF` (the length is not
+  known yet), then each 100 ms chunk of samples as it is recorded, and the
+  closing boundary when recording stops.
+- A VoxCtrl server with voice isolation isolates such a dictation as it
+  arrives (VoxCtrl 1.0.43), so after the user stops only the last moment is
+  left to isolate; sent whole, all of it was isolated after the stop. A
+  VoxCtrl server of any version takes it: it has read the desktop app's
+  streamed uploads for a long time.
+- An answer of 400, 411, 415, 501 or 505 (a server or proxy that will not
+  take chunked requests; the desktop app's `streaming_rejected`), a stream
+  that breaks, or one that sends nothing for `AudioFeed.STALL_MS` (8 s) after
+  recording stops: the finished recording is sent whole, as above, with
+  Retry if the server can't be reached. Any other answer (a wrong key, a busy
+  server) is handled as for a whole upload, without sending again.
+- A recording too short to be a dictation, one thrown away, and the keyboard
+  closing all end the stream unfinished; the server drops a request it did
+  not receive in full.
+- On the JVM a streamed request answered 401 loses its error body, so a wrong
+  key shows the keyboard's own words rather than the server's.
+- The 90 s for the answer counts from when the recording stops: the request
+  is open for as long as the user talks.
+
+These are additions the server already accepted; the contract revision stays 1.
 
 ## Errors
 
@@ -842,7 +876,7 @@ Deliberate, and the reason for each:
 
 | | Desktop app | Keyboard | Why |
 |---|---|---|---|
-| Upload | Can stream a recording with chunked transfer while the user speaks | Always a complete file with `Content-Length` | Simpler, and a phone dictation is short |
+| Upload | Streams a recording with chunked transfer while the user speaks | The same for a dictation to the server (0.33.0); a complete file with `Content-Length` for a hands-free part, a live clip, Retry and the fallback | Hands-free parts are cut after they are said; live clips repeat the recording so far |
 | Address when pairing | The code's `h` wins over a typed address | A typed address wins over the code's `h` | The code's `h` is usually the server's LAN address; a phone reaches it over a tailnet |
 | Fallback engine | A local model can take over when the server is down | None; the recording is held for Retry | No model on the phone |
 | Vocabulary | Sent as `prompt` after the wake phrases, always; corrections applied to the result | Sent as `prompt` only, with the wake phrases in front only while the agent is in use | Post-processing lives in the desktop app; without an agent the keyboard has no voice commands for the wake phrases to start |

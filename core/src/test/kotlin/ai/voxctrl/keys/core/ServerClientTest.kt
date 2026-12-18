@@ -443,6 +443,91 @@ class ServerClientTest {
     }
 
     @Test
+    fun aStreamedDictationSendsEachChunkAsItIsRecorded() {
+        val client = ServerClient(ServerConfig(plainServer(), key, null))
+        val feed = AudioFeed()
+        val chunks = List(5) { n -> ShortArray(1600) { (n * 100 + it % 50).toShort() } }
+        val recorder = Thread {
+            for (chunk in chunks) {
+                feed.push(chunk)
+                Thread.sleep(20)
+            }
+            feed.end()
+        }
+        recorder.start()
+        val answer = client.transcribeStreaming(feed, prompt = "VoxCtrl", language = "en")
+        recorder.join()
+        assertEquals(Streamed.Text("Hello from the server."), answer)
+        assertTrue(feed.sent)
+        val body = String(seenBody, Charsets.ISO_8859_1)
+        assertTrue(body.contains("name=\"prompt\"\r\n\r\nVoxCtrl"))
+        assertTrue(body.contains("name=\"file\"; filename=\"dictation.wav\""))
+        val start = body.indexOf("RIFF")
+        val end = body.lastIndexOf("\r\n--")
+        val wav = seenBody.copyOfRange(start, end)
+        // Length unknown when the upload began: "to the end", as the desktop app sends it.
+        assertEquals(-1, readInt32(wav, 4))
+        assertEquals(-1, readInt32(wav, 40))
+        // Otherwise the header of a finished recording, and every sample in order.
+        val expected = Wav.encode(chunks.fold(ShortArray(0)) { all, c -> all + c })
+        assertTrue(expected.copyOfRange(8, 40).contentEquals(wav.copyOfRange(8, 40)))
+        assertTrue(expected.copyOfRange(44, expected.size).contentEquals(wav.copyOfRange(44, wav.size)))
+    }
+
+    @Test
+    fun aServerThatWillNotTakeAStreamIsAskedForTheWholeRecording() {
+        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        http.createContext("/v1/audio/transcriptions") {
+            it.requestBody.readBytes()
+            it.reply(411, """{"error":{"message":"Length required"}}""")
+        }
+        http.start()
+        server = http
+        val feed = AudioFeed()
+        feed.push(ShortArray(1600))
+        feed.end()
+        val client = ServerClient(ServerConfig("http://127.0.0.1:${http.address.port}/v1", key, null))
+        assertEquals(Streamed.Refused, client.transcribeStreaming(feed))
+    }
+
+    @Test
+    fun aStreamedDictationWithAWrongKeyIsNotSentAgain() {
+        val feed = AudioFeed()
+        feed.push(ShortArray(1600))
+        feed.end()
+        val error = failureOf { ServerClient(ServerConfig(plainServer(), "vx_wrong", null)).transcribeStreaming(feed) }
+        assertEquals(Failure.UNAUTHORIZED, error.failure)
+    }
+
+    @Test
+    fun anAbortedStreamStopsAtOnce() {
+        val feed = AudioFeed()
+        feed.push(ShortArray(1600))
+        val client = ServerClient(ServerConfig(plainServer(), key, null))
+        Thread {
+            Thread.sleep(200)
+            feed.abort()
+        }.start()
+        val started = System.nanoTime()
+        val error = failureOf { client.transcribeStreaming(feed) }
+        assertEquals(Failure.UNREACHABLE, error.failure)
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 3_000)
+    }
+
+    @Test
+    fun aStreamToNothingListeningIsUnreachable() {
+        val port = ServerSocket(0).use { it.localPort }
+        val feed = AudioFeed()
+        feed.end()
+        val error = failureOf { ServerClient(ServerConfig("http://127.0.0.1:$port/v1", key, null)).transcribeStreaming(feed) }
+        assertEquals(Failure.UNREACHABLE, error.failure)
+    }
+
+    private fun readInt32(bytes: ByteArray, at: Int): Int =
+        (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8) or
+            ((bytes[at + 2].toInt() and 0xFF) shl 16) or ((bytes[at + 3].toInt() and 0xFF) shl 24)
+
+    @Test
     fun aSilentRecordingTranscribesToNothingNotBlankAudio() {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         install(http, transcript = "[BLANK_AUDIO]")
