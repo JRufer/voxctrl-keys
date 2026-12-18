@@ -8,6 +8,7 @@ import ai.voxctrl.keys.core.HandsFree
 import ai.voxctrl.keys.core.HostedAgent
 import ai.voxctrl.keys.core.HostedSettings
 import ai.voxctrl.keys.core.LocalTarget
+import ai.voxctrl.keys.core.PauseSend
 import ai.voxctrl.keys.core.PhoneEngine
 import ai.voxctrl.keys.core.ServerAgent
 import ai.voxctrl.keys.core.ServerClient
@@ -344,6 +345,26 @@ class Prefs(context: Context) {
         get() = prefs.getInt(REPLY_WINDOW, 15).coerceIn(0, 120)
         set(value) = prefs.edit().putInt(REPLY_WINDOW, value.coerceIn(0, 120)).apply()
 
+    /**
+     * Send after a pause: a recording for the agent (a held pill, the reply
+     * window, an approval, the assistant sheet) ends by itself once the user
+     * stops talking for [agentPauseMs]. Off by default. See docs/agent.md
+     * "Sending after a pause" and core `PauseSend`.
+     */
+    var agentPauseSend: Boolean
+        get() = prefs.getBoolean(AGENT_PAUSE_SEND, false)
+        set(value) = prefs.edit().putBoolean(AGENT_PAUSE_SEND, value).apply()
+
+    /** That pause, in milliseconds, kept to 0.5 to 5 s; 2 s by default. */
+    var agentPauseMs: Int
+        get() = prefs.getInt(AGENT_PAUSE_MS, PauseSend.DEFAULT_PAUSE_MS)
+            .coerceIn(PauseSend.MIN_PAUSE_MS, PauseSend.MAX_PAUSE_MS)
+        set(value) = prefs.edit()
+            .putInt(AGENT_PAUSE_MS, value.coerceIn(PauseSend.MIN_PAUSE_MS, PauseSend.MAX_PAUSE_MS)).apply()
+
+    /** A new [PauseSend] for a recording to the agent, or null when the setting is off. */
+    fun agentPause(): PauseSend? = if (agentPauseSend) PauseSend(agentPauseMs) else null
+
     var speakReplies: Boolean
         get() = prefs.getBoolean(SPEAK_REPLIES, true)
         set(value) = prefs.edit().putBoolean(SPEAK_REPLIES, value).apply()
@@ -574,6 +595,8 @@ class Prefs(context: Context) {
         private const val AGENT_DELIVER = "agent_deliver"
         private const val REPLY_WINDOW = "agent_reply_window_secs"
         private const val SPEAK_REPLIES = "agent_speak_replies"
+        private const val AGENT_PAUSE_SEND = "agent_pause_send"
+        private const val AGENT_PAUSE_MS = "agent_pause_ms"
         private const val REPLY_BUBBLE = "agent_reply_bubble"
         private const val PHONE_VOICE = "phone_voice"
         private const val PHONE_VOICE_NAME = "phone_voice_name"

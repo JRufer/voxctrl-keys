@@ -120,6 +120,32 @@ for the agent. A quick press in the grey moment does nothing.
 With a screen reader, a long press starts the recording, and since there is
 no finger to lift, a tap on the button sends it.
 
+### Sending after a pause
+
+With **Send after a pause** on (Settings → Vox AI Agent, off by default), a
+recording for the agent ends by itself once you have asked something and then
+stopped talking for 2 seconds (a setting, 0.5 to 5 s): ask, wait, and the
+agent answers. It covers every recording that goes to the agent: a hold (even
+with the finger still down; lifting it afterwards does nothing), a tap in the
+reply window, the "yes" or "no" for an approval, and the
+[phone assistant](./assistant.md#using-it), where it makes a whole
+conversation hands-free.
+
+- A tap (or lifting the finger) still sends at once, as before.
+- A pause only counts after at least 0.3 s of speech, so a click or a cough
+  before you start does not send an empty question.
+- "Stopped talking" means the microphone level dropped below what counts as
+  speech (`PauseSend.SPEECH_LEVEL` in core, the level the assistant sheet
+  already used). Background noise as loud as speech keeps the recording
+  going; tap to send then.
+- Ordinary dictation is unchanged: a pause never ends a tap that types. The
+  hands-free conversation in Settings → Dictation has its own **End my turn
+  after a pause** (see [Voice commands](./voice-commands.md#talking-with-the-agent-hands-free)).
+
+Before 0.27.2 the assistant sheet always stopped after a 1.6 s pause, which
+cut people off while they thought; that is why this is a setting and is off
+unless you turn it on.
+
 ### Putting answers in your text
 
 The keyboard owns the text field you are writing in, so it can type the
@@ -310,6 +336,7 @@ Settings → **Vox AI Agent** (locked unless you are signed in as a subscriber, 
 | Agent commands | On | Only matters when there is an agent. Off, "Hey Carl, …" is typed like anything else |
 | Run commands on my PC | Off | Shown while signed in to an account that provides the agent. On, the agent may use your PC's commands: see [Commands on your PC](#commands-on-your-pc) |
 | Also heard as | Empty | Other spellings your speech engine writes for the agent's name, separated by commas ("Karl" for Carl); "Hey" and any of them wakes the agent too. Saved as you type |
+| Send after a pause | Off, 2 s | A recording for the agent is sent once you stop talking this long (0.5 to 5 s): see [Sending after a pause](#sending-after-a-pause) |
 | Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
 | Reply window (seconds) | 15 | 0 turns the reply window off |
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |

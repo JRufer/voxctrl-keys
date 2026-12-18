@@ -1,6 +1,7 @@
 package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.AssistantListening
+import ai.voxctrl.keys.core.PauseSend
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.Wav
 import android.Manifest
@@ -41,6 +42,9 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     private var generation = 0
     private var listeningSince = 0L
     private var heardSpeech = false
+
+    /** Sends after a pause (Settings → AI agent, "Send after a pause"); null when off. */
+    private var pauseSend: PauseSend? = null
 
     /** The user started this recording (opened the sheet or tapped): only a tap ends it. */
     private var startedByUser = false
@@ -146,7 +150,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         conversation.silence()
         val session = ++generation
         val started = Recorder(
-            onChunk = { _, level, _ -> main.post { onChunk(session, level) } },
+            onChunk = { total, level, _ -> main.post { onChunk(session, total, level) } },
             onLimit = { main.post { if (session == generation) finishListening() } },
         )
         if (!started.start()) {
@@ -158,21 +162,26 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         bar?.agentPanel?.holdCountdown()
         listeningSince = SystemClock.elapsedRealtime()
         heardSpeech = false
+        pauseSend = prefs.agentPause()
         startedByUser = byUser
         bar?.show(BarState.Listening(toAgent = agentName()))
     }
 
     /**
-     * A pause never ends the recording: the user taps to send. Only a listen
-     * the sheet started by itself, with nothing said, is given up
-     * ([AssistantListening]).
+     * The user taps to send. With "Send after a pause" on, a pause after
+     * speech sends too ([PauseSend]). A listen the sheet started by itself,
+     * with nothing said, is given up ([AssistantListening]).
      */
-    private fun onChunk(session: Int, level: Float) {
+    private fun onChunk(session: Int, totalSamples: Int, level: Float) {
         if (session != generation || recorder == null) return
         bar?.pushLevel(level)
         val now = SystemClock.elapsedRealtime()
         bar?.setSeconds(((now - listeningSince) / 1000).toInt())
-        if (level >= SPEECH_LEVEL) heardSpeech = true
+        if (level >= PauseSend.SPEECH_LEVEL) heardSpeech = true
+        if (pauseSend?.push(totalSamples, level) == true) {
+            finishListening()
+            return
+        }
         if (AssistantListening.givesUp(startedByUser, heardSpeech, now - listeningSince)) {
             stopRecording()
             conversation.resumeReplyWindow()
@@ -184,7 +193,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         val recording = recorder ?: return
         recording.stop()
         recorder = null
-        // A tap sends even speech too quiet to light SPEECH_LEVEL; the server says if it heard nothing.
+        // A tap sends even speech too quiet to light PauseSend.SPEECH_LEVEL; the server says if it heard nothing.
         if (recording.samples < Wav.SAMPLE_RATE / 3) {
             conversation.resumeReplyWindow()
             ready()
@@ -276,11 +285,6 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
                 else -> startListening(byUser = false)
             }
         }, 400)
-    }
-
-    private companion object {
-        /** On the recorder's 0–1 scale, what counts as someone speaking. */
-        const val SPEECH_LEVEL = 0.25f
     }
 }
 
