@@ -1,5 +1,6 @@
 package ai.voxctrl.keys
 
+import ai.voxctrl.keys.core.AgentBackend
 import ai.voxctrl.keys.core.AgentStatus
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.HostedCheck
@@ -98,6 +99,16 @@ class AgentSection(
     /** The memory file editor, filled from the agent once it answers. */
     private val memory = MemorySection(activity, prefs, network)
 
+    /** The agent the soul.md, skills, memory and backup cards talk to; null while there is none. */
+    private var backupAgent: AgentBackend? = null
+
+    /** Export all and Import; after an import, the soul.md, skills and memory are read again. */
+    private val backup = BackupSection(activity, prefs, network) {
+        soul.load(backupAgent)
+        skills.load(backupAgent)
+        memory.load(backupAgent)
+    }
+
     init {
         enabled.isChecked = prefs.agentEnabled
         enabled.setOnCheckedChangeListener { _, checked ->
@@ -115,6 +126,8 @@ class AgentSection(
             soul.load(null)
             skills.load(null)
             memory.load(null)
+            backup.load(null)
+            backupAgent = null
             hostedUsage.visibility = View.GONE
             hostedResult.visibility = View.GONE
             refresh()
@@ -202,6 +215,8 @@ class AgentSection(
             soul.load(null)
             skills.load(null)
             memory.load(null)
+            backup.load(null)
+            backupAgent = null
             return
         }
         val backend = prefs.agentBackend(AgentConversation.SOURCE_KEYS, readTimeoutMs = 6_000)
@@ -236,9 +251,11 @@ class AgentSection(
                     if (agent != null) prefs.rememberAgent(agent)
                     lastProblem = agent?.problem ?: problem
                     showUsage(usage)
-                    soul.load(if (agent?.available == true) backend else null)
-                    skills.load(if (agent?.available == true) backend else null)
-                    memory.load(if (agent?.available == true) backend else null)
+                    backupAgent = if (agent?.available == true) backend else null
+                    soul.load(backupAgent)
+                    skills.load(backupAgent)
+                    memory.load(backupAgent)
+                    backup.load(backupAgent)
                     render(reached = agent != null)
                     if (test && hosted) check?.let { showResult(it) }
                 }
@@ -248,9 +265,9 @@ class AgentSection(
         }
     }
 
-    /** A file chosen for the soul.md (the platform's activity results). True when it was ours. */
+    /** A file chosen for the soul.md or a backup (the platform's activity results). True when it was ours. */
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean =
-        soul.onActivityResult(requestCode, resultCode, data)
+        soul.onActivityResult(requestCode, resultCode, data) || backup.onActivityResult(requestCode, resultCode, data)
 
     fun pause() {
         saveWindow()
@@ -275,6 +292,8 @@ class AgentSection(
         soul.load(null)
         skills.load(null)
         memory.load(null)
+        backup.load(null)
+        backupAgent = null
         refresh()
     }
 

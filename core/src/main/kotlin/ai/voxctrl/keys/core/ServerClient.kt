@@ -837,6 +837,60 @@ class ServerClient(
         if (response.status !in 200..299) throw errorFor(response)
     }
 
+    /**
+     * Everything a hosted agent keeps for the user: `POST /v1/me/export`,
+     * the JSON text to save in a file.
+     */
+    fun exportAll(): String {
+        requireUsable()
+        return exportFrom(hosted("POST", "me/export"), "The agent")
+    }
+
+    /** Restores an export file's text into the hosted agent: `POST /v1/me/import`. Adds, never deletes. */
+    fun importAll(fileText: String): ImportReport {
+        requireUsable()
+        val body = AgentBackup.importBody(fileText)
+        return reportFrom(hosted("POST", "me/import", body), "The agent")
+    }
+
+    /**
+     * The same for the hosted agent behind this VoxCtrl server: `POST
+     * /v1/agent/export` (VoxCtrl 1.0.37). The server's own key only.
+     */
+    fun agentExport(): String {
+        requireUsable()
+        val response = send(Endpoint.apiUrl(config.endpoint, "agent/export"), "POST", true, null, null)
+        return exportFrom(response, "The VoxCtrl server")
+    }
+
+    /** `POST /v1/agent/import` (VoxCtrl 1.0.37). */
+    fun agentImport(fileText: String): ImportReport {
+        requireUsable()
+        val body = AgentBackup.importBody(fileText).toByteArray(Charsets.UTF_8)
+        val response = send(Endpoint.apiUrl(config.endpoint, "agent/import"), "POST", true, "application/json", body)
+        return reportFrom(response, "The VoxCtrl server")
+    }
+
+    private fun exportFrom(response: Response, who: String): String {
+        if (response.status == 404 || response.status == 405) {
+            throw ServerException(Failure.SERVER_ERROR, "$who is too old to export the agent. Update it.")
+        }
+        if (response.status != 200) throw errorFor(response)
+        if (!AgentBackup.isExport(response.body)) {
+            throw ServerException(Failure.SERVER_ERROR, "$who's answer was not an export.")
+        }
+        return response.body
+    }
+
+    private fun reportFrom(response: Response, who: String): ImportReport {
+        if (response.status == 404 || response.status == 405) {
+            throw ServerException(Failure.SERVER_ERROR, "$who is too old to import. Update it first.")
+        }
+        if (response.status != 200) throw errorFor(response)
+        return AgentBackup.parseReport(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "$who's answer about the import could not be read.")
+    }
+
     private fun checkSkillId(id: String) {
         if (!AgentSkills.validId(id)) throw ServerException(Failure.SERVER_ERROR, "That is not a skill id.")
     }

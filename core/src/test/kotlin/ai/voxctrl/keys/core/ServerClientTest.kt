@@ -36,6 +36,7 @@ class ServerClientTest {
 
     /** The soul.md the stand-in server's hosted agent keeps; null is its default. */
     private var serverSoul: String? = null
+    private var serverImport: String? = null
 
     /** The memory file the stand-in server's hosted agent keeps. */
     private var serverMemory: String = ""
@@ -135,6 +136,14 @@ class ServerClientTest {
                 path == "/v1/agent/memory" -> {
                     if (it.requestMethod == "PUT") serverMemory = (Json.parseObject(body)!!["memory"] as String).trim()
                     it.reply(200, """{"memory":${Json.quote(serverMemory)},"updated_at":null,"max_chars":6000}""")
+                }
+                path == "/v1/agent/export" -> it.reply(
+                    200,
+                    """{"format":"voxagent-export-v2","soul":"Be brief.","memory":"# Memory","skills":[],"conversations":[{"session_id":"s1"}]}""",
+                )
+                path == "/v1/agent/import" -> {
+                    serverImport = body
+                    it.reply(200, """{"imported":{"soul":true,"memory":true,"memories":2,"skills_added":1},"skipped":[]}""")
                 }
                 path == "/v1/agent/soul" -> {
                     if (it.requestMethod == "PUT") serverSoul = (Json.parseObject(body)!!["soul"] as String).trim().ifEmpty { null }
@@ -338,6 +347,22 @@ class ServerClientTest {
     }
 
     @Test
+    fun theServersAgentIsExportedAndImportedThroughIt() {
+        val agent = ServerAgent(ServerClient(ServerConfig(plainServer(), key, null)), "keys")
+        val export = agent.exportAll()
+        assertTrue(AgentBackup.isExport(export))
+        val report = agent.importAll(export)
+        assertEquals("Imported soul.md, memory, 2 memories and 1 new skill.", AgentBackup.summary(report))
+        val sent = Json.parseObject(serverImport!!)!!
+        assertEquals("Be brief.", sent["soul"])
+        assertEquals(null, sent["conversations"])
+        // A file that is not an export never leaves the phone.
+        serverImport = null
+        assertTrue(failureOf { agent.importAll("""{"soul":"x"}""") }.message!!.contains("not an agent export"))
+        assertEquals(null, serverImport)
+    }
+
+    @Test
     fun aServerWithoutAnAgentSaysSoAndSpeechComesBackAsWav() {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         http.createContext("/v1/agent") { it.reply(404, "{}") }
@@ -348,6 +373,7 @@ class ServerClientTest {
             assertTrue(failureOf { none.agentSoul() }.message!!.contains("too old to keep a soul.md"))
             assertTrue(failureOf { none.agentMemory() }.message!!.contains("too old to keep a memory file"))
             assertTrue(failureOf { none.agentSkills() }.message!!.contains("too old to keep your skills"))
+            assertTrue(failureOf { none.agentExport() }.message!!.contains("too old to export"))
         } finally {
             http.stop(0)
         }

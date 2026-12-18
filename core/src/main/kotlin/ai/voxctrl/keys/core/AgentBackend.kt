@@ -72,6 +72,12 @@ interface AgentBackend {
 
     /** Deletes a skill for good, with its history. One already gone counts as deleted. */
     fun deleteSkill(id: String)
+
+    /** Everything the agent keeps for the user, as export JSON to save. Throws [ServerException] when it keeps none. */
+    fun exportAll(): String
+
+    /** Restores an export file's text into the agent. Adds, never deletes. */
+    fun importAll(fileText: String): ImportReport
 }
 
 /** The agent behind the user's VoxCtrl server. [source] is `keys` or `assistant`. */
@@ -118,4 +124,8 @@ class ServerAgent(private val client: ServerClient, private val source: String) 
         client.saveAgentSkill(id, skillMd, expectedVersion)
 
     override fun deleteSkill(id: String) = client.deleteAgentSkill(id)
+
+    override fun exportAll(): String = client.agentExport()
+
+    override fun importAll(fileText: String): ImportReport = client.agentImport(fileText)
 }
