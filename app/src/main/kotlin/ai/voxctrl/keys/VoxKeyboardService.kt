@@ -14,6 +14,7 @@ import ai.voxctrl.keys.core.LocalModel
 import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.Misspellings
 import ai.voxctrl.keys.core.PauseSend
+import ai.voxctrl.keys.core.ReplySettle
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.Streamed
@@ -172,8 +173,11 @@ class VoxKeyboardService : InputMethodService() {
      */
     private var conversing = false
 
-    /** The parts a pause ended (in a conversation): delivered whatever they end with. */
+    /** The parts a pause ended: see [HandsFree.afterPause]. */
     private val pauseParts = HashSet<Int>()
+
+    /** How long the reply being read aloud has played; see [ReplySettle]. */
+    private val replySettle = ReplySettle()
 
     private sealed class PartResult {
         data class Text(val text: String) : PartResult()
@@ -636,6 +640,9 @@ class VoxKeyboardService : InputMethodService() {
         val hearing = if (prefs.handsFree && !held && !replyDictation) handsFreeModel() else null
         if (hearing != null) {
             handsFree = HandsFree.start(prefs.handsFreeIdleSecs, prefs.handsFreePhrases)
+            // For the whole recording: a pause also ends the turn that starts
+            // a conversation ("Hey Carl, …"); in dictation it is carried.
+            handsFree?.setPauseEnd(if (prefs.handsFreePauseEnd) prefs.handsFreePauseMs else 0)
             if (handsFree != null) {
                 islandModel = hearing
                 if (hearing != onPhone) preload(hearing)
@@ -741,10 +748,12 @@ class VoxKeyboardService : InputMethodService() {
         // the mic records silence while it plays.
         val speaking = prefs.agentUsable && conversation.speaking
         val rec = recorder
+        val settled = replySettle.push(speaking, chunk.size)
         if (conversing && rec != null && rec.echoCancelled) {
             rec.muted = false
-            hf.hearOverReply(speaking)
-            if (!speaking) hf.mute(false)
+            // The reply's first second is muted while the canceller learns it.
+            hf.hearOverReply(speaking && settled)
+            hf.mute(speaking && !settled)
         } else {
             rec?.muted = conversing && speaking
             hf.hearOverReply(false)
@@ -792,8 +801,8 @@ class VoxKeyboardService : InputMethodService() {
     }
 
     /**
-     * "send" was heard and the pause lasted, or ([byPause]) a conversation
-     * turn ended with a pause: what was said since the last cut goes as one dictation.
+     * "send" was heard and the pause lasted, or ([byPause]) a turn ended
+     * with a pause: what was said since the last cut goes as one dictation.
      */
     private fun cutPart(session: Int, partEnd: Int, byPause: Boolean = false) {
         val recording = recorder ?: return
@@ -889,13 +898,18 @@ class VoxKeyboardService : InputMethodService() {
                     }
                     return
                 } else if (pauseParts.remove(ready)) {
-                    // A pause ended the turn: it goes whatever it ends with, a "send" taken off.
-                    val text = when (val end = hf.end(carried, part.text)) {
-                        is HandsFree.PartEnd.Send -> end.text
-                        is HandsFree.PartEnd.Carry -> end.carry
+                    // A pause ended the turn: to the agent it goes whatever it
+                    // ends with, a "send" taken off; plain dictation is carried.
+                    val end = hf.end(carried, part.text)
+                    val text = HandsFree.afterPause(end, conversing && prefs.agentUsable) {
+                        prefs.agentUsable && AgentCommand.afterWakeWord(it, agentName(), prefs.agentAlsoHeard) != null
                     }
-                    carried = ""
-                    deliverPart(text)
+                    if (text == null) {
+                        carried = (end as HandsFree.PartEnd.Carry).carry
+                    } else {
+                        carried = ""
+                        deliverPart(text)
+                    }
                 } else {
                     when (val end = hf.end(carried, part.text)) {
                         is HandsFree.PartEnd.Send -> {
@@ -910,7 +924,7 @@ class VoxKeyboardService : InputMethodService() {
     }
 
     /**
-     * A part that ended with "send" (or a pause, in a conversation): typed,
+     * A part that ended with "send" (or a pause; see [HandsFree.afterPause]): typed,
      * or sent to the agent when it says "Hey Carl, …" or the recording is a
      * conversation with it. The mic stays on.
      */
@@ -959,7 +973,6 @@ class VoxKeyboardService : InputMethodService() {
         val hf = handsFree ?: return
         if (conversing) return
         conversing = true
-        hf.setPauseEnd(if (prefs.handsFreePauseEnd) prefs.handsFreePauseMs else 0)
         recorder?.echoCancelWanted = prefs.handsFreeEchoCancel
         if (state is BarState.Listening) show(BarState.Listening(agentName()))
     }

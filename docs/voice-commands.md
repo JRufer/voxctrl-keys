@@ -100,7 +100,10 @@ name, even while it is still working or speaking.
 - **Ending a turn.** "Send", as always. With **End my turn after a pause** on
   (Settings → Dictation, off by default), a pause of 0.5 to 5 s (1.5 by
   default) after something was said ends the turn too; a "send" said before
-  it is taken off. Only in a conversation.
+  it is taken off. That includes the turn that starts the conversation, when
+  it was said to the agent ("Hey Carl, what's on tomorrow?" and a pause).
+  Plain hands-free dictation still needs "send": a pause in it is carried
+  (`HandsFree.afterPause`).
 - **Ending the conversation.** "We're done", "goodbye", "that's all, thanks"
   said as the whole turn (or "Hey Carl, we're done") end it and stop the mic;
   anything still being said is dropped. "Stop" or "be quiet" on its own stops
@@ -110,7 +113,9 @@ name, even while it is still working or speaking.
   default), the conversation is recorded from the microphone Android uses for
   calls (`VOICE_COMMUNICATION`) with the phone's echo canceller
   (`AcousticEchoCanceler`), so the reply is taken out of the mic. Talking over
-  a reply for about 0.4 s stops it, and the rest of it isn't spoken. Off, or
+  a reply for about 0.4 s stops it, and the rest of it isn't spoken. The first
+  second of each reply stays muted even so, while the canceller learns it
+  (`ReplySettle`), so its own opening words can't stop it. Off, or
   on a phone without an echo canceller, the mic records silence while the
   agent speaks, so the reply is never transcribed as your next turn.
 
