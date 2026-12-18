@@ -37,6 +37,21 @@ class HandsFree private constructor(
 
         /** No speech for the idle time: stop the recording. */
         object Idle : Event()
+
+        /** In a conversation, a pause ended the turn: send the part up to [partEnd], whatever it ends with. */
+        data class Paused(val partEnd: Int) : Event()
+
+        /** The user talked over the agent's echo-cancelled reply: stop it. */
+        object Interrupt : Event()
+    }
+
+    /** What a conversation turn said without the agent's name means besides a message. */
+    enum class ConversationTurn {
+        /** "We're done", "goodbye": end the conversation and the recording. */
+        END,
+
+        /** "Stop", "be quiet": stop the reply being spoken. */
+        STOP,
     }
 
     /** What a part's transcript means. */
@@ -73,6 +88,22 @@ class HandsFree private constructor(
         if (handle != 0L) VoxCommands.segmenterMute(handle, on)
     }
 
+    /**
+     * A reply is being read aloud and the phone's echo canceller takes it out
+     * of the microphone: keep listening, and send [Event.Interrupt] when the
+     * user talks over it. Use [mute] instead without an echo canceller.
+     */
+    fun hearOverReply(on: Boolean) {
+        val handle = segmenter
+        if (handle != 0L) VoxCommands.segmenterHearOverReply(handle, on)
+    }
+
+    /** In a conversation, a pause of [ms] ends a turn ([Event.Paused]); 0 leaves only "send". */
+    fun setPauseEnd(ms: Int) {
+        val handle = segmenter
+        if (handle != 0L) VoxCommands.segmenterSetPauseEnd(handle, ms.coerceAtLeast(0))
+    }
+
     /** Where the current part started, in samples since the recording began. */
     val partStart: Int get() = segmenter.let { if (it == 0L) 0 else VoxCommands.segmenterPartStart(it).toInt() }
 
@@ -100,6 +131,16 @@ class HandsFree private constructor(
 
         /** A hands-free recording stops after this long without speech, by default. */
         const val DEFAULT_IDLE_SECS = 180
+
+        /** The pause that ends a conversation turn, when that is on, by default (ms). */
+        const val DEFAULT_PAUSE_MS = 1500
+
+        /** [text], a whole conversation turn, ends it or stops the reply; null when it is a message. */
+        fun conversationTurn(text: String): ConversationTurn? = when (VoxCommands.conversationTurn(text)) {
+            1 -> ConversationTurn.END
+            2 -> ConversationTurn.STOP
+            else -> null
+        }
 
         /** A new recording's, or null when the rules can't be loaded (then dictation is not hands-free). */
         fun start(idleSecs: Int = DEFAULT_IDLE_SECS, phrases: List<String> = listOf(DEFAULT_PHRASE)): HandsFree? {
@@ -142,6 +183,8 @@ class HandsFree private constructor(
             "withdrawn" -> Event.Withdrawn(number(json["id"]))
             "cut" -> Event.Cut(number(json["id"]), pair(json["part"]).second)
             "idle" -> Event.Idle
+            "paused" -> Event.Paused(pair(json["part"]).second)
+            "interrupt" -> Event.Interrupt
             else -> null
         }
     }

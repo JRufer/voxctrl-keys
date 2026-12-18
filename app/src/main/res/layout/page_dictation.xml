@@ -15,6 +15,21 @@
     <LinearLayout style="@style/SettingsPageCard">
         <Switch android:id="@+id/switch_hands_free" style="@style/SettingsSwitch" android:text="@string/hands_free" />
         <TextView android:id="@+id/hands_free_note" style="@style/SettingsBody" android:text="@string/hands_free_note" />
+
+        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/hands_free_conversation_note" />
+
+        <Switch android:id="@+id/switch_hands_free_pause" style="@style/SettingsSwitch" android:text="@string/hands_free_pause" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hands_free_pause" android:text="@string/hands_free_pause_secs" />
+        <EditText
+            android:id="@+id/edit_hands_free_pause"
+            style="@style/SettingsField"
+            android:importantForAutofill="no"
+            android:inputType="numberDecimal"
+            android:maxLength="3" />
+        <TextView style="@style/SettingsBody" android:text="@string/hands_free_pause_note" />
+
+        <Switch android:id="@+id/switch_hands_free_echo" style="@style/SettingsSwitch" android:text="@string/hands_free_echo" />
+        <TextView android:id="@+id/hands_free_echo_note" style="@style/SettingsBody" android:text="@string/hands_free_echo_note" />
     </LinearLayout>
 
     <LinearLayout style="@style/SettingsPageCard">

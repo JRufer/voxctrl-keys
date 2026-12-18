@@ -88,6 +88,39 @@ Not hands-free: holding the mic for the agent, a reply in the agent's reply
 window, and the phone-assistant sheet. A part that fails to transcribe stops
 the recording and says why.
 
+### Talking with the agent hands-free
+
+One tap can hold a whole conversation with the agent (0.32.0, the same as
+VoxCtrl 1.0.42 on the desktop). Once a part of a hands-free recording goes to
+the agent ("Hey Carl, what's on tomorrow? Send."), the rest of the recording
+is a conversation: the bar shows the agent as the target, each reply is heard
+with the mic still on, and what is said next goes to the agent without its
+name, even while it is still working or speaking.
+
+- **Ending a turn.** "Send", as always. With **End my turn after a pause** on
+  (Settings → Dictation, off by default), a pause of 0.5 to 5 s (1.5 by
+  default) after something was said ends the turn too; a "send" said before
+  it is taken off. Only in a conversation.
+- **Ending the conversation.** "We're done", "goodbye", "that's all, thanks"
+  said as the whole turn (or "Hey Carl, we're done") end it and stop the mic;
+  anything still being said is dropped. "Stop" or "be quiet" on its own stops
+  the reply. Tapping the mic stops the recording as usual, and its last part
+  still goes to the agent.
+- **The agent's voice.** With **Let me talk over the agent** on (the
+  default), the conversation is recorded from the microphone Android uses for
+  calls (`VOICE_COMMUNICATION`) with the phone's echo canceller
+  (`AcousticEchoCanceler`), so the reply is taken out of the mic. Talking over
+  a reply for about 0.4 s stops it, and the rest of it isn't spoken. Off, or
+  on a phone without an echo canceller, the mic records silence while the
+  agent speaks, so the reply is never transcribed as your next turn.
+
+The rules are shared with the desktop: `Segmenter.set_pause_end`,
+`hear_over_reply` and their `paused` and `interrupt` events in
+`voxctrl-segments`, and `parse_conversation_turn` in `voxctrl-commands`
+(JNI: `nSegmenterSetPauseEnd`, `nSegmenterHearOverReply`,
+`nConversationTurn`). Nothing new leaves the phone: the echo canceller is the
+phone's own, and parts go where dictation already goes.
+
 ## The agent's name
 
 The name comes from the agent: the VoxCtrl server's agent name, or for a

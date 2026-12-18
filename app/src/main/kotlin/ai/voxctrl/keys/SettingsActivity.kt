@@ -40,6 +40,9 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import java.util.concurrent.Executors
 
+/** Milliseconds as seconds for a settings field: "1.5". */
+internal fun formatSeconds(ms: Int): String = if (ms % 1000 == 0) (ms / 1000).toString() else "%.1f".format(java.util.Locale.ROOT, ms / 1000.0)
+
 /**
  * The app's screen, opened from the launcher and by the keyboard when
  * something needs fixing.
@@ -164,6 +167,29 @@ class SettingsActivity : Activity() {
         val handsFree = findViewById<Switch>(R.id.switch_hands_free)
         handsFree.isChecked = prefs.handsFree
         handsFree.setOnCheckedChangeListener { _, checked -> prefs.handsFree = checked }
+
+        val pauseEnd = findViewById<Switch>(R.id.switch_hands_free_pause)
+        val pause = findViewById<EditText>(R.id.edit_hands_free_pause)
+        pauseEnd.isChecked = prefs.handsFreePauseEnd
+        pause.isEnabled = prefs.handsFreePauseEnd
+        pause.setText(formatSeconds(prefs.handsFreePauseMs))
+        pauseEnd.setOnCheckedChangeListener { _, checked ->
+            prefs.handsFreePauseEnd = checked
+            pause.isEnabled = checked
+        }
+        pause.setOnFocusChangeListener { _, focused ->
+            if (focused) return@setOnFocusChangeListener
+            val secs = pause.text.toString().replace(',', '.').toDoubleOrNull()
+            if (secs != null) prefs.handsFreePauseMs = (secs * 1000).toInt()
+            pause.setText(formatSeconds(prefs.handsFreePauseMs))
+        }
+
+        val echo = findViewById<Switch>(R.id.switch_hands_free_echo)
+        echo.isChecked = prefs.handsFreeEchoCancel
+        echo.setOnCheckedChangeListener { _, checked -> prefs.handsFreeEchoCancel = checked }
+        if (!android.media.audiofx.AcousticEchoCanceler.isAvailable()) {
+            findViewById<TextView>(R.id.hands_free_echo_note).setText(R.string.hands_free_echo_missing)
+        }
 
         val language = findViewById<EditText>(R.id.edit_language)
         language.setText(prefs.language)

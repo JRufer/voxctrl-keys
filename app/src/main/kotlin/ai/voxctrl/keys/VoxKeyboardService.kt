@@ -1,5 +1,6 @@
 package ai.voxctrl.keys
 
+import ai.voxctrl.keys.core.AgentCommand
 import ai.voxctrl.keys.core.Compatibility
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.Failure
@@ -132,6 +133,18 @@ class VoxKeyboardService : InputMethodService() {
     private var lastPart = -1
     private var carried = ""
     private val partResults = HashMap<Int, PartResult>()
+
+    /**
+     * True once a part of this hands-free recording has gone to the agent:
+     * the rest of the recording is a conversation with it. Later parts go to
+     * the agent without its name, a pause can end a turn, and the mic is
+     * echo-cancelled or muted while a reply plays. See docs/voice-commands.md
+     * "Talking with the agent hands-free".
+     */
+    private var conversing = false
+
+    /** The parts a pause ended (in a conversation): delivered whatever they end with. */
+    private val pauseParts = HashSet<Int>()
 
     private sealed class PartResult {
         data class Text(val text: String) : PartResult()
@@ -611,8 +624,21 @@ class VoxKeyboardService : InputMethodService() {
             sendLiveClip(session, totalSamples)
         }
         val hf = handsFree ?: return
-        // A reply being read aloud must not be heard as the user.
-        hf.mute(prefs.agentUsable && conversation.speaking)
+        // A reply being read aloud must not be heard as the user. In a
+        // conversation the phone's echo canceller may take it out of the mic,
+        // and then the user can still be heard, to talk over it; without one,
+        // the mic records silence while it plays.
+        val speaking = prefs.agentUsable && conversation.speaking
+        val rec = recorder
+        if (conversing && rec != null && rec.echoCancelled) {
+            rec.muted = false
+            hf.hearOverReply(speaking)
+            if (!speaking) hf.mute(false)
+        } else {
+            rec?.muted = conversing && speaking
+            hf.hearOverReply(false)
+            hf.mute(speaking)
+        }
         for (event in hf.push(chunk)) onHandsFree(session, hf, event)
     }
 
@@ -624,6 +650,9 @@ class VoxKeyboardService : InputMethodService() {
             is HandsFree.Event.Candidate -> hearIsland(session, hf, event)
             is HandsFree.Event.Withdrawn -> bar?.setSending(false)
             is HandsFree.Event.Cut -> cutPart(session, event.partEnd)
+            is HandsFree.Event.Paused -> cutPart(session, event.partEnd, byPause = true)
+            // The user talked over the reply: nothing more of it is spoken; what they say is their next turn.
+            HandsFree.Event.Interrupt -> conversation.silence()
             HandsFree.Event.Idle -> if (state is BarState.Listening) finishListening()
         }
     }
@@ -651,15 +680,20 @@ class VoxKeyboardService : InputMethodService() {
         }
     }
 
-    /** "send" was heard and the pause lasted: what was said since the last cut goes as one dictation. */
-    private fun cutPart(session: Int, partEnd: Int) {
+    /**
+     * "send" was heard and the pause lasted, or ([byPause]) a conversation
+     * turn ended with a pause: what was said since the last cut goes as one dictation.
+     */
+    private fun cutPart(session: Int, partEnd: Int, byPause: Boolean = false) {
         val recording = recorder ?: return
         bar?.setSending(false)
         val pcm = recording.takeUntil(partEnd)
         // Live text starts again with the next part.
         liveTranscript = LiveTranscript()
         lastLiveSamples = 0
-        sendPart(session, partsSent++, pcm)
+        val index = partsSent++
+        if (byPause) pauseParts += index
+        sendPart(session, index, pcm)
     }
 
     /** Transcribes part [index] where dictation goes: on the phone, or the server or account service. */
@@ -729,14 +763,28 @@ class VoxKeyboardService : InputMethodService() {
                 }
                 is PartResult.Text -> if (last) {
                     val text = HandsFree.joinParts(carried, part.text)
+                    val wasConversing = conversing
                     endHandsFree()
                     if (text.isEmpty()) {
+                        clearComposing()
+                        show(restingState())
+                    } else if (wasConversing && prefs.agentUsable) {
+                        // The last turn of a conversation is the agent's too.
+                        if (!conversationTurn(text)) conversation.handleTranscript(text, true)
                         clearComposing()
                         show(restingState())
                     } else {
                         onTranscribed(text)
                     }
                     return
+                } else if (pauseParts.remove(ready)) {
+                    // A pause ended the turn: it goes whatever it ends with, a "send" taken off.
+                    val text = when (val end = hf.end(carried, part.text)) {
+                        is HandsFree.PartEnd.Send -> end.text
+                        is HandsFree.PartEnd.Carry -> end.carry
+                    }
+                    carried = ""
+                    deliverPart(text)
                 } else {
                     when (val end = hf.end(carried, part.text)) {
                         is HandsFree.PartEnd.Send -> {
@@ -750,15 +798,70 @@ class VoxKeyboardService : InputMethodService() {
         }
     }
 
-    /** A part that ended with "send": typed, or sent to the agent when it says "Hey Carl, …". The mic stays on. */
+    /**
+     * A part that ended with "send" (or a pause, in a conversation): typed,
+     * or sent to the agent when it says "Hey Carl, …" or the recording is a
+     * conversation with it. The mic stays on.
+     */
     private fun deliverPart(text: String) {
-        if (text.isEmpty()) return
+        if (text.isEmpty() || handsFree == null) return
+        if (conversing && prefs.agentUsable) {
+            clearComposing()
+            if (conversationTurn(text)) return
+            val ends = AgentCommand.parse(text, agentName(), prefs.agentAlsoHeard) is AgentCommand.End
+            conversation.handleTranscript(text, true)
+            if (ends) stopConversation()
+            return
+        }
         if (prefs.agentUsable && conversation.handleTranscript(text, false, false)) {
             clearComposing()
+            if (AgentCommand.parse(text, agentName(), prefs.agentAlsoHeard) !is AgentCommand.End) startConversation()
             return
         }
         currentInputConnection?.commitText(TextJoiner.join(textBefore, text), 1)
         textBefore = text.takeLast(1)
+    }
+
+    /**
+     * A conversation turn said without the agent's name that ends the
+     * conversation ("we're done") or stops the reply ("stop"); true when it
+     * was one and has been dealt with. A yes or no to an approval comes first.
+     */
+    private fun conversationTurn(text: String): Boolean {
+        if (conversation.approvalPending) return false
+        return when (HandsFree.conversationTurn(text)) {
+            HandsFree.ConversationTurn.END -> {
+                conversation.end()
+                stopConversation()
+                true
+            }
+            HandsFree.ConversationTurn.STOP -> {
+                conversation.stop()
+                true
+            }
+            null -> false
+        }
+    }
+
+    /** Something said in this hands-free recording went to the agent: the rest of it is a conversation. */
+    private fun startConversation() {
+        val hf = handsFree ?: return
+        if (conversing) return
+        conversing = true
+        hf.setPauseEnd(if (prefs.handsFreePauseEnd) prefs.handsFreePauseMs else 0)
+        recorder?.echoCancelWanted = prefs.handsFreeEchoCancel
+        if (state is BarState.Listening) show(BarState.Listening(agentName()))
+    }
+
+    /** "We're done": the conversation is over, and so is the recording. What is left of it is dropped. */
+    private fun stopConversation() {
+        if (handsFree == null) return
+        generation++
+        recorder?.stop()
+        recorder = null
+        endHandsFree()
+        clearComposing()
+        show(restingState())
     }
 
     /** The recording stopped: the rest is the last part, delivered with what was carried, no "send" needed. */
@@ -779,6 +882,8 @@ class VoxKeyboardService : InputMethodService() {
         lastPart = -1
         carried = ""
         partResults.clear()
+        conversing = false
+        pauseParts.clear()
         bar?.setSending(false)
     }
 
