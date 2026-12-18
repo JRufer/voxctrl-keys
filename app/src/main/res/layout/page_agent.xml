@@ -290,6 +290,16 @@
 
     <TextView style="@style/SettingsHeading" android:text="@string/agent_replies_heading" />
     <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+        <Switch android:id="@+id/switch_agent_pause_send" style="@style/SettingsSwitch" android:text="@string/agent_pause_send" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_agent_pause" android:text="@string/agent_pause_secs" />
+        <EditText
+            android:id="@+id/edit_agent_pause"
+            style="@style/SettingsField"
+            android:importantForAutofill="no"
+            android:inputType="numberDecimal"
+            android:maxLength="3" />
+        <TextView style="@style/SettingsBody" android:text="@string/agent_pause_send_note" />
+
         <Switch android:id="@+id/switch_agent_speak" style="@style/SettingsSwitch" android:text="@string/agent_speak_replies" />
         <TextView style="@style/SettingsBody" android:text="@string/agent_speak_note" />
 

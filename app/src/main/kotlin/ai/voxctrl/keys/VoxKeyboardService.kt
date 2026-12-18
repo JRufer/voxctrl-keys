@@ -13,6 +13,7 @@ import ai.voxctrl.keys.core.LiveTranscript
 import ai.voxctrl.keys.core.LocalModel
 import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.Misspellings
+import ai.voxctrl.keys.core.PauseSend
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.Streamed
@@ -141,6 +142,9 @@ class VoxKeyboardService : InputMethodService() {
      * goes to the agent this once, and the mic types again afterwards.
      */
     private var heldDictation = false
+
+    /** Ends a dictation to the agent after a pause (Settings → AI agent, "Send after a pause"); null when off. */
+    private var pauseSend: PauseSend? = null
 
     /**
      * Hands-free mode (Settings → Dictation, "Keep listening after "send""):
@@ -623,6 +627,7 @@ class VoxKeyboardService : InputMethodService() {
             bar?.agentPanel?.holdCountdown()
             bubble?.holdCountdown()
         }
+        pauseSend = if (replyDictation) prefs.agentPause() else null
         show(BarState.Listening(if (replyDictation) agentName() else null))
         // Load the phone's model while the user speaks; usually already loaded.
         if (onPhone != null) preload(onPhone)
@@ -723,6 +728,11 @@ class VoxKeyboardService : InputMethodService() {
         // A reply to the agent is never shown in the field, not even as a preview.
         if (prefs.liveText && !replyDictation && LiveClips.shouldSend(totalSamples, lastLiveSamples, liveInFlight)) {
             sendLiveClip(session, totalSamples)
+        }
+        // A question to the agent, then a pause: sent as a tap (or lifting the finger) would.
+        if (pauseSend?.push(totalSamples, level) == true) {
+            finishListening()
+            return
         }
         val hf = handsFree ?: return
         // A reply being read aloud must not be heard as the user. In a
@@ -1031,6 +1041,7 @@ class VoxKeyboardService : InputMethodService() {
         val recording = recorder ?: return
         recording.stop()
         recorder = null
+        pauseSend = null
         if (handsFree != null) {
             finishHandsFree(recording)
             return
