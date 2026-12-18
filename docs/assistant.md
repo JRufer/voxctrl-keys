@@ -5,6 +5,9 @@ shortcut then opens a small sheet where **everything you say goes to the AI
 agent** behind your VoxCtrl server: no "Hey" and no name.
 
 It is off until you turn it on, and Android asks you to choose it as well.
+Like the agent itself, it needs you to be signed in to a VoxCtrl account
+that is a subscriber; otherwise this page is locked and the sheet only says
+so (see [Who can use the agent](./agent.md#who-can-use-the-agent)).
 
 ## Turning it on
 

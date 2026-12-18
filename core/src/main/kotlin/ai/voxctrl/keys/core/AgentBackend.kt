@@ -52,6 +52,12 @@ interface AgentBackend {
     /** Saves an edited soul.md (blank: the default). The agent's next turn uses it. */
     fun saveSoul(text: String, maxChars: Int): AgentSoul
 
+    /** The user's memory file, for the editor in Settings → Agent. Throws [ServerException] when the agent keeps none. */
+    fun memory(): AgentMemory
+
+    /** Saves an edited memory file (blank: empty). The agent's next turn uses it. */
+    fun saveMemory(text: String, maxChars: Int): AgentMemory
+
     /** The reminders and timers still to come, soonest first. Throws [ServerException] when the agent sets none. */
     fun reminders(): List<Reminder>
 
@@ -66,6 +72,12 @@ interface AgentBackend {
 
     /** Deletes a skill for good, with its history. One already gone counts as deleted. */
     fun deleteSkill(id: String)
+
+    /** Everything the agent keeps for the user, as export JSON to save. Throws [ServerException] when it keeps none. */
+    fun exportAll(): String
+
+    /** Restores an export file's text into the agent. Adds, never deletes. */
+    fun importAll(fileText: String): ImportReport
 }
 
 /** The agent behind the user's VoxCtrl server. [source] is `keys` or `assistant`. */
@@ -100,6 +112,10 @@ class ServerAgent(private val client: ServerClient, private val source: String) 
 
     override fun saveSoul(text: String, maxChars: Int): AgentSoul = client.saveAgentSoul(text)
 
+    override fun memory(): AgentMemory = client.agentMemory()
+
+    override fun saveMemory(text: String, maxChars: Int): AgentMemory = client.saveAgentMemory(text)
+
     override fun skills(): SkillList = client.agentSkills()
 
     override fun skill(id: String): SkillText = client.agentSkill(id)
@@ -108,4 +124,8 @@ class ServerAgent(private val client: ServerClient, private val source: String) 
         client.saveAgentSkill(id, skillMd, expectedVersion)
 
     override fun deleteSkill(id: String) = client.deleteAgentSkill(id)
+
+    override fun exportAll(): String = client.agentExport()
+
+    override fun importAll(fileText: String): ImportReport = client.agentImport(fileText)
 }

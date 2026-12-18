@@ -40,6 +40,9 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import java.util.concurrent.Executors
 
+/** Milliseconds as seconds for a settings field: "1.5". */
+internal fun formatSeconds(ms: Int): String = if (ms % 1000 == 0) (ms / 1000).toString() else "%.1f".format(java.util.Locale.ROOT, ms / 1000.0)
+
 /**
  * The app's screen, opened from the launcher and by the keyboard when
  * something needs fixing.
@@ -161,6 +164,33 @@ class SettingsActivity : Activity() {
         live.isChecked = prefs.liveText
         live.setOnCheckedChangeListener { _, checked -> prefs.liveText = checked }
 
+        val handsFree = findViewById<Switch>(R.id.switch_hands_free)
+        handsFree.isChecked = prefs.handsFree
+        handsFree.setOnCheckedChangeListener { _, checked -> prefs.handsFree = checked }
+
+        val pauseEnd = findViewById<Switch>(R.id.switch_hands_free_pause)
+        val pause = findViewById<EditText>(R.id.edit_hands_free_pause)
+        pauseEnd.isChecked = prefs.handsFreePauseEnd
+        pause.isEnabled = prefs.handsFreePauseEnd
+        pause.setText(formatSeconds(prefs.handsFreePauseMs))
+        pauseEnd.setOnCheckedChangeListener { _, checked ->
+            prefs.handsFreePauseEnd = checked
+            pause.isEnabled = checked
+        }
+        pause.setOnFocusChangeListener { _, focused ->
+            if (focused) return@setOnFocusChangeListener
+            val secs = pause.text.toString().replace(',', '.').toDoubleOrNull()
+            if (secs != null) prefs.handsFreePauseMs = (secs * 1000).toInt()
+            pause.setText(formatSeconds(prefs.handsFreePauseMs))
+        }
+
+        val echo = findViewById<Switch>(R.id.switch_hands_free_echo)
+        echo.isChecked = prefs.handsFreeEchoCancel
+        echo.setOnCheckedChangeListener { _, checked -> prefs.handsFreeEchoCancel = checked }
+        if (!android.media.audiofx.AcousticEchoCanceler.isAvailable()) {
+            findViewById<TextView>(R.id.hands_free_echo_note).setText(R.string.hands_free_echo_missing)
+        }
+
         val language = findViewById<EditText>(R.id.edit_language)
         language.setText(prefs.language)
         language.setOnFocusChangeListener { _, focused -> if (!focused) prefs.language = language.text.toString() }
@@ -186,7 +216,7 @@ class SettingsActivity : Activity() {
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
         replyVoice = ReplyVoiceSection(this, prefs, network)
         phoneVoice = PhoneVoiceSection(this, prefs, network)
-        agent = AgentSection(this, prefs, network, ::offerSetup)
+        agent = AgentSection(this, prefs, network, ::offerSetup) { show(Page.ACCOUNT) }
         account = AccountSection(this, prefs, ::onAccountChanged)
         UpdateSection(this, prefs, network)
         onDevice = OnDeviceSection(this, prefs)
@@ -332,6 +362,7 @@ class SettingsActivity : Activity() {
             ),
         ).joinToString(" · ")
         Page.AGENT -> when {
+            !prefs.agentUnlocked -> getString(R.string.sum_agent_locked)
             !prefs.agentEnabled -> getString(R.string.sum_off)
             prefs.agentHosted -> getString(R.string.sum_agent_hosted, prefs.hostedName)
             prefs.agentName.isNotEmpty() -> getString(R.string.sum_agent_server, prefs.agentName)
@@ -347,7 +378,7 @@ class SettingsActivity : Activity() {
             }
         }
         Page.MODEL_TEST -> getString(R.string.sum_model_test)
-        Page.ASSISTANT -> getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
+        Page.ASSISTANT -> if (!prefs.agentUnlocked) getString(R.string.sum_agent_locked) else getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
         Page.UPDATES -> when {
             prefs.updateAvailable.isNotEmpty() -> getString(R.string.sum_updates_available, prefs.updateAvailable)
             prefs.autoUpdateCheck -> getString(R.string.sum_updates_auto, Updater.currentVersion(this))
@@ -440,6 +471,14 @@ class SettingsActivity : Activity() {
         account.resume()
         onDevice.attach(true)
         reminders()
+        showHandsFree()
+    }
+
+    /** Hands-free needs a model on the phone to hear "send"; without one the switch says so. */
+    private fun showHandsFree() {
+        val ready = LocalEngine.supported && LocalModels.ALL.any { ModelStore.ready(this, it) }
+        findViewById<Switch>(R.id.switch_hands_free).isEnabled = ready
+        findViewById<TextView>(R.id.hands_free_note).setText(if (ready) R.string.hands_free_note else R.string.hands_free_needs_model)
     }
 
     /**
@@ -448,7 +487,7 @@ class SettingsActivity : Activity() {
      */
     private fun reminders() {
         val p = Prefs(this)
-        if (!p.agentEnabled) return
+        if (!p.agentOn) return
         ReminderAlarms.sync(this)
         val store = getSharedPreferences("reminder_alarms", MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ReminderAlarms.allowed(this) &&

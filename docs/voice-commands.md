@@ -43,6 +43,84 @@ crates/voxctrl-commands  ──(git, pinned)──▶ build/voxctrl-commands
   dictation is ordinary dictation: nothing goes to the agent unless the mic
   is held or the keyboard is in agent mode.
 
+## Hands-free: "send"
+
+With **Keep listening after "send"** on (Settings → Dictation, off by
+default), a tap recording no longer has to end for its words to be typed. Say
+something, pause, say "send" on its own, and pause again: what you said up to
+"send" is typed (or goes to the agent, if it starts "Hey Carl") and the mic
+stays on for the next part. Tap the mic to stop; what is left is typed
+without saying "send". After three minutes with nothing said the recording
+stops by itself.
+
+"Send" must never fire where it isn't meant as the command, so six checks
+all have to pass, and when any fails the words are kept and typed with the
+next part:
+
+1. **An island of sound.** The audio holds a short burst (0.2 to 1.0 s) with
+   at least 0.35 s of quiet before it and 0.7 s after, and something said
+   before it in the same part. Speaking again inside the 0.7 s cancels it;
+   the bar shows "Sending…" in that window.
+2. **The island alone says "send".** The burst is transcribed **on the
+   phone** with an On this phone model and must be exactly the word. This is
+   why the switch needs a downloaded model; nothing extra leaves the phone.
+3. **Something comes before it.** A "send" said again on its own after a
+   part went has nothing to send and is dropped, not typed.
+4. **No dangling word before it** ("I will send", "the big send", "if you
+   send", "did u send", "pls send", a comma or "um" before it).
+5. **No quoting word** in the four words before it, in its own sentence
+   ("say send", "the word send", quote marks; "Write to my notes. Send." does
+   send).
+6. **The part's own transcript agrees**: the part, transcribed where
+   dictation already goes (once, as usual), ends with "send" and passes 3 to 5.
+
+These rules are VoxCtrl's shared code, like the rest of this page:
+`crates/voxctrl-commands/src/segment_end.rs` (`EndPhrases`, `end_part`,
+`join_parts`) decides what a part's transcript means, and
+`crates/voxctrl-segments` (`Segmenter`, `InOrder`) finds the islands and
+cuts the parts and keeps them in order. `native/voxcommands/src/hands_free.rs`
+exports them and `core/.../HandsFree.kt` wraps them; `HandsFreeTest` runs the
+whole corpus (`crates/voxctrl-commands/tests/hands_free_corpus.txt`, hundreds
+of sentences that must never send and the ones that must) through the JNI
+layer.
+
+Not hands-free: holding the mic for the agent, a reply in the agent's reply
+window, and the phone-assistant sheet. A part that fails to transcribe stops
+the recording and says why.
+
+### Talking with the agent hands-free
+
+One tap can hold a whole conversation with the agent (0.32.0, the same as
+VoxCtrl 1.0.42 on the desktop). Once a part of a hands-free recording goes to
+the agent ("Hey Carl, what's on tomorrow? Send."), the rest of the recording
+is a conversation: the bar shows the agent as the target, each reply is heard
+with the mic still on, and what is said next goes to the agent without its
+name, even while it is still working or speaking.
+
+- **Ending a turn.** "Send", as always. With **End my turn after a pause** on
+  (Settings → Dictation, off by default), a pause of 0.5 to 5 s (1.5 by
+  default) after something was said ends the turn too; a "send" said before
+  it is taken off. Only in a conversation.
+- **Ending the conversation.** "We're done", "goodbye", "that's all, thanks"
+  said as the whole turn (or "Hey Carl, we're done") end it and stop the mic;
+  anything still being said is dropped. "Stop" or "be quiet" on its own stops
+  the reply. Tapping the mic stops the recording as usual, and its last part
+  still goes to the agent.
+- **The agent's voice.** With **Let me talk over the agent** on (the
+  default), the conversation is recorded from the microphone Android uses for
+  calls (`VOICE_COMMUNICATION`) with the phone's echo canceller
+  (`AcousticEchoCanceler`), so the reply is taken out of the mic. Talking over
+  a reply for about 0.4 s stops it, and the rest of it isn't spoken. Off, or
+  on a phone without an echo canceller, the mic records silence while the
+  agent speaks, so the reply is never transcribed as your next turn.
+
+The rules are shared with the desktop: `Segmenter.set_pause_end`,
+`hear_over_reply` and their `paused` and `interrupt` events in
+`voxctrl-segments`, and `parse_conversation_turn` in `voxctrl-commands`
+(JNI: `nSegmenterSetPauseEnd`, `nSegmenterHearOverReply`,
+`nConversationTurn`). Nothing new leaves the phone: the echo canceller is the
+phone's own, and parts go where dictation already goes.
+
 ## The agent's name
 
 The name comes from the agent: the VoxCtrl server's agent name, or for a

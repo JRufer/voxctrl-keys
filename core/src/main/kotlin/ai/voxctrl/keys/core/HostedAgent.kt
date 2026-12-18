@@ -149,6 +149,10 @@ class HostedAgent(
 
     override fun saveSoul(text: String, maxChars: Int): AgentSoul = client.saveSoul(text, maxChars)
 
+    override fun memory(): AgentMemory = client.memory()
+
+    override fun saveMemory(text: String, maxChars: Int): AgentMemory = client.saveMemory(text, maxChars)
+
     override fun skills(): SkillList = client.skills()
 
     override fun skill(id: String): SkillText = client.skill(id)
@@ -157,6 +161,10 @@ class HostedAgent(
         client.saveSkill(id, skillMd, expectedVersion)
 
     override fun deleteSkill(id: String) = client.deleteSkill(id)
+
+    override fun exportAll(): String = client.exportAll()
+
+    override fun importAll(fileText: String): ImportReport = client.importAll(fileText)
 
     private fun keyRefused(e: ServerException) = ServerException(
         Failure.UNAUTHORIZED,

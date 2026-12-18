@@ -4,6 +4,7 @@ import ai.voxctrl.keys.core.AccountInfo
 import ai.voxctrl.keys.core.AgentBackend
 import ai.voxctrl.keys.core.BarLayout
 import ai.voxctrl.keys.core.Endpoint
+import ai.voxctrl.keys.core.HandsFree
 import ai.voxctrl.keys.core.HostedAgent
 import ai.voxctrl.keys.core.HostedSettings
 import ai.voxctrl.keys.core.LocalTarget
@@ -72,6 +73,48 @@ class Prefs(context: Context) {
     var liveText: Boolean
         get() = prefs.getBoolean(LIVE_TEXT, true)
         set(value) = prefs.edit().putBoolean(LIVE_TEXT, value).apply()
+
+    /**
+     * Hands-free mode (Settings → Dictation, "Keep listening after "send""):
+     * a tap recording keeps going after a lone "send", which delivers what was
+     * said so far. Off by default. See docs/voice-commands.md.
+     */
+    var handsFree: Boolean
+        get() = prefs.getBoolean(HANDS_FREE, false)
+        set(value) = prefs.edit().putBoolean(HANDS_FREE, value).apply()
+
+    /** The end phrases, one per line. Only "send" is offered for now. */
+    val handsFreePhrases: List<String>
+        get() = (prefs.getString(HANDS_FREE_PHRASES, null) ?: HandsFree.DEFAULT_PHRASE)
+            .lines().map { it.trim() }.filter { it.isNotEmpty() }
+            .ifEmpty { listOf(HandsFree.DEFAULT_PHRASE) }
+
+    /** A hands-free recording stops after this many seconds without speech. */
+    val handsFreeIdleSecs: Int
+        get() = prefs.getInt(HANDS_FREE_IDLE_SECS, HandsFree.DEFAULT_IDLE_SECS).coerceAtLeast(10)
+
+    /**
+     * In a hands-free conversation with the agent, a pause of [handsFreePauseMs]
+     * ends the turn as "send" does. Off by default. See docs/voice-commands.md
+     * "Talking with the agent hands-free".
+     */
+    var handsFreePauseEnd: Boolean
+        get() = prefs.getBoolean(HANDS_FREE_PAUSE_END, false)
+        set(value) = prefs.edit().putBoolean(HANDS_FREE_PAUSE_END, value).apply()
+
+    /** That pause, in milliseconds, kept to 0.5 to 5 s. */
+    var handsFreePauseMs: Int
+        get() = prefs.getInt(HANDS_FREE_PAUSE_MS, HandsFree.DEFAULT_PAUSE_MS).coerceIn(500, 5000)
+        set(value) = prefs.edit().putInt(HANDS_FREE_PAUSE_MS, value.coerceIn(500, 5000)).apply()
+
+    /**
+     * In a hands-free conversation, record through the phone's echo canceller
+     * (the call microphone), so talking over a reply stops it. On by default;
+     * off, or where the phone has none, the microphone is muted while the agent speaks.
+     */
+    var handsFreeEchoCancel: Boolean
+        get() = prefs.getBoolean(HANDS_FREE_ECHO_CANCEL, true)
+        set(value) = prefs.edit().putBoolean(HANDS_FREE_ECHO_CANCEL, value).apply()
 
     /** A language code for the server, or empty for the server's own setting. */
     var language: String
@@ -194,7 +237,7 @@ class Prefs(context: Context) {
         get() = if (agentHosted) hostedEndpoint.isNotBlank() else agentConfig().configured
 
     /**
-     * Where agent turns go, as chosen in Settings → AI agent. [source] is
+     * Where agent turns go, as chosen in Settings → Vox AI Agent. [source] is
      * `keys` or `assistant`. Speech for the replies comes from the VoxCtrl
      * server either way ([agentConfig]).
      */
@@ -288,7 +331,13 @@ class Prefs(context: Context) {
      * the agent: with nothing set up (say, signed out and dictating on the
      * phone) a name left over from before would otherwise keep the agent on.
      */
-    val agentUsable: Boolean get() = agentEnabled && agentConfigured && agentName.isNotEmpty()
+    val agentUsable: Boolean get() = agentOn && agentConfigured && agentName.isNotEmpty()
+
+    /** Signed in as a subscriber: the AI agent may be used at all ([AccountRules.agentUnlocked]). */
+    val agentUnlocked: Boolean get() = ai.voxctrl.keys.core.AccountRules.agentUnlocked(signedIn, accountInfo)
+
+    /** Agent commands are switched on and the agent is unlocked. */
+    val agentOn: Boolean get() = agentEnabled && agentUnlocked
 
     /** Seconds after a reply in which the next dictation goes back to the agent; 0 = off. */
     var replyWindowSecs: Int
@@ -507,6 +556,12 @@ class Prefs(context: Context) {
         private const val FINGERPRINT = "fingerprint"
         private const val API_KEY = "api_key_sealed"
         private const val LIVE_TEXT = "live_text"
+        private const val HANDS_FREE = "hands_free"
+        private const val HANDS_FREE_PHRASES = "hands_free_phrases"
+        private const val HANDS_FREE_IDLE_SECS = "hands_free_idle_secs"
+        private const val HANDS_FREE_PAUSE_END = "hands_free_pause_end"
+        private const val HANDS_FREE_PAUSE_MS = "hands_free_pause_ms"
+        private const val HANDS_FREE_ECHO_CANCEL = "hands_free_echo_cancel"
         private const val LANGUAGE = "language"
         private const val VOCABULARY = "vocabulary"
         private const val PILL_POSITION = "pill_position"

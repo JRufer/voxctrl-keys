@@ -97,6 +97,23 @@ object LocalEngine {
      */
     fun transcribe(pcm: FloatArray, language: String?): String = lock.withLock { runLocked(pcm, language) }
 
+    /**
+     * Hands-free mode's island (a second or so that may be "send"): as
+     * [transcribe], but a live clip in progress is stopped rather than waited
+     * for, because a skipped island would be a missed "send".
+     */
+    fun transcribeIsland(pcm: FloatArray, language: String?): String {
+        if (!lock.tryLock()) {
+            abort()
+            lock.lock()
+        }
+        return try {
+            runLocked(pcm, language)
+        } finally {
+            lock.unlock()
+        }
+    }
+
     /** As [transcribe], but null at once if the engine is busy or the wait passes [waitMs]. */
     fun tryTranscribe(pcm: FloatArray, language: String?, waitMs: Long = 0): String? {
         if (!lock.tryLock(waitMs, TimeUnit.MILLISECONDS)) return null

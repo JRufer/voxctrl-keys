@@ -1,9 +1,12 @@
 package ai.voxctrl.keys
 
+import ai.voxctrl.keys.core.AgentCommand
+import ai.voxctrl.keys.core.AudioFeed
 import ai.voxctrl.keys.core.Compatibility
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.Failure
 import ai.voxctrl.keys.core.FieldText
+import ai.voxctrl.keys.core.HandsFree
 import ai.voxctrl.keys.core.KeyboardLayout
 import ai.voxctrl.keys.core.LiveClips
 import ai.voxctrl.keys.core.LiveTranscript
@@ -12,6 +15,7 @@ import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.Misspellings
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
+import ai.voxctrl.keys.core.Streamed
 import ai.voxctrl.keys.core.TextJoiner
 import ai.voxctrl.keys.core.Typist
 import ai.voxctrl.keys.core.Wav
@@ -74,6 +78,29 @@ class VoxKeyboardService : InputMethodService() {
      */
     private val local: ExecutorService = Executors.newSingleThreadExecutor()
 
+    /**
+     * A dictation streamed to the server while it is recorded holds its
+     * connection open for as long as the user talks, so it has threads of
+     * its own: nothing else waits behind it, and one being given up never
+     * holds up the next.
+     */
+    private val dictationNetwork: ExecutorService = Executors.newCachedThreadPool()
+
+    /**
+     * The dictation in progress, when it is being sent to the server as it
+     * is recorded (docs/protocol.md, "Streamed dictation"), so a server that
+     * isolates the voice does so while the user speaks.
+     */
+    private var streaming: StreamedDictation? = null
+
+    private class StreamedDictation(val session: Int, val feed: AudioFeed) {
+        /** The finished recording, for sending whole if the stream doesn't work out. */
+        var wav: ByteArray? = null
+
+        /** What the upload came back with while the user was still talking. */
+        var early: Any? = null
+    }
+
     private var bar: KeyboardBar? = null
     private var foldWatcher: FoldWatcher? = null
     private var state: BarState = BarState.Setup
@@ -115,6 +142,40 @@ class VoxKeyboardService : InputMethodService() {
      */
     private var heldDictation = false
 
+    /**
+     * Hands-free mode (Settings → Dictation, "Keep listening after "send""):
+     * set while a tap recording keeps listening after a lone "send". Each
+     * part is cut by the shared rules ([HandsFree]), transcribed where
+     * dictation goes, and handed on in order: typed or sent to the agent when
+     * it ended with "send" as the command, carried to the next part when not.
+     */
+    private var handsFree: HandsFree? = null
+
+    /** The on-device model that hears the islands; never the server. */
+    private var islandModel: LocalModel? = null
+    private var partsSent = 0
+    /** The index of the last part, once the recording has stopped; -1 before. */
+    private var lastPart = -1
+    private var carried = ""
+    private val partResults = HashMap<Int, PartResult>()
+
+    /**
+     * True once a part of this hands-free recording has gone to the agent:
+     * the rest of the recording is a conversation with it. Later parts go to
+     * the agent without its name, a pause can end a turn, and the mic is
+     * echo-cancelled or muted while a reply plays. See docs/voice-commands.md
+     * "Talking with the agent hands-free".
+     */
+    private var conversing = false
+
+    /** The parts a pause ended (in a conversation): delivered whatever they end with. */
+    private val pauseParts = HashSet<Int>()
+
+    private sealed class PartResult {
+        data class Text(val text: String) : PartResult()
+        data class Failed(val state: BarState) : PartResult()
+    }
+
     /** Types for the typing keyboard; see [Typist]. Its word list arrives from a background read. */
     private val typist = Typist(null, FieldEditor())
 
@@ -140,7 +201,7 @@ class VoxKeyboardService : InputMethodService() {
             AgentConversation(this, prefs, AgentConversation.SOURCE_KEYS, ::onAgentState, TextField(), ::onAgentTyped)
         haptics = Haptics(this, prefs)
         // Reminders set from another device get their alarms here too.
-        if (prefs.agentEnabled) ReminderAlarms.sync(this)
+        if (prefs.agentOn) ReminderAlarms.sync(this)
         typist.onChange = { bar?.refreshTyping() }
         // About 50,000 words, 140,000 pairs and 41,000 misspellings: read off the main thread so the keyboard appears at once.
         Thread({
@@ -262,6 +323,7 @@ class VoxKeyboardService : InputMethodService() {
         foldWatcher?.stop()
         network.shutdownNow()
         liveNetwork.shutdownNow()
+        dictationNetwork.shutdownNow()
         local.shutdownNow()
         Thread { LocalEngine.release() }.start()
         super.onDestroy()
@@ -527,8 +589,16 @@ class VoxKeyboardService : InputMethodService() {
         // say, and the mic would record the reply.
         conversation.silence()
         val session = ++generation
+        endHandsFree()
+        dropStream()
+        // A dictation for the server goes to it as it is recorded; the
+        // recorder hands each chunk over on its own thread, in order.
+        val feed = if (onPhone == null) AudioFeed() else null
         val started = Recorder(
-            onChunk = { total, level -> main.post { onChunk(session, total, level) } },
+            onChunk = { total, level, chunk ->
+                feed?.push(chunk)
+                main.post { onChunk(session, total, level, chunk) }
+            },
             onLimit = { main.post { if (session == generation && state is BarState.Listening) finishListening() } },
         )
         if (!started.start()) {
@@ -556,9 +626,97 @@ class VoxKeyboardService : InputMethodService() {
         show(BarState.Listening(if (replyDictation) agentName() else null))
         // Load the phone's model while the user speaks; usually already loaded.
         if (onPhone != null) preload(onPhone)
+        // Hands-free: a tap recording that isn't for the agent, with a model
+        // on the phone to hear "send" (it is never listened for on a server).
+        val hearing = if (prefs.handsFree && !held && !replyDictation) handsFreeModel() else null
+        if (hearing != null) {
+            handsFree = HandsFree.start(prefs.handsFreeIdleSecs, prefs.handsFreePhrases)
+            if (handsFree != null) {
+                islandModel = hearing
+                if (hearing != onPhone) preload(hearing)
+            }
+        }
+        // Hands-free sends a recording in parts, each once it is cut, so it is not streamed.
+        if (feed != null) {
+            if (handsFree == null) streamDictation(session, feed) else feed.abort()
+        }
     }
 
-    private fun onChunk(session: Int, totalSamples: Int, level: Float) {
+    /** Starts sending the dictation being recorded to the server; see [StreamedDictation]. */
+    private fun streamDictation(session: Int, feed: AudioFeed) {
+        val dictation = StreamedDictation(session, feed)
+        streaming = dictation
+        val client = ServerClient(prefs.serverConfig(), readTimeoutMs = ServerClient.DICTATION_READ_TIMEOUT_MS)
+        val prompt = prefs.dictationPrompt
+        val language = prefs.language
+        dictationNetwork.execute {
+            val outcome: Any = try {
+                client.transcribeStreaming(feed, prompt, language)
+            } catch (e: ServerException) {
+                e
+            } catch (e: Exception) {
+                ServerException(Failure.SERVER_ERROR, e.message ?: "", e)
+            }
+            main.post { streamDone(dictation, outcome) }
+        }
+    }
+
+    /** The streamed upload came back, before or after the recording ended. */
+    private fun streamDone(dictation: StreamedDictation, outcome: Any) {
+        if (streaming !== dictation || dictation.session != generation) return
+        val wav = dictation.wav
+        if (wav == null) {
+            // Still recording (a broken connection, say): settled when it
+            // ends. The rest of the recording is not queued for it meanwhile.
+            dictation.early = outcome
+            dictation.feed.abort()
+            return
+        }
+        streaming = null
+        streamSettled(wav, outcome)
+    }
+
+    private fun streamSettled(wav: ByteArray, outcome: Any) {
+        when {
+            outcome is Streamed.Text -> onTranscribed(outcome.text)
+            // The server would not take a stream, or the stream broke: the
+            // finished recording goes whole, as it always did, with Retry if
+            // the server can't be reached at all.
+            outcome is Streamed.Refused -> upload(wav)
+            outcome is ServerException && outcome.failure == Failure.UNREACHABLE -> upload(wav)
+            else -> uploaded(wav, outcome)
+        }
+    }
+
+    /** Stops sending a streamed dictation that will not be needed. */
+    private fun dropStream() {
+        streaming?.feed?.abort()
+        streaming = null
+    }
+
+    /**
+     * The recording ended and its stream is finishing: if the upload makes
+     * no progress (the network went away), it is given up and the recording
+     * sent whole, which says plainly if the server can't be reached.
+     */
+    private fun watchStream(dictation: StreamedDictation) {
+        main.postDelayed({
+            if (streaming !== dictation) return@postDelayed
+            if (dictation.feed.stalled()) dictation.feed.abort() else if (!dictation.feed.sent) watchStream(dictation)
+        }, STREAM_CHECK_MS)
+    }
+
+    /**
+     * The model that hears hands-free islands: the On this phone model if
+     * dictation uses it, else the first downloaded one. Null when the phone
+     * can't run one or none is downloaded; then a recording isn't hands-free.
+     */
+    private fun handsFreeModel(): LocalModel? {
+        if (!LocalEngine.supported) return null
+        return localModel() ?: LocalModels.ALL.firstOrNull { ModelStore.ready(this, it) }
+    }
+
+    private fun onChunk(session: Int, totalSamples: Int, level: Float, chunk: ShortArray) {
         if (session != generation || state !is BarState.Listening) return
         bar?.pushLevel(level)
         bar?.setSeconds(totalSamples / Wav.SAMPLE_RATE)
@@ -566,6 +724,268 @@ class VoxKeyboardService : InputMethodService() {
         if (prefs.liveText && !replyDictation && LiveClips.shouldSend(totalSamples, lastLiveSamples, liveInFlight)) {
             sendLiveClip(session, totalSamples)
         }
+        val hf = handsFree ?: return
+        // A reply being read aloud must not be heard as the user. In a
+        // conversation the phone's echo canceller may take it out of the mic,
+        // and then the user can still be heard, to talk over it; without one,
+        // the mic records silence while it plays.
+        val speaking = prefs.agentUsable && conversation.speaking
+        val rec = recorder
+        if (conversing && rec != null && rec.echoCancelled) {
+            rec.muted = false
+            hf.hearOverReply(speaking)
+            if (!speaking) hf.mute(false)
+        } else {
+            rec?.muted = conversing && speaking
+            hf.hearOverReply(false)
+            hf.mute(speaking)
+        }
+        for (event in hf.push(chunk)) onHandsFree(session, hf, event)
+    }
+
+    // ── Hands-free ────────────────────────────────────────────────────────────
+
+    private fun onHandsFree(session: Int, hf: HandsFree, event: HandsFree.Event) {
+        if (session != generation || handsFree !== hf) return
+        when (event) {
+            is HandsFree.Event.Candidate -> hearIsland(session, hf, event)
+            is HandsFree.Event.Withdrawn -> bar?.setSending(false)
+            is HandsFree.Event.Cut -> cutPart(session, event.partEnd)
+            is HandsFree.Event.Paused -> cutPart(session, event.partEnd, byPause = true)
+            // The user talked over the reply: nothing more of it is spoken; what they say is their next turn.
+            HandsFree.Event.Interrupt -> conversation.silence()
+            HandsFree.Event.Idle -> if (state is BarState.Listening) finishListening()
+        }
+    }
+
+    /** Transcribes the island on the phone, and only there, to hear whether it said "send". */
+    private fun hearIsland(session: Int, hf: HandsFree, candidate: HandsFree.Event.Candidate) {
+        val model = islandModel ?: return
+        val pcm = recorder?.snapshotRange(candidate.islandStart, candidate.islandEnd) ?: return
+        val file = ModelStore.file(this, model)
+        val threads = prefs.localThreads
+        val language = prefs.language
+        local.execute {
+            val heard = try {
+                LocalEngine.load(model, file, threads)
+                HandsFree.isIsland(LocalEngine.transcribeIsland(Wav.toFloats(pcm), language), hf.phrases)
+            } catch (_: Throwable) {
+                false
+            }
+            main.post {
+                if (session != generation || handsFree !== hf) return@post
+                // Speaking now still cancels it: the bar says so until the pause has lasted.
+                if (heard && state is BarState.Listening) bar?.setSending(true)
+                hf.islandHeard(candidate.id, heard)?.let { onHandsFree(session, hf, it) }
+            }
+        }
+    }
+
+    /**
+     * "send" was heard and the pause lasted, or ([byPause]) a conversation
+     * turn ended with a pause: what was said since the last cut goes as one dictation.
+     */
+    private fun cutPart(session: Int, partEnd: Int, byPause: Boolean = false) {
+        val recording = recorder ?: return
+        bar?.setSending(false)
+        val pcm = recording.takeUntil(partEnd)
+        // Live text starts again with the next part.
+        liveTranscript = LiveTranscript()
+        lastLiveSamples = 0
+        val index = partsSent++
+        if (byPause) pauseParts += index
+        sendPart(session, index, pcm)
+    }
+
+    /** Transcribes part [index] where dictation goes: on the phone, or the server or account service. */
+    private fun sendPart(session: Int, index: Int, pcm: ShortArray) {
+        val onPhone = localModel()
+        if (onPhone != null) {
+            val file = ModelStore.file(this, onPhone)
+            val threads = prefs.localThreads
+            val language = prefs.language
+            local.execute {
+                val outcome: Any = try {
+                    LocalEngine.load(onPhone, file, threads)
+                    LocalEngine.transcribe(Wav.toFloats(pcm), language)
+                } catch (e: Throwable) {
+                    e
+                }
+                main.post {
+                    if (session != generation) return@post
+                    partDone(index, if (outcome is String) PartResult.Text(outcome) else PartResult.Failed(BarState.Problem(getString(R.string.local_failed))))
+                }
+            }
+            return
+        }
+        val wav = Wav.encode(pcm)
+        val client = ServerClient(prefs.serverConfig(), readTimeoutMs = ServerClient.DICTATION_READ_TIMEOUT_MS)
+        val prompt = prefs.dictationPrompt
+        val language = prefs.language
+        network.execute {
+            val outcome: Any = try {
+                client.transcribe(wav, prompt, language)
+            } catch (e: ServerException) {
+                e
+            } catch (e: Exception) {
+                ServerException(Failure.SERVER_ERROR, e.message ?: "", e)
+            }
+            main.post {
+                if (session != generation) return@post
+                val result = when {
+                    outcome is String -> PartResult.Text(outcome)
+                    outcome is ServerException && outcome.failure == Failure.UNREACHABLE ->
+                        PartResult.Failed(BarState.Unreachable(serverName(), holdsAudio = false))
+                    outcome is ServerException -> PartResult.Failed(problemFor(outcome))
+                    else -> PartResult.Failed(BarState.Problem(getString(R.string.local_failed)))
+                }
+                partDone(index, result)
+            }
+        }
+    }
+
+    /** Part [index] has its transcript: hand on every part now ready, in the order they were said. */
+    private fun partDone(index: Int, result: PartResult) {
+        val hf = handsFree ?: return
+        partResults[index] = result
+        for (ready in hf.ready(index)) {
+            val part = partResults.remove(ready) ?: continue
+            val last = ready == lastPart
+            when (part) {
+                is PartResult.Failed -> {
+                    // A part that wasn't transcribed: say so, and stop listening.
+                    generation++
+                    recorder?.stop()
+                    recorder = null
+                    endHandsFree()
+                    currentInputConnection?.finishComposingText()
+                    show(part.state)
+                    return
+                }
+                is PartResult.Text -> if (last) {
+                    val text = HandsFree.joinParts(carried, part.text)
+                    val wasConversing = conversing
+                    endHandsFree()
+                    if (text.isEmpty()) {
+                        clearComposing()
+                        show(restingState())
+                    } else if (wasConversing && prefs.agentUsable) {
+                        // The last turn of a conversation is the agent's too.
+                        if (!conversationTurn(text)) conversation.handleTranscript(text, true)
+                        clearComposing()
+                        show(restingState())
+                    } else {
+                        onTranscribed(text)
+                    }
+                    return
+                } else if (pauseParts.remove(ready)) {
+                    // A pause ended the turn: it goes whatever it ends with, a "send" taken off.
+                    val text = when (val end = hf.end(carried, part.text)) {
+                        is HandsFree.PartEnd.Send -> end.text
+                        is HandsFree.PartEnd.Carry -> end.carry
+                    }
+                    carried = ""
+                    deliverPart(text)
+                } else {
+                    when (val end = hf.end(carried, part.text)) {
+                        is HandsFree.PartEnd.Send -> {
+                            carried = ""
+                            deliverPart(end.text)
+                        }
+                        is HandsFree.PartEnd.Carry -> carried = end.carry
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * A part that ended with "send" (or a pause, in a conversation): typed,
+     * or sent to the agent when it says "Hey Carl, …" or the recording is a
+     * conversation with it. The mic stays on.
+     */
+    private fun deliverPart(text: String) {
+        if (text.isEmpty() || handsFree == null) return
+        if (conversing && prefs.agentUsable) {
+            clearComposing()
+            if (conversationTurn(text)) return
+            val ends = AgentCommand.parse(text, agentName(), prefs.agentAlsoHeard) is AgentCommand.End
+            conversation.handleTranscript(text, true)
+            if (ends) stopConversation()
+            return
+        }
+        if (prefs.agentUsable && conversation.handleTranscript(text, false, false)) {
+            clearComposing()
+            if (AgentCommand.parse(text, agentName(), prefs.agentAlsoHeard) !is AgentCommand.End) startConversation()
+            return
+        }
+        currentInputConnection?.commitText(TextJoiner.join(textBefore, text), 1)
+        textBefore = text.takeLast(1)
+    }
+
+    /**
+     * A conversation turn said without the agent's name that ends the
+     * conversation ("we're done") or stops the reply ("stop"); true when it
+     * was one and has been dealt with. A yes or no to an approval comes first.
+     */
+    private fun conversationTurn(text: String): Boolean {
+        if (conversation.approvalPending) return false
+        return when (HandsFree.conversationTurn(text)) {
+            HandsFree.ConversationTurn.END -> {
+                conversation.end()
+                stopConversation()
+                true
+            }
+            HandsFree.ConversationTurn.STOP -> {
+                conversation.stop()
+                true
+            }
+            null -> false
+        }
+    }
+
+    /** Something said in this hands-free recording went to the agent: the rest of it is a conversation. */
+    private fun startConversation() {
+        val hf = handsFree ?: return
+        if (conversing) return
+        conversing = true
+        hf.setPauseEnd(if (prefs.handsFreePauseEnd) prefs.handsFreePauseMs else 0)
+        recorder?.echoCancelWanted = prefs.handsFreeEchoCancel
+        if (state is BarState.Listening) show(BarState.Listening(agentName()))
+    }
+
+    /** "We're done": the conversation is over, and so is the recording. What is left of it is dropped. */
+    private fun stopConversation() {
+        if (handsFree == null) return
+        generation++
+        recorder?.stop()
+        recorder = null
+        endHandsFree()
+        clearComposing()
+        show(restingState())
+    }
+
+    /** The recording stopped: the rest is the last part, delivered with what was carried, no "send" needed. */
+    private fun finishHandsFree(recording: Recorder) {
+        bar?.setSending(false)
+        val pcm = recording.takeAll()
+        val index = partsSent++
+        lastPart = index
+        show(BarState.Finishing)
+        if (pcm.size < MIN_SAMPLES) partDone(index, PartResult.Text("")) else sendPart(generation, index, pcm)
+    }
+
+    private fun endHandsFree() {
+        handsFree?.close()
+        handsFree = null
+        islandModel = null
+        partsSent = 0
+        lastPart = -1
+        carried = ""
+        partResults.clear()
+        conversing = false
+        pauseParts.clear()
+        bar?.setSending(false)
     }
 
     /**
@@ -611,8 +1031,13 @@ class VoxKeyboardService : InputMethodService() {
         val recording = recorder ?: return
         recording.stop()
         recorder = null
+        if (handsFree != null) {
+            finishHandsFree(recording)
+            return
+        }
         if (recording.samples < MIN_SAMPLES) {
             // A slip of the thumb, not a dictation.
+            dropStream()
             clearComposing()
             endReplyDictation()
             show(restingState())
@@ -620,7 +1045,26 @@ class VoxKeyboardService : InputMethodService() {
         }
         show(BarState.Finishing)
         val onPhone = localModel()
-        if (onPhone != null) transcribeOnPhone(onPhone, recording.snapshotPcm()) else upload(recording.snapshotWav())
+        val dictation = streaming
+        when {
+            onPhone != null -> {
+                dropStream()
+                transcribeOnPhone(onPhone, recording.snapshotPcm())
+            }
+            dictation != null -> {
+                val wav = recording.snapshotWav()
+                dictation.wav = wav
+                val early = dictation.early
+                if (early != null) {
+                    streaming = null
+                    streamSettled(wav, early)
+                } else {
+                    dictation.feed.end()
+                    watchStream(dictation)
+                }
+            }
+            else -> upload(recording.snapshotWav())
+        }
     }
 
     // ── On this phone ─────────────────────────────────────────────────────────
@@ -699,33 +1143,38 @@ class VoxKeyboardService : InputMethodService() {
             }
             main.post {
                 if (session != generation) return@post
-                when {
-                    outcome is String -> onTranscribed(outcome)
-                    outcome is ServerException && outcome.failure == Failure.UNREACHABLE -> {
-                        // Keep the recording, and any live text on screen, for Retry.
-                        heldAudio = wav
-                        online = false
-                        show(BarState.Unreachable(serverName(), holdsAudio = true))
-                    }
-                    outcome is ServerException && outcome.failure == Failure.TIMEOUT -> {
-                        // The server is up but did not answer in time: keep the
-                        // recording for Retry, and say so rather than "Can't reach".
-                        heldAudio = wav
-                        show(BarState.Unreachable(serverName(), holdsAudio = true, label = getString(R.string.server_slow)))
-                    }
-                    outcome is ServerException && outcome.failure == Failure.BUSY -> {
-                        // Nothing was run: the same recording can go again in a
-                        // moment. The server is up, so this is not "offline".
-                        heldAudio = wav
-                        show(BarState.Unreachable(serverName(), holdsAudio = true, label = getString(R.string.server_busy)))
-                    }
-                    outcome is ServerException -> {
-                        heldAudio = null
-                        // Whatever live text is showing stays, as ordinary text.
-                        currentInputConnection?.finishComposingText()
-                        show(problemFor(outcome))
-                    }
-                }
+                uploaded(wav, outcome)
+            }
+        }
+    }
+
+    /** What sending [wav] came back with: the transcript, or the recording kept for Retry, or a problem. */
+    private fun uploaded(wav: ByteArray, outcome: Any) {
+        when {
+            outcome is String -> onTranscribed(outcome)
+            outcome is ServerException && outcome.failure == Failure.UNREACHABLE -> {
+                // Keep the recording, and any live text on screen, for Retry.
+                heldAudio = wav
+                online = false
+                show(BarState.Unreachable(serverName(), holdsAudio = true))
+            }
+            outcome is ServerException && outcome.failure == Failure.TIMEOUT -> {
+                // The server is up but did not answer in time: keep the
+                // recording for Retry, and say so rather than "Can't reach".
+                heldAudio = wav
+                show(BarState.Unreachable(serverName(), holdsAudio = true, label = getString(R.string.server_slow)))
+            }
+            outcome is ServerException && outcome.failure == Failure.BUSY -> {
+                // Nothing was run: the same recording can go again in a
+                // moment. The server is up, so this is not "offline".
+                heldAudio = wav
+                show(BarState.Unreachable(serverName(), holdsAudio = true, label = getString(R.string.server_busy)))
+            }
+            outcome is ServerException -> {
+                heldAudio = null
+                // Whatever live text is showing stays, as ordinary text.
+                currentInputConnection?.finishComposingText()
+                show(problemFor(outcome))
             }
         }
     }
@@ -764,6 +1213,8 @@ class VoxKeyboardService : InputMethodService() {
         generation++
         recorder?.stop()
         recorder = null
+        endHandsFree()
+        dropStream()
         heldAudio = null
         liveInFlight = false
         clearComposing()
@@ -781,6 +1232,9 @@ class VoxKeyboardService : InputMethodService() {
         generation++
         recorder?.stop()
         recorder = null
+        // A keyboard that isn't shown must not keep the mic open; parts on their way are dropped.
+        endHandsFree()
+        dropStream()
         heldAudio = null
         liveInFlight = false
         currentInputConnection?.finishComposingText()
@@ -865,7 +1319,7 @@ class VoxKeyboardService : InputMethodService() {
             // A hosted agent is asked directly, the server's agent only once the server answered.
             val agent = if (failure == null || prefs.agentHosted) {
                 try {
-                    if (prefs.agentConfigured) {
+                    if (prefs.agentUnlocked && prefs.agentConfigured) {
                         prefs.agentBackend(AgentConversation.SOURCE_KEYS, PROBE_READ_TIMEOUT_MS).status()
                     } else {
                         ai.voxctrl.keys.core.AgentStatus(false, "")
@@ -941,6 +1395,9 @@ class VoxKeyboardService : InputMethodService() {
     private companion object {
         /** Shorter than this is a mis-tap: a third of a second. */
         const val MIN_SAMPLES = Wav.SAMPLE_RATE / 3
+
+        /** How often a finished recording's stream is checked for progress; see [AudioFeed.stalled]. */
+        const val STREAM_CHECK_MS = 1_000L
         const val PROBE_INTERVAL_MS = 15_000L
         const val PROBE_READ_TIMEOUT_MS = 6_000
         const val NOTICE_MS = 1_600L

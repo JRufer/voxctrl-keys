@@ -117,6 +117,15 @@ data class AgentStatus(
 data class FieldContext(val text: String, val cursor: Int)
 
 /** What a turn's reply is for. A [Rewrite] carries the field's text. */
+/** What [ServerClient.transcribeStreaming] came back with. */
+sealed class Streamed {
+    /** The transcript, as [ServerClient.transcribe] returns it. */
+    data class Text(val text: String) : Streamed()
+
+    /** The server would not take a streamed upload: send the finished recording instead. */
+    object Refused : Streamed()
+}
+
 sealed class TurnDelivery {
     object Speak : TurnDelivery()
 
@@ -465,6 +474,71 @@ class ServerClient(
         val text = Json.parseObject(response.body)?.get("text") as? String
             ?: throw ServerException(Failure.SERVER_ERROR, "The server's answer was not a transcript.")
         return SoundTags.strip(text)
+    }
+
+    /**
+     * Transcribes a recording that is still being made, as [transcribe] does
+     * a finished one: the upload starts at once and sends each chunk of
+     * [feed] as it is recorded, with chunked transfer, so the server can work
+     * on the audio while the user speaks (a VoxCtrl server with voice
+     * isolation isolates it as it arrives, VoxCtrl 1.0.43). It returns once
+     * [feed] has ended and the server has answered.
+     *
+     * The WAV header cannot know the recording's length and says so as
+     * `0xFFFFFFFF`, as the desktop app's streamed upload does.
+     *
+     * [Streamed.Refused] means the server would not take a streamed upload
+     * (`streamRefused`): send the finished recording with [transcribe]
+     * instead. A stream that broke part way, or [AudioFeed.abort], fails as
+     * [Failure.UNREACHABLE].
+     */
+    fun transcribeStreaming(feed: AudioFeed, prompt: String? = null, language: String? = null): Streamed {
+        requireUsable()
+        val boundary = "voxctrlkeys" + java.lang.Long.toHexString(System.nanoTime())
+        val head = ByteArrayOutputStream(1024)
+        fun field(name: String, value: String) {
+            head.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
+        }
+        field("response_format", "json")
+        if (!prompt.isNullOrBlank()) field("prompt", prompt)
+        if (!language.isNullOrBlank()) field("language", language)
+        head.write(
+            ("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"dictation.wav\"\r\n" +
+                "Content-Type: audio/wav\r\n\r\n").toByteArray(),
+        )
+        head.write(Wav.streamingHeader())
+        val tail = "\r\n--$boundary--\r\n".toByteArray()
+
+        val response = exchange(
+            Endpoint.transcriptionUrl(config.endpoint),
+            method = "POST",
+            withKey = true,
+            contentType = "multipart/form-data; boundary=$boundary",
+            payload = null,
+            headers = emptyMap(),
+            accept = "application/json",
+            streamBody = { out ->
+                out.write(head.toByteArray())
+                out.flush()
+                while (true) {
+                    val chunk = feed.next() ?: break
+                    out.write(Wav.pcmBytes(chunk))
+                    out.flush()
+                }
+                out.write(tail)
+                out.flush()
+                feed.markSent()
+            },
+            onConnection = { connection -> feed.whenAborted { connection.disconnect() } },
+        ) { status, body, _ -> Response(status, String(body.readBytes(), Charsets.UTF_8)) }
+        if (feed.isAborted) throw ServerException(Failure.UNREACHABLE, "The upload was given up.")
+        if (response.status != 200) {
+            if (streamRefused(response.status)) return Streamed.Refused
+            throw errorFor(response)
+        }
+        val text = Json.parseObject(response.body)?.get("text") as? String
+            ?: throw ServerException(Failure.SERVER_ERROR, "The server's answer was not a transcript.")
+        return Streamed.Text(SoundTags.strip(text))
     }
 
     // ── The AI agent (docs/protocol.md, "Agent conversations") ────────────────
@@ -837,6 +911,60 @@ class ServerClient(
         if (response.status !in 200..299) throw errorFor(response)
     }
 
+    /**
+     * Everything a hosted agent keeps for the user: `POST /v1/me/export`,
+     * the JSON text to save in a file.
+     */
+    fun exportAll(): String {
+        requireUsable()
+        return exportFrom(hosted("POST", "me/export"), "The agent")
+    }
+
+    /** Restores an export file's text into the hosted agent: `POST /v1/me/import`. Adds, never deletes. */
+    fun importAll(fileText: String): ImportReport {
+        requireUsable()
+        val body = AgentBackup.importBody(fileText)
+        return reportFrom(hosted("POST", "me/import", body), "The agent")
+    }
+
+    /**
+     * The same for the hosted agent behind this VoxCtrl server: `POST
+     * /v1/agent/export` (VoxCtrl 1.0.37). The server's own key only.
+     */
+    fun agentExport(): String {
+        requireUsable()
+        val response = send(Endpoint.apiUrl(config.endpoint, "agent/export"), "POST", true, null, null)
+        return exportFrom(response, "The VoxCtrl server")
+    }
+
+    /** `POST /v1/agent/import` (VoxCtrl 1.0.37). */
+    fun agentImport(fileText: String): ImportReport {
+        requireUsable()
+        val body = AgentBackup.importBody(fileText).toByteArray(Charsets.UTF_8)
+        val response = send(Endpoint.apiUrl(config.endpoint, "agent/import"), "POST", true, "application/json", body)
+        return reportFrom(response, "The VoxCtrl server")
+    }
+
+    private fun exportFrom(response: Response, who: String): String {
+        if (response.status == 404 || response.status == 405) {
+            throw ServerException(Failure.SERVER_ERROR, "$who is too old to export the agent. Update it.")
+        }
+        if (response.status != 200) throw errorFor(response)
+        if (!AgentBackup.isExport(response.body)) {
+            throw ServerException(Failure.SERVER_ERROR, "$who's answer was not an export.")
+        }
+        return response.body
+    }
+
+    private fun reportFrom(response: Response, who: String): ImportReport {
+        if (response.status == 404 || response.status == 405) {
+            throw ServerException(Failure.SERVER_ERROR, "$who is too old to import. Update it first.")
+        }
+        if (response.status != 200) throw errorFor(response)
+        return AgentBackup.parseReport(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "$who's answer about the import could not be read.")
+    }
+
     private fun checkSkillId(id: String) {
         if (!AgentSkills.validId(id)) throw ServerException(Failure.SERVER_ERROR, "That is not a skill id.")
     }
@@ -859,6 +987,45 @@ class ServerClient(
             )
         }
         throw errorFor(response)
+    }
+
+    /** A hosted agent's memory file: `GET /v1/me/memory` (empty when nothing is saved). */
+    fun memory(): AgentMemory {
+        requireUsable()
+        return memoryFrom(hosted("GET", "me/memory"), "The agent")
+    }
+
+    /** Replaces it: `PUT /v1/me/memory`. Blank text empties it. The next turn uses it. */
+    fun saveMemory(text: String, maxChars: Int): AgentMemory {
+        requireUsable()
+        return memoryFrom(hosted("PUT", "me/memory", AgentMemory.body(text, maxChars)), "The agent")
+    }
+
+    /**
+     * The memory file of the hosted agent behind this VoxCtrl server:
+     * `GET /v1/agent/memory` (VoxCtrl 1.0.38). The server's own key only; the
+     * agent is the server owner's.
+     */
+    fun agentMemory(): AgentMemory {
+        requireUsable()
+        return memoryFrom(get(Endpoint.apiUrl(config.endpoint, "agent/memory"), withKey = true), "The VoxCtrl server")
+    }
+
+    /** Replaces it: `PUT /v1/agent/memory`. The agent checks the length. */
+    fun saveAgentMemory(text: String): AgentMemory {
+        requireUsable()
+        val body = AgentMemory.body(text, Int.MAX_VALUE).toByteArray(Charsets.UTF_8)
+        val response = send(Endpoint.apiUrl(config.endpoint, "agent/memory"), "PUT", true, "application/json", body)
+        return memoryFrom(response, "The VoxCtrl server")
+    }
+
+    private fun memoryFrom(response: Response, who: String): AgentMemory {
+        if (response.status == 404 || response.status == 405) {
+            throw ServerException(Failure.SERVER_ERROR, "$who is too old to keep a memory file. Update it.")
+        }
+        if (response.status != 200) throw errorFor(response)
+        return AgentMemory.parse(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "$who's answer about the memory file could not be read.")
     }
 
     private fun soulFrom(response: Response, who: String): AgentSoul {
@@ -1198,6 +1365,10 @@ class ServerClient(
         payload: ByteArray?,
         headers: Map<String, String>,
         accept: String,
+        /** Writes a body of unknown length with chunked transfer, in place of [payload]. */
+        streamBody: ((java.io.OutputStream) -> Unit)? = null,
+        /** Told the connection before it opens, so another thread can close it. */
+        onConnection: ((HttpURLConnection) -> Unit)? = null,
         read: (Int, java.io.InputStream, String?) -> T,
     ): T {
         val connection = try {
@@ -1229,7 +1400,11 @@ class ServerClient(
                 // pinned certificate's private key can complete the handshake.
                 connection.setHostnameVerifier { _, _ -> true }
             }
-            if (payload != null) {
+            if (streamBody != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", contentType)
+                connection.setChunkedStreamingMode(0)
+            } else if (payload != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", contentType)
                 // Audio is streamed. Small JSON bodies are not: a streamed request
@@ -1237,9 +1412,14 @@ class ServerClient(
                 // hosted agent's `session_unknown` lives in that body.
                 if (payload.size > STREAM_ABOVE_BYTES) connection.setFixedLengthStreamingMode(payload.size)
             }
+            onConnection?.invoke(connection)
             connection.connect()
             connected = true
-            if (payload != null) connection.outputStream.use { it.write(payload) }
+            if (streamBody != null) {
+                connection.outputStream.use(streamBody)
+            } else if (payload != null) {
+                connection.outputStream.use { it.write(payload) }
+            }
             val status = connection.responseCode
             val stream = (if (status in 200..299) connection.inputStream else connection.errorStream)
                 ?: java.io.ByteArrayInputStream(ByteArray(0))
@@ -1296,6 +1476,16 @@ class ServerClient(
     }
 
     companion object {
+        /**
+         * Whether a server that answered a streamed upload with [status] might
+         * take the same recording as an ordinary upload: one that does not
+         * take chunked requests (411 Length Required and the like, from an
+         * OpenAI-compatible server or a proxy). The same statuses as the
+         * desktop app's `streaming_rejected`. Any other refusal (a wrong key,
+         * a busy server) would only be repeated.
+         */
+        fun streamRefused(status: Int): Boolean = status in setOf(400, 411, 415, 501, 505)
+
         /**
          * Short, as in the desktop app: a server that is off or on another
          * network does not refuse the connection, it just never answers.

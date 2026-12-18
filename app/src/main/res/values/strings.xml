@@ -125,8 +125,9 @@
     <string name="assistant_needs_server">Open VoxCtrl Keys and set up your server first</string>
     <string name="assistant_needs_mic">Open VoxCtrl Keys and allow the microphone first</string>
     <string name="assistant_agent_off">Agent commands are turned off in VoxCtrl Keys</string>
+    <string name="assistant_agent_locked">The Vox AI Agent is for VoxCtrl subscribers. Sign in under Settings, Account.</string>
     <string name="assistant_no_agent">No agent is set up on your VoxCtrl server</string>
-    <string name="assistant_no_hosted_agent">The hosted agent is not ready. Check Settings → AI agent in VoxCtrl Keys</string>
+    <string name="assistant_no_hosted_agent">The hosted agent is not ready. Check Settings → Vox AI Agent in VoxCtrl Keys</string>
     <string name="cant_reach_hosted_agent">The hosted agent could not be reached</string>
     <string name="assistant_name">VoxCtrl assistant</string>
     <string name="stop_and_insert">Stop and insert text</string>
@@ -166,6 +167,17 @@
     <string name="net_https">HTTPS address: the connection is encrypted.</string>
 
     <string name="live_text">Show words as I speak</string>
+    <string name="hands_free">Keep listening after “send” (beta)</string>
+    <string name="hands_free_note">Tap the mic once and talk. Pause, say “send”, and pause again: what you said so far is typed and the mic stays on. Keep talking right after “send” to cancel it. The word is heard on this phone and nothing extra leaves it. Tap the mic to stop; what is left is typed without saying “send”. Not used when holding the mic or replying to the agent.</string>
+    <string name="hands_free_needs_model">Needs a model on this phone, to hear “send”: download one under On this phone.</string>
+    <string name="hands_free_sending">Sending…</string>
+    <string name="hands_free_conversation_note">Talking with the agent: once something you say goes to it (“Hey Carl, …”), the rest of the recording is a conversation. You hear each reply with the mic still on, and what you say next goes to the agent without its name. Say “we’re done” or “goodbye” to end it and stop the mic.</string>
+    <string name="hands_free_pause">End my turn after a pause</string>
+    <string name="hands_free_pause_secs">Pause (seconds)</string>
+    <string name="hands_free_pause_note">In a conversation with the agent, stopping talking for this long (0.5 to 5 seconds) sends what you said, as “send” does. “Send” still works.</string>
+    <string name="hands_free_echo">Let me talk over the agent</string>
+    <string name="hands_free_echo_note">In a conversation, the mic records through the phone’s echo canceller, the one it uses for calls, so the agent’s voice is taken out and you can start talking while a reply plays to stop it. Off, or on a phone without one, the mic is muted while the agent speaks.</string>
+    <string name="hands_free_echo_missing">This phone has no echo canceller Android can use, so the mic is muted while the agent speaks.</string>
     <string name="live_text_note">Sends what you have said so far to your server a few times a second. Turn it off for a slow server.</string>
     <string name="language">Language</string>
     <string name="language_hint">Leave empty for the server\'s setting (e.g. en)</string>
@@ -369,7 +381,7 @@
     <string name="page_dictation">Dictation</string>
     <string name="page_voice">Voice</string>
     <string name="page_keyboard">Keyboard</string>
-    <string name="page_agent">AI agent</string>
+    <string name="page_agent">Vox AI Agent</string>
     <string name="page_assistant">Phone assistant</string>
     <string name="page_updates">Updates</string>
     <string name="page_about">Privacy and about</string>
@@ -391,6 +403,10 @@
     <string name="sum_click">%1$s click</string>
     <string name="sum_mic">Mic %1$s</string>
     <string name="sum_off">Off</string>
+    <string name="sum_agent_locked">Needs a subscription</string>
+    <string name="agent_locked_signed_out">The Vox AI Agent is part of a VoxCtrl subscription. Sign in to your VoxCtrl account to use it.</string>
+    <string name="agent_locked_paused">Your VoxCtrl account is paused, so the Vox AI Agent is off. It comes back when your subscription is active again.</string>
+    <string name="agent_locked_open_account">Account</string>
     <string name="sum_on">On</string>
     <string name="sum_agent_hosted">%1$s · hosted</string>
     <string name="sum_agent_server">%1$s · through your server</string>
@@ -500,6 +516,27 @@
     <string name="skills_saved">Saved %1$s. %2$s can use it from your next question.</string>
     <string name="skills_created">Taught %2$s %1$s. It can use it from your next question.</string>
     <string name="skills_failed">The agent could not be reached.</string>
+    <string name="memory_heading">Memory</string>
+    <string name="memory_intro">What your agent remembers about you. Tell it something to keep (\"remember our home is Huntsville, Alabama\", \"my birthday is 3 May\") and it is saved here. The agent reads all of it with every question, so it is never forgotten. It is kept with your account, so the VoxCtrl desktop app uses the same memory. Edit it freely: one fact per line, under any heading.</string>
+    <string name="memory_label">Memory file</string>
+    <string name="memory_hint">Nothing saved yet. Tell your agent something to remember, or write it here.</string>
+    <string name="memory_loading">Asking the agent for its memory…</string>
+    <string name="memory_count">%1$s of %2$s characters</string>
+    <string name="memory_save">Save memory</string>
+    <string name="memory_discard">Discard</string>
+    <string name="memory_refetch">Fetch again</string>
+    <string name="memory_not_sent">Not in use yet. Tap Save memory to send it to the agent.</string>
+    <string name="memory_saved">Saved. Your next question to %1$s uses it.</string>
+    <string name="memory_failed">The agent could not be reached.</string>
+    <string name="backup_heading">Back up your agent</string>
+    <string name="backup_intro">Export all saves everything your agent keeps for you to one file: soul.md, memory, skills, to-dos, settings and past conversations. Import puts a file like that back, here or on a new account, so the agent can be rebuilt if anything is lost. Import only adds: what the agent already has stays, and a skill with the same name gets the file\'s text as a new version. The VoxCtrl desktop app makes and reads the same files.</string>
+    <string name="backup_export">Export all…</string>
+    <string name="backup_import">Import…</string>
+    <string name="backup_working">Working…</string>
+    <string name="backup_exported">Saved everything %1$s knows to the file. Keep it somewhere safe: it holds your memories and to-dos.</string>
+    <string name="backup_not_saved">The file could not be written.</string>
+    <string name="backup_unreadable">That file could not be read.</string>
+    <string name="backup_left_out">Left out: %1$s</string>
     <string name="agent_replies_heading">Replies</string>
 
     <!-- On this phone: transcription by a downloaded model (docs/on-device.md). -->

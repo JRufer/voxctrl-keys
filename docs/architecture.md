@@ -39,6 +39,7 @@ voxctrl-keys/
 │       ├── AgentBackend.kt     # Where agent turns go: ServerAgent (the VoxCtrl server's agent) or HostedAgent
 │       ├── HostedAgent.kt      # A hosted agent over the Runs API: runs, events, local actions, usage, sessions
 │       ├── HostedPrompt.kt     # What a hosted agent is told: the desktop app's instructions, word for word
+│       ├── AgentMemory.kt      # The agent's memory file as the service answers it; the body of a save
 │       ├── AgentSoul.kt        # The agent's soul.md as the service answers it; the length it counts; the body of a save
 │       ├── SealedSession.kt    # A hosted agent's end-to-end encrypted session: handshake, sealed requests and events
 │       ├── SetupLink.kt        # voxkeys://setup#vxsetup_…: a hosted agent (and server) in one link, read and checked
@@ -71,8 +72,9 @@ voxctrl-keys/
         │   ├── ReplyPlayer.kt          # Speech for a reply: fetched per sentence, played in order
         │   ├── Accounts.kt             # Signing in and out of a VoxCtrl account, renewal, the agent's name to the account
         │   ├── AccountSection.kt       # Settings → Account
-        │   ├── AgentSection.kt         # Settings → AI agent (server or hosted agent, usage meter) and Phone assistant
-        │   ├── SoulSection.kt          # Settings → AI agent → soul.md: filled from the agent, Reload once edited
+        │   ├── AgentSection.kt         # Settings → Vox AI Agent (server or hosted agent, usage meter) and Phone assistant
+        │   ├── MemorySection.kt        # Settings → Vox AI Agent → Memory: the agent's memory file, Save once edited
+        │   ├── SoulSection.kt          # Settings → Vox AI Agent → soul.md: filled from the agent, Reload once edited
         │   ├── LocalActions.kt         # What a hosted agent may do on the phone after a yes: copy to the clipboard
         │   ├── AssistantService.kt     # The three services that make the app selectable as the assistant
         │   ├── AssistantSession.kt     # The assistant sheet: listen, send to the agent, speak, listen again
@@ -141,7 +143,12 @@ Idle ──────────────▶ Listening ──────�
 2. **Recording.** The recorder's thread reads 100 ms chunks of 16 kHz mono
    16-bit PCM into a growing in-memory buffer and reports the running total
    and a loudness level. The service posts those to the main thread for the
-   timer and the waveform.
+   timer and the waveform. A dictation for the server (not on the phone, not
+   hands-free) also goes to it as it is recorded: the recorder's thread hands
+   each chunk to an `AudioFeed`, and `ServerClient.transcribeStreaming`, on a
+   dictation thread, sends it with chunked transfer (docs/protocol.md,
+   "Streamed dictation"), so a server with voice isolation isolates it while
+   the user talks.
 3. **Live text.** On each chunk the service asks `LiveClips.shouldSend`. When
    it says yes, the buffer so far is copied and, on the live-text thread,
    `LiveClips.clipEnd` picks where the clip ends: in the latest pause between
@@ -149,9 +156,12 @@ Idle ──────────────▶ Listening ──────�
    not sent. The answer goes through the dictation's `LiveTranscript`, which
    keeps the words two answers in a row agreed on, and is shown with
    `setComposingText`.
-4. **Stop.** The recorder stops, the whole buffer is encoded and sent on the
-   network thread, and the answer is typed with `commitText`, which replaces
-   the composing text. Live clips have their own thread so the final upload
+4. **Stop.** The recorder stops and the stream is ended; its answer is typed
+   with `commitText`, which replaces the composing text. If the server would
+   not take a stream, the stream broke, or it stops moving for
+   `AudioFeed.STALL_MS` after the recording ends, the whole buffer is encoded
+   and sent on the network thread instead, as it was before 0.33.0 (and
+   always for an on-phone or hands-free dictation). Live clips have their own thread so the final upload
    never queues on the phone behind a clip still waiting for its answer; that
    clip's late answer is dropped because the bar is no longer listening.
 5. **Failure.** If the server cannot be reached, the WAV bytes are held in
@@ -211,6 +221,7 @@ KeyboardView ──taps, swipes──▶ Typist ──edits──▶ Typist.Edit
 | `voxctrl-words` | Reads the word list and word pairs once when the service starts |
 | Network (one thread) | Every request to the server, one at a time, except live clips |
 | Live network (one thread) | Live-text clips, so the final upload never waits behind one |
+| Dictation network (a thread per streamed dictation) | A dictation streamed to the server while it is recorded; its connection is open as long as the user talks, so nothing else waits behind it |
 | Local (one thread) | On-device transcription: loading the model and the final transcription. A live clip runs on the live thread and is skipped while the model is busy; the final stops a live clip in progress. See [On-device transcription](./on-device.md#running) |
 | `voxctrl-models` | Model downloads, one at a time |
 

@@ -61,9 +61,11 @@ this page (and probably the code) has a bug. See
 | `DELETE /v1/voices/{name}` | Yes, plus client id | Removing one | 200; 404 is not an error |
 | `GET /v1/agent/voice` | Yes | Which reply voice is set | `shared` (boolean), `engine`, `voice` (strings or null) |
 | `PUT` / `DELETE /v1/agent/voice` | Yes (plus client id for an uploaded voice) | Picking a reply voice, or going back to the default | 200. With a per-user key, 403 from a server before 1.0.16 |
-| `GET` / `PUT /v1/agent/soul` | Yes | The soul.md editor in Settings → AI agent, for the hosted agent behind the server (VoxCtrl 1.0.23) | `soul` (string), `default` (boolean), `updated_at`, `max_chars`. `PUT` sends `{"soul"}` (blank: the default). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
+| `GET` / `PUT /v1/agent/memory` | Yes | The Memory card in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.38) | `memory` (string, Markdown, empty when nothing is saved), `updated_at` (null until saved), `max_chars`. `PUT` sends `{"memory"}` (blank empties it). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
+| `GET` / `PUT /v1/agent/soul` | Yes | The soul.md editor in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.23) | `soul` (string), `default` (boolean), `updated_at`, `max_chars`. `PUT` sends `{"soul"}` (blank: the default). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
 | `DELETE /v1/agent/skills/{id}` | Yes | Delete skill (0.26.0) | 2xx. Not served by VoxCtrl 1.0.28: 404 or 405 shows "can't delete skills yet. Update it"; the agent's refusals come as `502` as above |
-| `GET` / `POST /v1/agent/skills`, `GET` / `PUT /v1/agent/skills/{id}` | Yes | The Skills card in Settings → AI agent, for the hosted agent behind the server (VoxCtrl 1.0.28) | The same shapes as the hosted agent's `/v1/skills` (below). 404 or 405: "too old"; the agent's refusals come as `502` with its `error.message`, shown as it is; a per-user key's `403` likewise |
+| `GET` / `POST /v1/agent/skills`, `GET` / `PUT /v1/agent/skills/{id}` | Yes | The Skills card in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.28) | The same shapes as the hosted agent's `/v1/skills` (below). 404 or 405: "too old"; the agent's refusals come as `502` with its `error.message`, shown as it is; a per-user key's `403` likewise |
+| `POST /v1/agent/export`, `POST /v1/agent/import` | Yes | Back up your agent in Settings → **Vox AI Agent** (0.30.0), for the hosted agent behind the server (VoxCtrl 1.0.37) | The same shapes as the hosted agent's `/v1/me/export` and `/v1/me/import` (below). 404 or 405: "too old"; a body that is not an export is refused on the phone; the agent's refusals come as `502` with its `error.message` |
 
 With a hosted agent chosen, agent turns go to that service instead, and the
 `/v1/agent/*` routes are not used; see [Hosted agents](#hosted-agents).
@@ -146,8 +148,9 @@ Anything other than 200 fails the check; see [Errors](#errors).
 
 ## `POST /v1/audio/transcriptions`
 
-A `multipart/form-data` request with a fixed `Content-Length` (the keyboard
-does not use chunked transfer).
+A `multipart/form-data` request with a fixed `Content-Length`, or, for a
+dictation going to the server, the same request streamed while it is recorded
+(see [Streamed dictation](#streamed-dictation) below).
 
 | Field | Sent | Value |
 |---|---|---|
@@ -189,6 +192,39 @@ dictation on its CPU can take a while, and this is the answer the user is
 waiting for. 30 s for everything else. A server that took the request and did
 not answer in time is `TIMEOUT`, not `UNREACHABLE`: the bar says **Server too
 slow** and keeps the recording for Retry.
+
+### Streamed dictation
+
+From 0.33.0 a dictation for the server (not one transcribed on the phone, and
+not a hands-free recording, which goes in parts) is sent while the user
+speaks, as the desktop app's streamed upload is
+(`ServerClient.transcribeStreaming`):
+
+- The request starts when recording starts, with `Transfer-Encoding:
+  chunked` and the same fields as above. The `file` part begins with a 44-byte
+  WAV header whose RIFF and data sizes are `0xFFFFFFFF` (the length is not
+  known yet), then each 100 ms chunk of samples as it is recorded, and the
+  closing boundary when recording stops.
+- A VoxCtrl server with voice isolation isolates such a dictation as it
+  arrives (VoxCtrl 1.0.43), so after the user stops only the last moment is
+  left to isolate; sent whole, all of it was isolated after the stop. A
+  VoxCtrl server of any version takes it: it has read the desktop app's
+  streamed uploads for a long time.
+- An answer of 400, 411, 415, 501 or 505 (a server or proxy that will not
+  take chunked requests; the desktop app's `streaming_rejected`), a stream
+  that breaks, or one that sends nothing for `AudioFeed.STALL_MS` (8 s) after
+  recording stops: the finished recording is sent whole, as above, with
+  Retry if the server can't be reached. Any other answer (a wrong key, a busy
+  server) is handled as for a whole upload, without sending again.
+- A recording too short to be a dictation, one thrown away, and the keyboard
+  closing all end the stream unfinished; the server drops a request it did
+  not receive in full.
+- On the JVM a streamed request answered 401 loses its error body, so a wrong
+  key shows the keyboard's own words rather than the server's.
+- The 90 s for the answer counts from when the recording stops: the request
+  is open for as long as the user talks.
+
+These are additions the server already accepted; the contract revision stays 1.
 
 ## Errors
 
@@ -439,7 +475,7 @@ protocol revision stays 1.
 Replies spoken on the phone (0.18.0, docs/on-device.md) make no speech
 request to the server. What follows is for replies the server speaks.
 
-From 0.11.0, Settings → AI agent → **Reply voice** (Settings → Voice from 0.12.0) picks the voice agent
+From 0.11.0, Settings → **Vox AI Agent** → **Reply voice** (Settings → Voice from 0.12.0) picks the voice agent
 replies are spoken in, and adds new voices, without the VoxCtrl desktop app.
 It is for hosted subscribers above all, who have a per-user key (`vxu_…`) and
 no VoxCtrl server of their own to set a voice on. Everything is kept on the
@@ -491,7 +527,7 @@ the server-wide one the desktop app also sets, and the last to set it wins.
 
 ## Hosted agents
 
-From 0.8.0, Settings → AI agent can send agent turns straight to a hosted
+From 0.8.0, Settings → **Vox AI Agent** can send agent turns straight to a hosted
 agent service instead of the agent behind the VoxCtrl server: VoxCtrl's hosted
 agent (voxagent, in the private `JRufer/voxctrl-cloud` repository, design doc
 Sections 6.2, 8.7 and 10), or any service that speaks the same **Runs API**
@@ -518,11 +554,15 @@ when there is no path.
 | `GET /v1/me/usage` | The usage meter in the settings | Any of `plan`, `period_start`, `period_end`, `turns`/`searches`/`fetches` as `{used, limit, remaining}`, `skills_max`; missing parts are left out |
 | `GET /v1/me/soul` | Filling the soul.md editor (0.19.0) | `soul` (string, the service's default while `default` is true), `updated_at`, `max_chars` (4,000 if missing). 404 or 405: "too old to keep a soul.md" |
 | `PUT /v1/me/soul` | Reload soul.md | Body `{"soul": "…"}` (Windows line ends sent as `\n`; blank goes back to the default); answers the same shape. Longer than `max_chars` (trimmed, in code points) is refused on the phone, before sending |
+| `GET /v1/me/memory` | Filling the Memory card (0.31.0) | `memory` (string, empty when nothing is saved), `updated_at` (null until saved), `max_chars` (6,000 if missing). 404 or 405: "too old to keep a memory file" |
+| `PUT /v1/me/memory` | Save memory | Body `{"memory": "…"}` (Windows line ends sent as `\n`; blank empties it); answers the same shape. Longer than `max_chars` (trimmed, in code points) is refused on the phone, before sending |
 | `GET /v1/skills` | The Skills list in Settings (0.23.0) | `skills` (array of `id`, `name`, `description`, `enabled`, `version`, `gallery_slug`), `limit` (the plan's `skills_max`, or null). 404 or 405: "too old to keep your skills" |
 | `GET /v1/skills/{id}` | Edit | `{"skill": {…}, "skill_md"}`. 404: the skill was deleted elsewhere. The id must be a UUID; anything else is not sent |
 | `POST /v1/skills` | Save skill, for a new one | Body `{"skill_md"}` (Windows line ends sent as `\n`); answers the saved skill. Refusals (400 invalid, 409 name taken, 429 plan limit) show `error.message`. Empty or over 16 KB (UTF-8) is refused on the phone, before sending |
 | `DELETE /v1/skills/{id}` | Delete skill (0.26.0), after the user confirms | 204. 404 (already deleted elsewhere) counts as done; 405: "too old to delete skills" |
 | `PUT /v1/skills/{id}` | Save skill, for an edited one | Body `{"skill_md", "expected_version"}`, the version it was opened at; answers the saved skill. 409 when it changed since |
+| `POST /v1/me/export` | Export all (0.30.0) | The export JSON (`format` starting `voxagent-export-`, with `soul`, `memory`, `memories`, `tasks`, `skills` with `skill_md`, `settings`, `conversations`), saved to the file the user chose as it came. Anything else is "not an export". 404 or 405: "too old to export the agent" |
+| `POST /v1/me/import` | Import (0.30.0) | Body: the chosen file's export without `conversations` (at most 1 MB, else refused on the phone; a file that is not an export is never sent). Answers `{"imported": {"soul", "settings", "memory", "memories", "tasks", "skills_added", "skills_updated"}, "skipped": ["…"]}`; each `skipped` reason is shown. 404 or 405: "too old to import" |
 
 "Done with …" does not call the service: the next turn simply starts a new
 `session_id`.
@@ -531,6 +571,12 @@ when there is no path.
 Section 7.3.1) and reads it on every turn, so a saved change shapes the very
 next reply; the keyboard keeps no copy. It is shared with the VoxCtrl desktop
 app, which edits the same one.
+
+**Memory.** The service keeps one memory file per account (voxagent design
+doc Section 8.3): the facts the user told the agent to keep, in Markdown. The
+agent adds to it with its own tools and reads all of it on every turn; the
+keyboard only shows and replaces it and keeps no copy. It is shared with the
+VoxCtrl desktop app.
 
 **Starting a turn.** `POST /v1/runs` with an `Idempotency-Key: voxctrl-<32 hex>`
 header (a retry never runs a turn twice) and
@@ -811,7 +857,7 @@ message) becomes the `tool_result`. The call has its own 50 s timeout and
 thread. The PC side is VoxCtrl's docs/agents.md, "Remote agent commands".
 
 **The agent's name, both ways.** The account's `agent_name` is taken at each
-renewal. A name changed under Settings → AI agent while signed in is sent with
+renewal. A name changed under Settings → **Vox AI Agent** while signed in is sent with
 `PUT /me/agent-name` when the field is left, so the desktop app answers to it too.
 
 While signed in, Settings → Server and the agent's address, key and test
@@ -830,7 +876,7 @@ Deliberate, and the reason for each:
 
 | | Desktop app | Keyboard | Why |
 |---|---|---|---|
-| Upload | Can stream a recording with chunked transfer while the user speaks | Always a complete file with `Content-Length` | Simpler, and a phone dictation is short |
+| Upload | Streams a recording with chunked transfer while the user speaks | The same for a dictation to the server (0.33.0); a complete file with `Content-Length` for a hands-free part, a live clip, Retry and the fallback | Hands-free parts are cut after they are said; live clips repeat the recording so far |
 | Address when pairing | The code's `h` wins over a typed address | A typed address wins over the code's `h` | The code's `h` is usually the server's LAN address; a phone reaches it over a tailnet |
 | Fallback engine | A local model can take over when the server is down | None; the recording is held for Retry | No model on the phone |
 | Vocabulary | Sent as `prompt` after the wake phrases, always; corrections applied to the result | Sent as `prompt` only, with the wake phrases in front only while the agent is in use | Post-processing lives in the desktop app; without an agent the keyboard has no voice commands for the wake phrases to start |

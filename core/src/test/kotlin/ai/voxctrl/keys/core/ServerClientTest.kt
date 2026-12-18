@@ -36,6 +36,10 @@ class ServerClientTest {
 
     /** The soul.md the stand-in server's hosted agent keeps; null is its default. */
     private var serverSoul: String? = null
+    private var serverImport: String? = null
+
+    /** The memory file the stand-in server's hosted agent keeps. */
+    private var serverMemory: String = ""
 
     /** The stand-in server's hosted agent's skill, as last saved. */
     private var serverSkillMd = "---\nname: standup\ndescription: Morning summary\n---\nThree bullets.\n"
@@ -128,6 +132,18 @@ class ServerClientTest {
                 path == "/v1/agent/reminders" -> {
                     val soon = java.time.Instant.now().plusSeconds(600).toString()
                     it.reply(200, """{"name":"Vox","reminders":[{"id":"t2","title":"Timer: pasta (10 minutes)","due_at":"$soon","timer":true}]}""")
+                }
+                path == "/v1/agent/memory" -> {
+                    if (it.requestMethod == "PUT") serverMemory = (Json.parseObject(body)!!["memory"] as String).trim()
+                    it.reply(200, """{"memory":${Json.quote(serverMemory)},"updated_at":null,"max_chars":6000}""")
+                }
+                path == "/v1/agent/export" -> it.reply(
+                    200,
+                    """{"format":"voxagent-export-v2","soul":"Be brief.","memory":"# Memory","skills":[],"conversations":[{"session_id":"s1"}]}""",
+                )
+                path == "/v1/agent/import" -> {
+                    serverImport = body
+                    it.reply(200, """{"imported":{"soul":true,"memory":true,"memories":2,"skills_added":1},"skipped":[]}""")
                 }
                 path == "/v1/agent/soul" -> {
                     if (it.requestMethod == "PUT") serverSoul = (Json.parseObject(body)!!["soul"] as String).trim().ifEmpty { null }
@@ -286,6 +302,18 @@ class ServerClientTest {
     }
 
     @Test
+    fun theMemoryFileOfTheServersAgentPassesThrough() {
+        val agent = ServerAgent(ServerClient(ServerConfig(plainServer(), key, null)), "keys")
+        val first = agent.memory()
+        assertEquals("", first.text)
+        assertEquals(6000, first.maxChars)
+        val saved = agent.saveMemory("## Places\r\n- Home: Huntsville", first.maxChars)
+        assertEquals("## Places\n- Home: Huntsville", saved.text)
+        assertEquals("## Places\n- Home: Huntsville", serverMemory)
+        assertEquals("## Places\n- Home: Huntsville", agent.memory().text)
+    }
+
+    @Test
     fun theSoulOfTheServersAgentPassesThrough() {
         val agent = ServerAgent(ServerClient(ServerConfig(plainServer(), key, null)), "keys")
         val first = agent.soul()
@@ -319,6 +347,22 @@ class ServerClientTest {
     }
 
     @Test
+    fun theServersAgentIsExportedAndImportedThroughIt() {
+        val agent = ServerAgent(ServerClient(ServerConfig(plainServer(), key, null)), "keys")
+        val export = agent.exportAll()
+        assertTrue(AgentBackup.isExport(export))
+        val report = agent.importAll(export)
+        assertEquals("Imported soul.md, memory, 2 memories and 1 new skill.", AgentBackup.summary(report))
+        val sent = Json.parseObject(serverImport!!)!!
+        assertEquals("Be brief.", sent["soul"])
+        assertEquals(null, sent["conversations"])
+        // A file that is not an export never leaves the phone.
+        serverImport = null
+        assertTrue(failureOf { agent.importAll("""{"soul":"x"}""") }.message!!.contains("not an agent export"))
+        assertEquals(null, serverImport)
+    }
+
+    @Test
     fun aServerWithoutAnAgentSaysSoAndSpeechComesBackAsWav() {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         http.createContext("/v1/agent") { it.reply(404, "{}") }
@@ -327,7 +371,9 @@ class ServerClientTest {
             val none = ServerClient(ServerConfig("http://127.0.0.1:${http.address.port}/v1", key, null))
             assertEquals(AgentStatus(false, ""), none.agentStatus())
             assertTrue(failureOf { none.agentSoul() }.message!!.contains("too old to keep a soul.md"))
+            assertTrue(failureOf { none.agentMemory() }.message!!.contains("too old to keep a memory file"))
             assertTrue(failureOf { none.agentSkills() }.message!!.contains("too old to keep your skills"))
+            assertTrue(failureOf { none.agentExport() }.message!!.contains("too old to export"))
         } finally {
             http.stop(0)
         }
@@ -395,6 +441,91 @@ class ServerClientTest {
         val boundary = seenContentType!!.substringAfter("boundary=")
         assertTrue(body.endsWith("\r\n--$boundary--\r\n"))
     }
+
+    @Test
+    fun aStreamedDictationSendsEachChunkAsItIsRecorded() {
+        val client = ServerClient(ServerConfig(plainServer(), key, null))
+        val feed = AudioFeed()
+        val chunks = List(5) { n -> ShortArray(1600) { (n * 100 + it % 50).toShort() } }
+        val recorder = Thread {
+            for (chunk in chunks) {
+                feed.push(chunk)
+                Thread.sleep(20)
+            }
+            feed.end()
+        }
+        recorder.start()
+        val answer = client.transcribeStreaming(feed, prompt = "VoxCtrl", language = "en")
+        recorder.join()
+        assertEquals(Streamed.Text("Hello from the server."), answer)
+        assertTrue(feed.sent)
+        val body = String(seenBody, Charsets.ISO_8859_1)
+        assertTrue(body.contains("name=\"prompt\"\r\n\r\nVoxCtrl"))
+        assertTrue(body.contains("name=\"file\"; filename=\"dictation.wav\""))
+        val start = body.indexOf("RIFF")
+        val end = body.lastIndexOf("\r\n--")
+        val wav = seenBody.copyOfRange(start, end)
+        // Length unknown when the upload began: "to the end", as the desktop app sends it.
+        assertEquals(-1, readInt32(wav, 4))
+        assertEquals(-1, readInt32(wav, 40))
+        // Otherwise the header of a finished recording, and every sample in order.
+        val expected = Wav.encode(chunks.fold(ShortArray(0)) { all, c -> all + c })
+        assertTrue(expected.copyOfRange(8, 40).contentEquals(wav.copyOfRange(8, 40)))
+        assertTrue(expected.copyOfRange(44, expected.size).contentEquals(wav.copyOfRange(44, wav.size)))
+    }
+
+    @Test
+    fun aServerThatWillNotTakeAStreamIsAskedForTheWholeRecording() {
+        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        http.createContext("/v1/audio/transcriptions") {
+            it.requestBody.readBytes()
+            it.reply(411, """{"error":{"message":"Length required"}}""")
+        }
+        http.start()
+        server = http
+        val feed = AudioFeed()
+        feed.push(ShortArray(1600))
+        feed.end()
+        val client = ServerClient(ServerConfig("http://127.0.0.1:${http.address.port}/v1", key, null))
+        assertEquals(Streamed.Refused, client.transcribeStreaming(feed))
+    }
+
+    @Test
+    fun aStreamedDictationWithAWrongKeyIsNotSentAgain() {
+        val feed = AudioFeed()
+        feed.push(ShortArray(1600))
+        feed.end()
+        val error = failureOf { ServerClient(ServerConfig(plainServer(), "vx_wrong", null)).transcribeStreaming(feed) }
+        assertEquals(Failure.UNAUTHORIZED, error.failure)
+    }
+
+    @Test
+    fun anAbortedStreamStopsAtOnce() {
+        val feed = AudioFeed()
+        feed.push(ShortArray(1600))
+        val client = ServerClient(ServerConfig(plainServer(), key, null))
+        Thread {
+            Thread.sleep(200)
+            feed.abort()
+        }.start()
+        val started = System.nanoTime()
+        val error = failureOf { client.transcribeStreaming(feed) }
+        assertEquals(Failure.UNREACHABLE, error.failure)
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 3_000)
+    }
+
+    @Test
+    fun aStreamToNothingListeningIsUnreachable() {
+        val port = ServerSocket(0).use { it.localPort }
+        val feed = AudioFeed()
+        feed.end()
+        val error = failureOf { ServerClient(ServerConfig("http://127.0.0.1:$port/v1", key, null)).transcribeStreaming(feed) }
+        assertEquals(Failure.UNREACHABLE, error.failure)
+    }
+
+    private fun readInt32(bytes: ByteArray, at: Int): Int =
+        (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8) or
+            ((bytes[at + 2].toInt() and 0xFF) shl 16) or ((bytes[at + 3].toInt() and 0xFF) shl 24)
 
     @Test
     fun aSilentRecordingTranscribesToNothingNotBlankAudio() {

@@ -24,9 +24,9 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
   talk to; see [Hosted agents](#hosted-agents)). Nothing is sent to an agent
   unless you say the wake word and its name, reply while the button is green,
   or use the phone-assistant sheet.
-- **Audio is held in memory** while you dictate and sent once you stop (and,
-  with live text on, while you speak). It is never written to the phone's
-  storage.
+- **Audio is held in memory** while you dictate and sent to your server as
+  you speak (and again whole, if sending it that way did not work, once you
+  stop). It is never written to the phone's storage.
 - **Text is not kept.** The transcript is typed into the app you are using and
   forgotten. There is no history.
 - **What you type stays on the phone.** The typing keyboard sends nothing
@@ -49,7 +49,9 @@ go anywhere else.
 |---|---|---|
 | The keyboard appears (at most every 15 s) | `GET /health`, and `GET /v1/models` with the API key | To show whether the server is reachable |
 | While you speak, with live text on | The recording so far, as a WAV file, a few times a second, plus the language and "names and jargon" settings if set, and the wake phrases and the agent's name while commands for the agent are on | To show words as you speak |
-| When you stop | The whole recording, as a WAV file, with the same two settings | To get the transcript |
+| While you speak, a dictation for the server (0.33.0) | The recording, as a WAV file sent as it is recorded, with the same two settings. Throwing the dictation away, or a slip of the thumb, cuts it off | To get the transcript, and so the server can isolate your voice as you go |
+| When you stop | Only if sending as you spoke did not work, or for a hands-free part: the whole recording, as a WAV file, with the same two settings | To get the transcript |
+| With **Keep listening after "send"**, each time "send" ends a part | That part of the recording, as a WAV file, with the same two settings. Each part is sent once; the check for the word "send" itself runs on the phone and sends nothing | To get that part's transcript |
 | **Save and test** in the settings | The same two requests | To verify the address and key |
 | The settings open, with a server set up | `GET /v1/voice-sample` with the client id | To show whether voice isolation is available and on |
 | You turn **Only transcribe my voice** on (or record again while it is on) | Your 20-second voice sample, as a WAV file, with the client id | The server keeps it to recognise your voice |
@@ -81,7 +83,7 @@ play.
 
 ## Hosted agents
 
-With **A hosted agent** chosen in Settings → AI agent, agent turns go to the
+With **A hosted agent** chosen in Settings → **Vox AI Agent**, agent turns go to the
 address entered there instead of to your server. The requests are listed in
 [Server Protocol](./protocol.md#hosted-agents). A setup link
 ([Setup links](./protocol.md#setup-links)) only fills in these settings, after
@@ -99,6 +101,9 @@ What goes to the service:
   worked;
 - your soul.md, only when you tap **Reload soul.md** (from 0.19.0). The
   service keeps it with your account; the phone keeps no copy.
+- your memory file, only when you tap **Save memory** (from 0.31.0). The
+  service keeps it with your account (the agent also adds the facts you tell
+  it to keep); the phone reads it to show it and keeps no copy.
 - a skill's text, only when you tap **Save skill** (from 0.23.0). The
   service keeps your skills with your account; the phone reads the list and
   the skill you open, and keeps no copy.

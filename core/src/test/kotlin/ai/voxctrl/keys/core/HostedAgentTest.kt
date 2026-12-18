@@ -26,6 +26,9 @@ class HostedAgentTest {
     /** The stand-in's saved soul.md; null is its default. */
     private var soul: String? = null
 
+    /** The stand-in's memory file. */
+    private var memory: String = ""
+
     /** The stand-in's skills: id to (name, version, text). */
     private val skills = linkedMapOf<String, Triple<String, Int, String>>()
 
@@ -83,6 +86,12 @@ class HostedAgentTest {
                 else -> ex.reply(200, status)
             }
         }
+        http.createContext("/v1/me/memory") { ex ->
+            if (!ex.record()) return@createContext
+            if (ex.requestMethod == "PUT") memory = (Json.parseObject(seen.last().body)!!["memory"] as String).trim()
+            val at = if (memory.isEmpty()) "null" else "\"2026-12-17T10:00:00Z\""
+            ex.reply(200, """{"memory":${Json.quote(memory)},"updated_at":$at,"max_chars":6000}""")
+        }
         http.createContext("/v1/me/soul") { ex ->
             if (!ex.record()) return@createContext
             if (ex.requestMethod == "PUT") {
@@ -96,6 +105,24 @@ class HostedAgentTest {
                 } else {
                     """{"soul":${Json.quote(now)},"default":false,"updated_at":"2026-12-11T10:00:00Z","max_chars":4000}"""
                 },
+            )
+        }
+        http.createContext("/v1/me/export") { ex ->
+            if (!ex.record()) return@createContext
+            ex.reply(
+                200,
+                """{"format":"voxagent-export-v2","exported_at":"2026-12-17T10:00:00Z","soul":${soul?.let { Json.quote(it) } ?: "null"},
+                   "memory":"# Memory\n\n## Places\n- Home: Huntsville, Alabama","tasks":[{"title":"Renew passport","status":"open"}],
+                   "skills":[{"name":"standup","enabled":false,"version":2,"skill_md":"---\nname: standup\n---\nGo."}],
+                   "settings":{"message_retention_days":30},"conversations":[{"session_id":"s1","messages":[]}]}""",
+            )
+        }
+        http.createContext("/v1/me/import") { ex ->
+            if (!ex.record()) return@createContext
+            ex.reply(
+                200,
+                """{"imported":{"soul":true,"settings":true,"memory":true,"memories":1,"tasks":1,"skills_added":1,"skills_updated":0},
+                   "skipped":["Skill broken: the skill has no instructions after the frontmatter."]}""",
             )
         }
         http.createContext("/v1/skills") { ex ->
@@ -454,6 +481,64 @@ class HostedAgentTest {
         ""
     } catch (e: ServerException) {
         e.message!!
+    }
+
+    @Test
+    fun `the memory file is read, saved, and refused here when too long`() {
+        val agent = start()
+        val first = agent.memory()
+        assertEquals("", first.text)
+        assertNull(first.updatedAt)
+        assertEquals(6000, first.maxChars)
+        val text = "# Memory\n\n## Places\n- Home: Huntsville, Alabama"
+        val saved = agent.saveMemory(text.replace("\n", "\r\n"), first.maxChars)
+        assertEquals(text, saved.text)
+        assertEquals("2026-12-17T10:00:00Z", saved.updatedAt)
+        val put = seen.last { it.path == "/v1/me/memory" }
+        assertEquals("PUT", put.method)
+        assertEquals("Bearer $key", put.headers["Authorization"])
+        assertEquals("{\"memory\":${Json.quote(text)}}", put.body)
+        assertEquals(text, agent.memory().text)
+
+        val before = seen.size
+        try {
+            agent.saveMemory("x".repeat(41), 40)
+            fail()
+        } catch (e: ServerException) {
+            assertTrue(e.message!!.contains("41 characters; the most is 40"))
+        }
+        assertEquals(before, seen.size)
+        assertNull(AgentMemory.parse("""{"soul":"x"}"""))
+        assertEquals(AgentMemory.DEFAULT_MAX_CHARS, AgentMemory.parse("""{"memory":""}""")!!.maxChars)
+    }
+
+    @Test
+    fun `everything is exported, and an export comes back without its conversations`() {
+        val agent = start()
+        agent.saveSoul("Answer like a lighthouse keeper.", 4000)
+        val export = agent.exportAll()
+        val fields = Json.parseObject(export)!!
+        assertEquals("voxagent-export-v2", fields["format"])
+        assertEquals("Answer like a lighthouse keeper.", fields["soul"])
+        assertEquals("POST", seen.last().method)
+
+        val report = agent.importAll(export)
+        assertTrue(report.soul && report.settings && report.memory)
+        assertEquals(1, report.skillsAdded)
+        assertEquals(listOf("Skill broken: the skill has no instructions after the frontmatter."), report.skipped)
+        val sent = seen.last { it.path == "/v1/me/import" }
+        assertEquals("Bearer $key", sent.headers["Authorization"])
+        val body = Json.parseObject(sent.body)!!
+        assertNull(body["conversations"])
+        assertEquals("# Memory\n\n## Places\n- Home: Huntsville, Alabama", body["memory"])
+        assertEquals(30, ((body["settings"] as Map<*, *>)["message_retention_days"] as Double).toInt())
+        assertEquals(false, ((body["skills"] as List<*>)[0] as Map<*, *>)["enabled"])
+
+        // Not an export: refused before anything is sent.
+        val before = seen.size
+        assertTrue(failure { agent.importAll("not json") }.contains("not an agent export"))
+        assertTrue(failure { agent.importAll("""{"memory":"x"}""") }.contains("not an agent export"))
+        assertEquals(before, seen.size)
     }
 
     @Test
