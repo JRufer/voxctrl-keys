@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import kotlin.math.sqrt
 
 /**
@@ -23,6 +24,12 @@ import kotlin.math.sqrt
  * Hands-free mode sends a recording in parts: [takeAll] hands over what is
  * held and starts the buffer afresh, while the microphone stays open.
  * Positions given to [snapshotRange] count from the start of the recording.
+ *
+ * In a hands-free conversation with the agent, [echoCancelWanted] moves the
+ * recording to the microphone Android uses for calls, with the phone's echo
+ * canceller, so the agent's voice is taken out of it; [muted] records
+ * silence instead while a reply plays and nothing cancels it. Either way the
+ * agent is not heard as the user.
  */
 class Recorder(
     private val onChunk: (totalSamples: Int, level: Float, chunk: ShortArray) -> Unit,
@@ -36,49 +43,116 @@ class Recorder(
 
     @Volatile
     private var running = false
+    @Volatile
     private var record: AudioRecord? = null
     private var thread: Thread? = null
+    private var canceller: AcousticEchoCanceler? = null
+
+    /** Asked for from the main thread; the recording thread switches microphones within a chunk. */
+    @Volatile
+    var echoCancelWanted = false
+
+    /** True while the recording comes from the call microphone with the echo canceller on. */
+    @Volatile
+    var echoCancelled = false
+        private set
+
+    /** The call microphone couldn't be opened: don't keep trying. */
+    @Volatile
+    private var echoUnavailable = false
+
+    /** True while a reply plays with nothing to cancel it: chunks are recorded as silence. */
+    @Volatile
+    var muted = false
 
     val samples: Int get() = synchronized(lock) { size }
 
     /** Starts recording. False when the microphone could not be opened. */
-    @SuppressLint("MissingPermission") // the caller checks RECORD_AUDIO before starting
     fun start(): Boolean {
+        val audio = open(MediaRecorder.AudioSource.VOICE_RECOGNITION) ?: return false
+        record = audio
+        running = true
+        thread = Thread({ loop(audio) }, "voxctrl-recorder").also { it.start() }
+        return true
+    }
+
+    /** A started microphone from [source], or null when it can't be opened. */
+    @SuppressLint("MissingPermission") // the caller checks RECORD_AUDIO before starting
+    private fun open(source: Int): AudioRecord? {
         val minimum = AudioRecord.getMinBufferSize(
             Wav.SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
         )
-        if (minimum <= 0) return false
+        if (minimum <= 0) return null
         val audio = try {
             AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                source,
                 Wav.SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
                 maxOf(minimum, Wav.SAMPLE_RATE), // room for half a second
             )
         } catch (_: Exception) {
-            return false
+            return null
         }
         if (audio.state != AudioRecord.STATE_INITIALIZED) {
             audio.release()
-            return false
+            return null
         }
         try {
             audio.startRecording()
         } catch (_: Exception) {
             audio.release()
-            return false
+            return null
         }
         if (audio.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
             audio.release()
-            return false
+            return null
         }
-        record = audio
-        running = true
-        thread = Thread({ loop(audio) }, "voxctrl-recorder").also { it.start() }
-        return true
+        return audio
+    }
+
+    /**
+     * On the recording thread: move to the call microphone with the echo
+     * canceller, or back. The new microphone is opened before the old one
+     * closes; if it can't be, recording carries on as it was.
+     */
+    private fun switchMicrophone(current: AudioRecord, echo: Boolean): AudioRecord {
+        val source = if (echo) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION
+        val next = open(source)
+        if (next == null) {
+            if (echo) echoUnavailable = true
+            return current
+        }
+        releaseCanceller()
+        try {
+            current.stop()
+        } catch (_: Exception) {
+        }
+        current.release()
+        record = next
+        if (echo) {
+            canceller = try {
+                if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(next.audioSessionId) else null
+            } catch (_: Exception) {
+                null
+            }
+            canceller?.let {
+                try {
+                    it.enabled = true
+                } catch (_: Exception) {
+                }
+            }
+            echoCancelled = canceller?.enabled == true
+        }
+        return next
+    }
+
+    private fun releaseCanceller() {
+        canceller?.release()
+        canceller = null
+        echoCancelled = false
     }
 
     /** Stops recording and waits for the last chunk. Safe to call twice. */
@@ -94,6 +168,7 @@ class Recorder(
             }
         }
         thread = null
+        releaseCanceller()
         record?.let {
             try {
                 it.stop()
@@ -134,14 +209,22 @@ class Recorder(
         return taken
     }
 
-    private fun loop(audio: AudioRecord) {
+    private fun loop(first: AudioRecord) {
+        var audio = first
+        var onCallMic = false
         val chunk = ShortArray(Wav.SAMPLE_RATE / 10)
         while (running) {
+            val wanted = echoCancelWanted && !echoUnavailable
+            if (wanted != onCallMic) {
+                audio = switchMicrophone(audio, wanted)
+                onCallMic = wanted && !echoUnavailable
+            }
             val read = audio.read(chunk, 0, chunk.size)
             if (read <= 0) {
                 if (read < 0) break
                 continue
             }
+            if (muted) chunk.fill(0, 0, read)
             var total = 0
             var full = false
             synchronized(lock) {

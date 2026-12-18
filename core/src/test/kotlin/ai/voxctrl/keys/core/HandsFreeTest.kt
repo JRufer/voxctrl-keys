@@ -82,6 +82,35 @@ class HandsFreeTest {
     }
 
     @Test
+    fun aPauseEndsAConversationTurn() {
+        HandsFree.start()!!.use { hf ->
+            hf.setPauseEnd(1500)
+            val audio = quiet(0.5) + tone(1.5) + quiet(2.0)
+            val events = audio.asList().chunked(Wav.SAMPLE_RATE / 10).flatMap { hf.push(it.toShortArray()) }
+            val paused = events.filterIsInstance<HandsFree.Event.Paused>().single()
+            assertEquals(paused.partEnd, hf.partStart)
+        }
+    }
+
+    @Test
+    fun talkingOverAnEchoCancelledReplyInterrupts() {
+        HandsFree.start()!!.use { hf ->
+            hf.push(quiet(1.0))
+            hf.hearOverReply(true)
+            val events = tone(1.0).asList().chunked(Wav.SAMPLE_RATE / 10).flatMap { hf.push(it.toShortArray()) }
+            assertEquals(1, events.count { it == HandsFree.Event.Interrupt })
+        }
+    }
+
+    @Test
+    fun conversationEndingsAndStops() {
+        assertEquals(HandsFree.ConversationTurn.END, HandsFree.conversationTurn("Thanks, that's all."))
+        assertEquals(HandsFree.ConversationTurn.END, HandsFree.conversationTurn("Goodbye!"))
+        assertEquals(HandsFree.ConversationTurn.STOP, HandsFree.conversationTurn("Stop."))
+        assertEquals(null, HandsFree.conversationTurn("I'm done with the report, what's next?"))
+    }
+
+    @Test
     fun partsComeBackInOrder() {
         HandsFree.start()!!.use { hf ->
             assertEquals(emptyList<Int>(), hf.ready(1))

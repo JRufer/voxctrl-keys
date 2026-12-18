@@ -93,6 +93,29 @@ class Prefs(context: Context) {
     val handsFreeIdleSecs: Int
         get() = prefs.getInt(HANDS_FREE_IDLE_SECS, HandsFree.DEFAULT_IDLE_SECS).coerceAtLeast(10)
 
+    /**
+     * In a hands-free conversation with the agent, a pause of [handsFreePauseMs]
+     * ends the turn as "send" does. Off by default. See docs/voice-commands.md
+     * "Talking with the agent hands-free".
+     */
+    var handsFreePauseEnd: Boolean
+        get() = prefs.getBoolean(HANDS_FREE_PAUSE_END, false)
+        set(value) = prefs.edit().putBoolean(HANDS_FREE_PAUSE_END, value).apply()
+
+    /** That pause, in milliseconds, kept to 0.5 to 5 s. */
+    var handsFreePauseMs: Int
+        get() = prefs.getInt(HANDS_FREE_PAUSE_MS, HandsFree.DEFAULT_PAUSE_MS).coerceIn(500, 5000)
+        set(value) = prefs.edit().putInt(HANDS_FREE_PAUSE_MS, value.coerceIn(500, 5000)).apply()
+
+    /**
+     * In a hands-free conversation, record through the phone's echo canceller
+     * (the call microphone), so talking over a reply stops it. On by default;
+     * off, or where the phone has none, the microphone is muted while the agent speaks.
+     */
+    var handsFreeEchoCancel: Boolean
+        get() = prefs.getBoolean(HANDS_FREE_ECHO_CANCEL, true)
+        set(value) = prefs.edit().putBoolean(HANDS_FREE_ECHO_CANCEL, value).apply()
+
     /** A language code for the server, or empty for the server's own setting. */
     var language: String
         get() = prefs.getString(LANGUAGE, "") ?: ""
@@ -536,6 +559,9 @@ class Prefs(context: Context) {
         private const val HANDS_FREE = "hands_free"
         private const val HANDS_FREE_PHRASES = "hands_free_phrases"
         private const val HANDS_FREE_IDLE_SECS = "hands_free_idle_secs"
+        private const val HANDS_FREE_PAUSE_END = "hands_free_pause_end"
+        private const val HANDS_FREE_PAUSE_MS = "hands_free_pause_ms"
+        private const val HANDS_FREE_ECHO_CANCEL = "hands_free_echo_cancel"
         private const val LANGUAGE = "language"
         private const val VOCABULARY = "vocabulary"
         private const val PILL_POSITION = "pill_position"

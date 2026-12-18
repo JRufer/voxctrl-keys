@@ -77,6 +77,11 @@ object VoxCommands {
     internal fun segmenterIslandHeard(handle: Long, id: Long, heard: Boolean): String? = nSegmenterIslandHeard(handle, id, heard)
     internal fun segmenterMute(handle: Long, on: Boolean) = nSegmenterMute(handle, on)
     internal fun segmenterPartStart(handle: Long): Long = nSegmenterPartStart(handle)
+    internal fun segmenterSetPauseEnd(handle: Long, ms: Int) = nSegmenterSetPauseEnd(handle, ms)
+    internal fun segmenterHearOverReply(handle: Long, on: Boolean) = nSegmenterHearOverReply(handle, on)
+
+    /** A conversation turn without the agent's name: 1 ends it, 2 stops the reply, 0 is a message; 0 without the library. */
+    internal fun conversationTurn(text: String): Int = if (available) nConversationTurn(text) else 0
     internal fun segmenterFree(handle: Long) = nSegmenterFree(handle)
     internal fun inOrderNew(): Long = nInOrderNew()
     internal fun inOrderPut(handle: Long, index: Long): LongArray? = nInOrderPut(handle, index)
@@ -102,6 +107,9 @@ object VoxCommands {
     @JvmStatic private external fun nSegmenterIslandHeard(handle: Long, id: Long, heard: Boolean): String?
     @JvmStatic private external fun nSegmenterMute(handle: Long, on: Boolean)
     @JvmStatic private external fun nSegmenterPartStart(handle: Long): Long
+    @JvmStatic private external fun nSegmenterSetPauseEnd(handle: Long, ms: Int)
+    @JvmStatic private external fun nSegmenterHearOverReply(handle: Long, on: Boolean)
+    @JvmStatic private external fun nConversationTurn(text: String): Int
     @JvmStatic private external fun nSegmenterFree(handle: Long)
     @JvmStatic private external fun nInOrderNew(): Long
     @JvmStatic private external fun nInOrderPut(handle: Long, index: Long): LongArray?

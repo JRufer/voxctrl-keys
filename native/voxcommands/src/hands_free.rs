@@ -12,7 +12,7 @@ use jni::objects::{JClass, JShortArray, JString};
 use jni::sys::{jboolean, jint, jlong, jlongArray, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use std::sync::Mutex;
-use voxctrl_commands::{end_part, join_parts, EndPhrases, PartEnd};
+use voxctrl_commands::{end_part, join_parts, parse_conversation_turn, AgentCommand, EndPhrases, PartEnd};
 use voxctrl_segments::{Config, Event, InOrder, Segmenter};
 
 /// End phrases as the keyboard keeps them: one per line.
@@ -33,6 +33,8 @@ pub(crate) fn event_json(event: &Event) -> String {
         Event::Withdrawn { id } => format!(r#"{{"type":"withdrawn","id":{id}}}"#),
         Event::Cut { id, part } => format!(r#"{{"type":"cut","id":{id},"part":{}}}"#, range(part)),
         Event::Idle => r#"{"type":"idle"}"#.to_string(),
+        Event::Paused { part } => format!(r#"{{"type":"paused","part":{}}}"#, range(part)),
+        Event::Interrupt => r#"{"type":"interrupt"}"#.to_string(),
     }
 }
 
@@ -176,6 +178,62 @@ pub extern "system" fn Java_ai_voxctrl_keys_core_VoxCommands_nSegmenterMute<'l>(
     })
 }
 
+/// In a conversation with the agent, a pause of `ms` ends the turn (a
+/// `paused` event); 0 turns it off.
+#[no_mangle]
+pub extern "system" fn Java_ai_voxctrl_keys_core_VoxCommands_nSegmenterSetPauseEnd<'l>(
+    _env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    handle: jlong,
+    ms: jint,
+) {
+    guarded((), || {
+        // SAFETY: see `at`.
+        if let Some(seg) = unsafe { at::<Segmenter>(handle) } {
+            seg.lock().unwrap_or_else(|e| e.into_inner()).set_pause_end(ms.max(0) as u32);
+        }
+    })
+}
+
+/// A reply is playing and the phone's echo canceller takes it out of the
+/// microphone: keep listening, and say when the user talks over it (an
+/// `interrupt` event).
+#[no_mangle]
+pub extern "system" fn Java_ai_voxctrl_keys_core_VoxCommands_nSegmenterHearOverReply<'l>(
+    _env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    handle: jlong,
+    on: jboolean,
+) {
+    guarded((), || {
+        // SAFETY: see `at`.
+        if let Some(seg) = unsafe { at::<Segmenter>(handle) } {
+            seg.lock().unwrap_or_else(|e| e.into_inner()).hear_over_reply(on != JNI_FALSE);
+        }
+    })
+}
+
+/// A hands-free conversation turn said without the agent's name: 1 when it
+/// ends the conversation ("we're done"), 2 when it stops the reply ("stop"),
+/// 0 when it is the next message.
+#[no_mangle]
+pub extern "system" fn Java_ai_voxctrl_keys_core_VoxCommands_nConversationTurn<'l>(
+    mut env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    text: JString<'l>,
+) -> jint {
+    let text = read(&mut env, &text);
+    guarded(0, || conversation_turn_code(&text))
+}
+
+pub(crate) fn conversation_turn_code(text: &str) -> jint {
+    match parse_conversation_turn(text) {
+        Some(AgentCommand::End) => 1,
+        Some(AgentCommand::Stop) => 2,
+        _ => 0,
+    }
+}
+
 /// Where the current part started, in samples since the recording began.
 #[no_mangle]
 pub extern "system" fn Java_ai_voxctrl_keys_core_VoxCommands_nSegmenterPartStart<'l>(
@@ -253,6 +311,11 @@ mod tests {
         );
         assert_eq!(event_json(&Event::Cut { id: 2, part: 0..20 }), r#"{"type":"cut","id":2,"part":[0,20]}"#);
         assert_eq!(event_json(&Event::Idle), r#"{"type":"idle"}"#);
+        assert_eq!(event_json(&Event::Paused { part: 0..30 }), r#"{"type":"paused","part":[0,30]}"#);
+        assert_eq!(event_json(&Event::Interrupt), r#"{"type":"interrupt"}"#);
+        assert_eq!(conversation_turn_code("We're done."), 1);
+        assert_eq!(conversation_turn_code("Stop."), 2);
+        assert_eq!(conversation_turn_code("Move it to Friday"), 0);
         let send = end_part("", "On my way. Send.", &phrases("send\n"));
         assert_eq!(part_end_json(send), r#"{"type":"send","text":"On my way."}"#);
         let carry = end_part("", "Hit \"send\"", &phrases(""));
