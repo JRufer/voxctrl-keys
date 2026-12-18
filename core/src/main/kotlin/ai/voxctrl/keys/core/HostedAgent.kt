@@ -158,6 +158,10 @@ class HostedAgent(
 
     override fun deleteSkill(id: String) = client.deleteSkill(id)
 
+    override fun exportAll(): String = client.exportAll()
+
+    override fun importAll(fileText: String): ImportReport = client.importAll(fileText)
+
     private fun keyRefused(e: ServerException) = ServerException(
         Failure.UNAUTHORIZED,
         "$name did not accept the key" + (e.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "."),

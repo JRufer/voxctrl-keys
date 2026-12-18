@@ -315,6 +315,7 @@ Settings → **Vox AI Agent** (locked unless you are signed in as a subscriber, 
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
 | soul.md | The agent's own | How the agent sounds: see [soul.md](#soulmd). Shown once the agent answers |
 | Skills | The agent's own | What you have taught the agent: see [Skills](#skills). Shown once the agent answers |
+| Back up your agent | — | Export all and Import: see [Back up your agent](#back-up-your-agent). Shown once the agent answers |
 
 The status line above them says whether there is an agent and what it is
 called.
@@ -431,6 +432,33 @@ You can also ask the agent to learn a skill by voice. With the agent behind
 your VoxCtrl server, the server passes your skills on (VoxCtrl 1.0.28 or
 later); a Hermes there keeps its own and the card shows the server's reason
 instead. Nothing of them is kept on the phone.
+
+## Back up your agent
+
+Settings → **Vox AI Agent** → **Back up your agent** (0.30.0, the same card as the
+VoxCtrl desktop app 1.0.37), under Skills:
+
+- **Export all…** asks where to save (the name is suggested as
+  `<agent>-export-<date>.json`) and writes everything the hosted agent keeps
+  for you to that file: soul.md, memory, skills (each one's full `SKILL.md`
+  and whether it is on), to-dos, settings and past conversations. Keep it
+  somewhere safe: it holds your memories and to-dos in plain text.
+- **Import…** opens such a file and sends it to the agent, into this account
+  or a new one, to rebuild the agent if its data is ever lost. Import only
+  adds: facts and to-dos the agent already has are not doubled, a skill with
+  the same name gets the file's text as a new version (the old text stays in
+  its history), and soul.md and settings are replaced when the file has them.
+  Conversations stay in the file but are not sent: the agent does not restore
+  them. A file that is not an export is refused on the phone.
+- Afterwards the card says what came back ("Imported soul.md, memory and 3
+  new skills.") and lists anything the agent left out, with its reason (a
+  skill over your plan's limit, a memory file that is full). soul.md and
+  Skills are read again.
+
+With the agent behind your VoxCtrl server, the server passes both on (VoxCtrl
+1.0.37 or later; an older one says it is too old). Files written by the
+desktop app and the phone are the same, so either can read the other's. The
+file is written only where you choose; nothing else is kept on the phone.
 
 ## Hosted agents
 
