@@ -1,6 +1,7 @@
 package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.AgentCommand
+import ai.voxctrl.keys.core.AudioFeed
 import ai.voxctrl.keys.core.Compatibility
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.Failure
@@ -14,6 +15,7 @@ import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.Misspellings
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
+import ai.voxctrl.keys.core.Streamed
 import ai.voxctrl.keys.core.TextJoiner
 import ai.voxctrl.keys.core.Typist
 import ai.voxctrl.keys.core.Wav
@@ -75,6 +77,29 @@ class VoxKeyboardService : InputMethodService() {
      * transcription stops a live clip in progress rather than wait for it.
      */
     private val local: ExecutorService = Executors.newSingleThreadExecutor()
+
+    /**
+     * A dictation streamed to the server while it is recorded holds its
+     * connection open for as long as the user talks, so it has threads of
+     * its own: nothing else waits behind it, and one being given up never
+     * holds up the next.
+     */
+    private val dictationNetwork: ExecutorService = Executors.newCachedThreadPool()
+
+    /**
+     * The dictation in progress, when it is being sent to the server as it
+     * is recorded (docs/protocol.md, "Streamed dictation"), so a server that
+     * isolates the voice does so while the user speaks.
+     */
+    private var streaming: StreamedDictation? = null
+
+    private class StreamedDictation(val session: Int, val feed: AudioFeed) {
+        /** The finished recording, for sending whole if the stream doesn't work out. */
+        var wav: ByteArray? = null
+
+        /** What the upload came back with while the user was still talking. */
+        var early: Any? = null
+    }
 
     private var bar: KeyboardBar? = null
     private var foldWatcher: FoldWatcher? = null
@@ -298,6 +323,7 @@ class VoxKeyboardService : InputMethodService() {
         foldWatcher?.stop()
         network.shutdownNow()
         liveNetwork.shutdownNow()
+        dictationNetwork.shutdownNow()
         local.shutdownNow()
         Thread { LocalEngine.release() }.start()
         super.onDestroy()
@@ -564,8 +590,15 @@ class VoxKeyboardService : InputMethodService() {
         conversation.silence()
         val session = ++generation
         endHandsFree()
+        dropStream()
+        // A dictation for the server goes to it as it is recorded; the
+        // recorder hands each chunk over on its own thread, in order.
+        val feed = if (onPhone == null) AudioFeed() else null
         val started = Recorder(
-            onChunk = { total, level, chunk -> main.post { onChunk(session, total, level, chunk) } },
+            onChunk = { total, level, chunk ->
+                feed?.push(chunk)
+                main.post { onChunk(session, total, level, chunk) }
+            },
             onLimit = { main.post { if (session == generation && state is BarState.Listening) finishListening() } },
         )
         if (!started.start()) {
@@ -603,6 +636,74 @@ class VoxKeyboardService : InputMethodService() {
                 if (hearing != onPhone) preload(hearing)
             }
         }
+        // Hands-free sends a recording in parts, each once it is cut, so it is not streamed.
+        if (feed != null) {
+            if (handsFree == null) streamDictation(session, feed) else feed.abort()
+        }
+    }
+
+    /** Starts sending the dictation being recorded to the server; see [StreamedDictation]. */
+    private fun streamDictation(session: Int, feed: AudioFeed) {
+        val dictation = StreamedDictation(session, feed)
+        streaming = dictation
+        val client = ServerClient(prefs.serverConfig(), readTimeoutMs = ServerClient.DICTATION_READ_TIMEOUT_MS)
+        val prompt = prefs.dictationPrompt
+        val language = prefs.language
+        dictationNetwork.execute {
+            val outcome: Any = try {
+                client.transcribeStreaming(feed, prompt, language)
+            } catch (e: ServerException) {
+                e
+            } catch (e: Exception) {
+                ServerException(Failure.SERVER_ERROR, e.message ?: "", e)
+            }
+            main.post { streamDone(dictation, outcome) }
+        }
+    }
+
+    /** The streamed upload came back, before or after the recording ended. */
+    private fun streamDone(dictation: StreamedDictation, outcome: Any) {
+        if (streaming !== dictation || dictation.session != generation) return
+        val wav = dictation.wav
+        if (wav == null) {
+            // Still recording (a broken connection, say): settled when it
+            // ends. The rest of the recording is not queued for it meanwhile.
+            dictation.early = outcome
+            dictation.feed.abort()
+            return
+        }
+        streaming = null
+        streamSettled(wav, outcome)
+    }
+
+    private fun streamSettled(wav: ByteArray, outcome: Any) {
+        when {
+            outcome is Streamed.Text -> onTranscribed(outcome.text)
+            // The server would not take a stream, or the stream broke: the
+            // finished recording goes whole, as it always did, with Retry if
+            // the server can't be reached at all.
+            outcome is Streamed.Refused -> upload(wav)
+            outcome is ServerException && outcome.failure == Failure.UNREACHABLE -> upload(wav)
+            else -> uploaded(wav, outcome)
+        }
+    }
+
+    /** Stops sending a streamed dictation that will not be needed. */
+    private fun dropStream() {
+        streaming?.feed?.abort()
+        streaming = null
+    }
+
+    /**
+     * The recording ended and its stream is finishing: if the upload makes
+     * no progress (the network went away), it is given up and the recording
+     * sent whole, which says plainly if the server can't be reached.
+     */
+    private fun watchStream(dictation: StreamedDictation) {
+        main.postDelayed({
+            if (streaming !== dictation) return@postDelayed
+            if (dictation.feed.stalled()) dictation.feed.abort() else if (!dictation.feed.sent) watchStream(dictation)
+        }, STREAM_CHECK_MS)
     }
 
     /**
@@ -936,6 +1037,7 @@ class VoxKeyboardService : InputMethodService() {
         }
         if (recording.samples < MIN_SAMPLES) {
             // A slip of the thumb, not a dictation.
+            dropStream()
             clearComposing()
             endReplyDictation()
             show(restingState())
@@ -943,7 +1045,26 @@ class VoxKeyboardService : InputMethodService() {
         }
         show(BarState.Finishing)
         val onPhone = localModel()
-        if (onPhone != null) transcribeOnPhone(onPhone, recording.snapshotPcm()) else upload(recording.snapshotWav())
+        val dictation = streaming
+        when {
+            onPhone != null -> {
+                dropStream()
+                transcribeOnPhone(onPhone, recording.snapshotPcm())
+            }
+            dictation != null -> {
+                val wav = recording.snapshotWav()
+                dictation.wav = wav
+                val early = dictation.early
+                if (early != null) {
+                    streaming = null
+                    streamSettled(wav, early)
+                } else {
+                    dictation.feed.end()
+                    watchStream(dictation)
+                }
+            }
+            else -> upload(recording.snapshotWav())
+        }
     }
 
     // ── On this phone ─────────────────────────────────────────────────────────
@@ -1022,33 +1143,38 @@ class VoxKeyboardService : InputMethodService() {
             }
             main.post {
                 if (session != generation) return@post
-                when {
-                    outcome is String -> onTranscribed(outcome)
-                    outcome is ServerException && outcome.failure == Failure.UNREACHABLE -> {
-                        // Keep the recording, and any live text on screen, for Retry.
-                        heldAudio = wav
-                        online = false
-                        show(BarState.Unreachable(serverName(), holdsAudio = true))
-                    }
-                    outcome is ServerException && outcome.failure == Failure.TIMEOUT -> {
-                        // The server is up but did not answer in time: keep the
-                        // recording for Retry, and say so rather than "Can't reach".
-                        heldAudio = wav
-                        show(BarState.Unreachable(serverName(), holdsAudio = true, label = getString(R.string.server_slow)))
-                    }
-                    outcome is ServerException && outcome.failure == Failure.BUSY -> {
-                        // Nothing was run: the same recording can go again in a
-                        // moment. The server is up, so this is not "offline".
-                        heldAudio = wav
-                        show(BarState.Unreachable(serverName(), holdsAudio = true, label = getString(R.string.server_busy)))
-                    }
-                    outcome is ServerException -> {
-                        heldAudio = null
-                        // Whatever live text is showing stays, as ordinary text.
-                        currentInputConnection?.finishComposingText()
-                        show(problemFor(outcome))
-                    }
-                }
+                uploaded(wav, outcome)
+            }
+        }
+    }
+
+    /** What sending [wav] came back with: the transcript, or the recording kept for Retry, or a problem. */
+    private fun uploaded(wav: ByteArray, outcome: Any) {
+        when {
+            outcome is String -> onTranscribed(outcome)
+            outcome is ServerException && outcome.failure == Failure.UNREACHABLE -> {
+                // Keep the recording, and any live text on screen, for Retry.
+                heldAudio = wav
+                online = false
+                show(BarState.Unreachable(serverName(), holdsAudio = true))
+            }
+            outcome is ServerException && outcome.failure == Failure.TIMEOUT -> {
+                // The server is up but did not answer in time: keep the
+                // recording for Retry, and say so rather than "Can't reach".
+                heldAudio = wav
+                show(BarState.Unreachable(serverName(), holdsAudio = true, label = getString(R.string.server_slow)))
+            }
+            outcome is ServerException && outcome.failure == Failure.BUSY -> {
+                // Nothing was run: the same recording can go again in a
+                // moment. The server is up, so this is not "offline".
+                heldAudio = wav
+                show(BarState.Unreachable(serverName(), holdsAudio = true, label = getString(R.string.server_busy)))
+            }
+            outcome is ServerException -> {
+                heldAudio = null
+                // Whatever live text is showing stays, as ordinary text.
+                currentInputConnection?.finishComposingText()
+                show(problemFor(outcome))
             }
         }
     }
@@ -1088,6 +1214,7 @@ class VoxKeyboardService : InputMethodService() {
         recorder?.stop()
         recorder = null
         endHandsFree()
+        dropStream()
         heldAudio = null
         liveInFlight = false
         clearComposing()
@@ -1107,6 +1234,7 @@ class VoxKeyboardService : InputMethodService() {
         recorder = null
         // A keyboard that isn't shown must not keep the mic open; parts on their way are dropped.
         endHandsFree()
+        dropStream()
         heldAudio = null
         liveInFlight = false
         currentInputConnection?.finishComposingText()
@@ -1267,6 +1395,9 @@ class VoxKeyboardService : InputMethodService() {
     private companion object {
         /** Shorter than this is a mis-tap: a third of a second. */
         const val MIN_SAMPLES = Wav.SAMPLE_RATE / 3
+
+        /** How often a finished recording's stream is checked for progress; see [AudioFeed.stalled]. */
+        const val STREAM_CHECK_MS = 1_000L
         const val PROBE_INTERVAL_MS = 15_000L
         const val PROBE_READ_TIMEOUT_MS = 6_000
         const val NOTICE_MS = 1_600L

@@ -36,6 +36,30 @@ object Wav {
         return out
     }
 
+    /**
+     * The header of a WAV file streamed while it is recorded: its length is
+     * not known yet, so the RIFF and data sizes say `0xFFFFFFFF`, "to the
+     * end", as the desktop app's streamed upload does. The samples follow
+     * as [pcmBytes].
+     */
+    fun streamingHeader(sampleRate: Int = SAMPLE_RATE): ByteArray {
+        val out = encode(ShortArray(0), 0, sampleRate)
+        int32(out, 4, -1)
+        int32(out, 40, -1)
+        return out
+    }
+
+    /** Samples as little-endian 16-bit bytes, the body of a WAV data chunk. */
+    fun pcmBytes(pcm: ShortArray): ByteArray {
+        val out = ByteArray(pcm.size * 2)
+        for (i in pcm.indices) {
+            val s = pcm[i].toInt()
+            out[i * 2] = (s and 0xFF).toByte()
+            out[i * 2 + 1] = ((s shr 8) and 0xFF).toByte()
+        }
+        return out
+    }
+
     /** The sound in a WAV file: 16-bit PCM samples, interleaved when there is more than one channel. */
     class Pcm(val sampleRate: Int, val channels: Int, val data: ByteArray)
 
