@@ -127,4 +127,27 @@ class HandsFreeTest {
         assertEquals(emptyList<HandsFree.Event>(), hf.push(tone(1.0)))
         assertEquals(null, hf.islandHeard(1, true))
     }
+
+    @Test
+    fun aPauseEndsATurnSaidToTheAgentButNotDictation() {
+        val toAgent = { text: String -> AgentCommand.afterWakeWord(text, "Carl") != null }
+        val plain = HandsFree.PartEnd.Carry("Dear Sam thanks for the notes")
+        assertEquals(null, HandsFree.afterPause(plain, conversing = false, addressed = toAgent))
+        assertEquals("Dear Sam thanks for the notes", HandsFree.afterPause(plain, conversing = true, addressed = toAgent))
+        val asked = HandsFree.PartEnd.Carry("Hey Carl, what's on tomorrow")
+        assertEquals("Hey Carl, what's on tomorrow", HandsFree.afterPause(asked, conversing = false, addressed = toAgent))
+        assertEquals("Done.", HandsFree.afterPause(HandsFree.PartEnd.Send("Done."), conversing = false, addressed = toAgent))
+    }
+
+    @Test
+    fun aReplysFirstSecondIsNeverHeardOver() {
+        val settle = ReplySettle()
+        assertFalse(settle.push(false, 320))
+        var chunks = 0
+        while (!settle.push(true, 320)) chunks++
+        assertTrue(chunks * 320 >= HandsFree.ECHO_SETTLE_SAMPLES)
+        // The next reply starts again.
+        assertFalse(settle.push(false, 320))
+        assertFalse(settle.push(true, 320))
+    }
 }

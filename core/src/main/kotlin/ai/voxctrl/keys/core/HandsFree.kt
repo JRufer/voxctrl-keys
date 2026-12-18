@@ -38,7 +38,7 @@ class HandsFree private constructor(
         /** No speech for the idle time: stop the recording. */
         object Idle : Event()
 
-        /** In a conversation, a pause ended the turn: send the part up to [partEnd], whatever it ends with. */
+        /** A pause ended the turn: send the part up to [partEnd] if [afterPause] says so, else carry it. */
         data class Paused(val partEnd: Int) : Event()
 
         /** The user talked over the agent's echo-cancelled reply: stop it. */
@@ -98,7 +98,7 @@ class HandsFree private constructor(
         if (handle != 0L) VoxCommands.segmenterHearOverReply(handle, on)
     }
 
-    /** In a conversation, a pause of [ms] ends a turn ([Event.Paused]); 0 leaves only "send". */
+    /** A pause of [ms] ends a turn ([Event.Paused], see [afterPause]); 0 leaves only "send". */
     fun setPauseEnd(ms: Int) {
         val handle = segmenter
         if (handle != 0L) VoxCommands.segmenterSetPauseEnd(handle, ms.coerceAtLeast(0))
@@ -140,6 +140,25 @@ class HandsFree private constructor(
             1 -> ConversationTurn.END
             2 -> ConversationTurn.STOP
             else -> null
+        }
+
+        /**
+         * How long (samples at 16 kHz) the start of each reply stays muted
+         * even with the echo canceller: it needs a moment to learn the reply,
+         * and until it has, the reply's own first words could pass for the
+         * user talking over it.
+         */
+        const val ECHO_SETTLE_SAMPLES = 16_000
+
+        /**
+         * A part a pause ended ([Event.Paused]): what to deliver, or null to
+         * carry it. In a conversation, or said to the agent by its wake
+         * phrase ([addressed]), the turn goes whatever it ends with, a "send"
+         * taken off. Plain dictation still waits for "send".
+         */
+        fun afterPause(end: PartEnd, conversing: Boolean, addressed: (String) -> Boolean): String? = when (end) {
+            is PartEnd.Send -> end.text
+            is PartEnd.Carry -> end.carry.takeIf { conversing || addressed(it) }
         }
 
         /** A new recording's, or null when the rules can't be loaded (then dictation is not hands-free). */
@@ -187,5 +206,20 @@ class HandsFree private constructor(
             "interrupt" -> Event.Interrupt
             else -> null
         }
+    }
+}
+
+/**
+ * Whether the user can be heard over the reply being read aloud: only once
+ * it has played for [HandsFree.ECHO_SETTLE_SAMPLES], so the echo canceller
+ * has learned it. Fed every chunk.
+ */
+class ReplySettle {
+    private var heard = 0
+
+    /** [samples] more were recorded, [speaking] or not; true once the reply has played long enough. */
+    fun push(speaking: Boolean, samples: Int): Boolean {
+        heard = if (speaking) (heard + samples).coerceAtMost(Int.MAX_VALUE / 2) else 0
+        return heard > HandsFree.ECHO_SETTLE_SAMPLES
     }
 }

@@ -174,7 +174,7 @@
     <string name="hands_free_conversation_note">Talking with the agent: once something you say goes to it (“Hey Carl, …”), the rest of the recording is a conversation. You hear each reply with the mic still on, and what you say next goes to the agent without its name. Say “we’re done” or “goodbye” to end it and stop the mic.</string>
     <string name="hands_free_pause">End my turn after a pause</string>
     <string name="hands_free_pause_secs">Pause (seconds)</string>
-    <string name="hands_free_pause_note">In a conversation with the agent, stopping talking for this long (0.5 to 5 seconds) sends what you said, as “send” does. “Send” still works.</string>
+    <string name="hands_free_pause_note">When you’re talking to the agent (“Hey Carl, …” or in a conversation), stopping talking for this long (0.5 to 5 seconds) sends what you said, as “send” does. “Send” still works.</string>
     <string name="hands_free_echo">Let me talk over the agent</string>
     <string name="hands_free_echo_note">In a conversation, the mic records through the phone’s echo canceller, the one it uses for calls, so the agent’s voice is taken out and you can start talking while a reply plays to stop it. Off, or on a phone without one, the mic is muted while the agent speaks.</string>
     <string name="hands_free_echo_missing">This phone has no echo canceller Android can use, so the mic is muted while the agent speaks.</string>
