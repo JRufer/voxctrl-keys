@@ -38,7 +38,10 @@ tap, the green waveform while it listens, and the agent's panel above it.
 
 - Speak, and tap the button when you are done. It keeps listening through
   pauses until you tap (or for at most five minutes), so you can stop and
-  think mid-sentence.
+  think mid-sentence. With **Send after a pause** on (Settings → Vox AI
+  Agent, off by default), stopping talking for 2 seconds sends it too, so a
+  question needs no tap: see
+  [Sending after a pause](./agent.md#sending-after-a-pause).
 - The agent's panel shows the message going out, the agent working, and the
   reply, which is read aloud.
 - When the reply has been spoken the sheet listens again for your answer, so

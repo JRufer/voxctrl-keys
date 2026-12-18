@@ -47,6 +47,8 @@ class AgentSection(
 ) {
     private val status: TextView = activity.findViewById(R.id.agent_status)
     private val enabled: Switch = activity.findViewById(R.id.switch_agent)
+    private val pauseSend: Switch = activity.findViewById(R.id.switch_agent_pause_send)
+    private val pause: EditText = activity.findViewById(R.id.edit_agent_pause)
     private val speak: Switch = activity.findViewById(R.id.switch_agent_speak)
     private val window: EditText = activity.findViewById(R.id.edit_reply_window)
     private val bubble: Switch = activity.findViewById(R.id.switch_agent_bubble)
@@ -177,6 +179,14 @@ class AgentSection(
             prefs.remoteCommands = checked
             RemoteCommands.forget()
         }
+        pauseSend.isChecked = prefs.agentPauseSend
+        pause.isEnabled = prefs.agentPauseSend
+        pause.setText(formatSeconds(prefs.agentPauseMs))
+        pauseSend.setOnCheckedChangeListener { _, checked ->
+            prefs.agentPauseSend = checked
+            pause.isEnabled = checked
+        }
+        pause.setOnFocusChangeListener { _, focused -> if (!focused) savePause() }
         speak.isChecked = prefs.speakReplies
         speak.setOnCheckedChangeListener { _, checked -> prefs.speakReplies = checked }
         window.setText(prefs.replyWindowSecs.toString())
@@ -271,6 +281,7 @@ class AgentSection(
 
     fun pause() {
         saveWindow()
+        savePause()
         saveHosted()
         sendNameToAccount()
     }
@@ -392,6 +403,12 @@ class AgentSection(
         hostedUsage.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
     }
 
+    private fun savePause() {
+        val secs = pause.text.toString().replace(',', '.').toDoubleOrNull()
+        if (secs != null) prefs.agentPauseMs = (secs * 1000).toInt()
+        pause.setText(formatSeconds(prefs.agentPauseMs))
+    }
+
     private fun saveWindow() {
         prefs.replyWindowSecs = window.text.toString().trim().toIntOrNull() ?: prefs.replyWindowSecs
         window.setText(prefs.replyWindowSecs.toString())
@@ -474,6 +491,8 @@ class AgentSection(
             lock.body.alpha = if (locked) 0.45f else 1f
             setEnabledDeep(lock.body, !locked)
         }
+        // The pause field is greyed out while "Send after a pause" is off.
+        if (!locked) pause.isEnabled = pauseSend.isChecked
     }
 
     private fun setEnabledDeep(view: View, on: Boolean) {

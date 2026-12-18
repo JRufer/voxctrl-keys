@@ -83,7 +83,7 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 |---|---|---|
 | **Show words as I speak** | on | Live text. Off: the words appear only when you stop, with one request per dictation instead of several a second |
 | **Keep listening after "send"** (beta) | off | Hands-free tap recordings: pause, say "send", pause, and what you said so far is typed while the mic stays on. Needs an On this phone model, which hears the word on the phone; greyed out until one is downloaded. See [Voice commands](./voice-commands.md#hands-free-send) |
-| **End my turn after a pause** | off, 1.5 s | In a hands-free conversation with the agent, a pause this long (0.5 to 5 s) ends a turn as "send" does. See [Voice commands](./voice-commands.md#talking-with-the-agent-hands-free) |
+| **End my turn after a pause** | off, 1.5 s | In a hands-free conversation with the agent, and in a turn said to it ("Hey Carl, …"), a pause this long (0.5 to 5 s) ends a turn as "send" does; plain dictation still needs "send". See [Voice commands](./voice-commands.md#talking-with-the-agent-hands-free) |
 | **Let me talk over the agent** | on | In a hands-free conversation, record through the phone's echo canceller so talking over a reply stops it; off (or without one), the mic is muted while the agent speaks |
 | **Language** | empty | A language code (`en`, `de`, …) sent with each request. Empty uses the server's own setting. Only whisper.cpp models honour it |
 | **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Vox Control" and "Hey" with the agent's name ("Hey Vox" for an agent with no name) are sent ahead of them without being listed here. Only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it |
@@ -112,6 +112,7 @@ Shown for every server; they only matter when the server has an agent. See
 |---|---|---|
 | **Agent commands** | on | Send "Hey Carl, …" (the agent's name) to the agent. Off: it is typed like any other dictation |
 | **Also heard as** | empty | Other spellings your speech engine writes for the agent's name, comma separated; "Hey" and any of them wakes the agent too |
+| **Send after a pause** | off, 2 s | A recording for the agent (a hold, the reply window, an approval, the phone assistant) is sent once you stop talking this long, 0.5 to 5 s (0.34.0). See [Sending after a pause](./agent.md#sending-after-a-pause) |
 | **Read replies aloud** | on | Speak the agent's replies with the server's text-to-speech |
 | **Reply window (seconds)** | 15 | How long after a reply the next dictation goes back to the agent. 0 to 120; 0 turns it off |
 | **Run commands on my PC** | off | Shown while signed in to an account that provides the agent. Lets the agent use the commands of the account's PC, each approved here (0.27.0). See [Commands on your PC](./agent.md#commands-on-your-pc) |
@@ -177,6 +178,7 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `live_text` | boolean |
 | `hands_free` | boolean: **Keep listening after "send"** (0.28.0) |
 | `hands_free_pause_end`, `hands_free_pause_ms` | boolean and int (ms, 500 to 5000, default 1500): **End my turn after a pause** (0.32.0) |
+| `agent_pause_send`, `agent_pause_ms` | boolean and int (ms, 500 to 5000, default 2000): **Send after a pause** (0.34.0) |
 | `hands_free_echo_cancel` | boolean, default true: **Let me talk over the agent** (0.32.0) |
 | `language`, `vocabulary` | strings |
 | `pill_position` | `left`, `center` or `right` |
