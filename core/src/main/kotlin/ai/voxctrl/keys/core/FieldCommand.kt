@@ -23,6 +23,9 @@ sealed class FieldCommand {
      */
     data class Rewrite(val request: String, val whole: Boolean) : FieldCommand()
 
+    /** "Write …": type [text] in the field exactly as it was said, like a dictation. Nothing is sent to the agent. */
+    data class Write(val text: String) : FieldCommand()
+
     companion object {
         /**
          * What [text] asks of the text field, or null when it is an ordinary
@@ -37,12 +40,21 @@ sealed class FieldCommand {
                 "type_last" -> TypeLast
                 "type" -> request?.let { Type(it) }
                 "rewrite" -> request?.let { Rewrite(it, whole = command["whole"] == true) }
-                else -> null
+                else -> of(command)
             }
         }
 
-        /** "Hey Carl, type that": only the exact type-it-as-it-is phrases, right after the wake phrase. */
+        /**
+         * "Hey Carl, type that" and "Hey Carl, write …": only the exact
+         * type-it-as-it-is phrases and exact dictation, right after the wake phrase.
+         */
         fun parseAfterWakeWord(text: String, agentName: String, alsoHeard: List<String> = emptyList()): FieldCommand? =
-            if (VoxCommands.typeLastAfterWakeWord(text, agentName, alsoHeard)) TypeLast else null
+            VoxCommands.fieldCommandAfterWakeWord(text, agentName, alsoHeard)?.let(::of)
+
+        private fun of(command: Map<String, Any?>): FieldCommand? = when (command["type"]) {
+            "type_last" -> TypeLast
+            "write" -> (command["text"] as? String)?.let { Write(it) }
+            else -> null
+        }
     }
 }

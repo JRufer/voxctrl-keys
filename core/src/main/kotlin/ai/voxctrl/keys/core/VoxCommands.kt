@@ -37,8 +37,8 @@ object VoxCommands {
     internal fun fieldCommand(text: String, name: String, hasTyped: Boolean, canRewrite: Boolean): Map<String, Any?>? =
         if (available) nFieldCommand(text, name, hasTyped, canRewrite)?.let(Json::parseObject) else null
 
-    internal fun typeLastAfterWakeWord(text: String, name: String, alsoHeard: List<String>): Boolean =
-        available && nTypeLastAfterWakeWord(text, name, lines(alsoHeard))
+    internal fun fieldCommandAfterWakeWord(text: String, name: String, alsoHeard: List<String>): Map<String, Any?>? =
+        if (available) nFieldCommandAfterWakeWord(text, name, lines(alsoHeard))?.let(Json::parseObject) else null
 
     internal fun yesNo(text: String): Boolean? =
         if (!available) null else when (nYesNo(text)) {
@@ -93,7 +93,7 @@ object VoxCommands {
     @JvmStatic private external fun nAfterWakeWord(text: String, name: String, alsoHeard: String): String?
     @JvmStatic private external fun nAgentCommand(text: String, name: String, alsoHeard: String): String?
     @JvmStatic private external fun nFieldCommand(text: String, name: String, hasTyped: Boolean, canRewrite: Boolean): String?
-    @JvmStatic private external fun nTypeLastAfterWakeWord(text: String, name: String, alsoHeard: String): Boolean
+    @JvmStatic private external fun nFieldCommandAfterWakeWord(text: String, name: String, alsoHeard: String): String?
     @JvmStatic private external fun nYesNo(text: String): Int
     @JvmStatic private external fun nRecognitionOpening(name: String): String?
     @JvmStatic private external fun nIdentity(name: String): String?

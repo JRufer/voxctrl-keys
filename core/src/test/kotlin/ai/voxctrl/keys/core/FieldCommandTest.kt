@@ -38,7 +38,7 @@ class FieldCommandTest {
     fun ordinaryMessagesAreNotFieldCommands() {
         for (said in listOf(
             "What time is it?", "How far is Dallas from Huntsville?", "Typescript or JavaScript for this?",
-            "Change the thermostat to seventy", "make a reminder for Tuesday", "type", "Write a poem about cats",
+            "Change the thermostat to seventy", "make a reminder for Tuesday", "type",
             "put the kettle on",
         )) {
             assertNull(said, parse(said, hasTyped = true))
@@ -83,5 +83,18 @@ class FieldCommandTest {
         assertNull(FieldCommand.parseAfterWakeWord("Hey Hermes, type a shorter version", "Hermes"))
         assertNull(FieldCommand.parseAfterWakeWord("type that", "Hermes"))
         assertNull(FieldCommand.parseAfterWakeWord("Vox Control, notes buy milk", "Hermes"))
+        assertEquals(FieldCommand.Write("Lunch is at noon."),
+            FieldCommand.parseAfterWakeWord("Hey Hermes, write lunch is at noon.", "Hermes"))
+        assertNull(FieldCommand.parseAfterWakeWord("write lunch is at noon", "Hermes"))
+    }
+
+    @Test
+    fun writeTypesTheRestExactly() {
+        assertEquals(FieldCommand.Write("I'll be there at five."), parse("Write I'll be there at five."))
+        assertEquals(FieldCommand.Write("See you soon"), parse("write: see you soon"))
+        assertEquals(FieldCommand.Write("A poem about cats"), parse("Can you write a poem about cats"))
+        assertEquals(FieldCommand.TypeLast, parse("Write that down."))
+        assertNull(parse("Write."))
+        assertNull(parse("How do I write a cover letter?"))
     }
 }

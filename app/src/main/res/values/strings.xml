@@ -272,6 +272,8 @@
     <string name="hosted_fetches">Pages read</string>
     <string name="hosted_renews">Renews %1$s</string>
     <string name="agent_commands">Agent commands</string>
+    <string name="agent_direct">Talk straight to the agent</string>
+    <string name="agent_direct_note">Everything you dictate goes to the agent, without “Hey” and its name. Start with “Write …” to type the rest in the field exactly as you said it.</string>
     <string name="agent_pause_send">Send after a pause</string>
     <string name="agent_pause_secs">Pause (seconds)</string>
     <string name="agent_pause_send_note">When you talk to the agent (holding the mic button, in the reply window, or from the phone assistant), stopping talking for this long (0.5 to 5 seconds) sends your question, so you don’t have to tap or let go. Tapping still sends straight away.</string>
