@@ -218,10 +218,17 @@ class AgentConversation(
                 return true
             }
         }
-        // "Hey Carl, type that": the last reply, at the cursor.
-        if (textField != null && FieldCommand.parseAfterWakeWord(text, name, prefs.agentAlsoHeard) != null) {
-            typeLast()
-            return true
+        // "Hey Carl, type that": the last reply, at the cursor. "Hey Carl,
+        // write …": the rest, exactly as said.
+        if (textField != null) {
+            when (val command = FieldCommand.parseAfterWakeWord(text, name, prefs.agentAlsoHeard)) {
+                is FieldCommand.Write -> return write(command.text)
+                null -> Unit
+                else -> {
+                    typeLast()
+                    return true
+                }
+            }
         }
         when (val command = AgentCommand.parse(text, name, prefs.agentAlsoHeard)) {
             is AgentCommand.Stop -> {
@@ -263,8 +270,19 @@ class AgentConversation(
             is FieldCommand.TypeLast -> typeLast()
             is FieldCommand.Type -> if (serverDelivers("type")) send(command.request, newConversation, TurnDelivery.Type)
             is FieldCommand.Rewrite -> if (serverDelivers("rewrite")) rewrite(command, contents ?: "")
+            is FieldCommand.Write -> write(command.text)
             null -> send(text, newConversation)
         }
+    }
+
+    /**
+     * "Write …": [text] goes in the field exactly as it was said, as a
+     * dictation would. Nothing is sent to the agent, and the reply window,
+     * if open, stays open.
+     */
+    private fun write(text: String): Boolean {
+        if (textField?.type(text) != true) problem(app.getString(R.string.agent_no_field))
+        return true
     }
 
     /** True when the server can send a reply for the field; otherwise says what is missing. */

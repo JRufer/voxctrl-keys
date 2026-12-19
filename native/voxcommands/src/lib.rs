@@ -12,7 +12,7 @@
 mod hands_free;
 
 use jni::objects::{JClass, JString};
-use jni::sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE};
+use jni::sys::{jboolean, jint, jstring, JNI_FALSE};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use voxctrl_commands::{
@@ -81,6 +81,7 @@ fn field_json(command: FieldCommand) -> String {
         FieldCommand::Rewrite { request, whole } => {
             format!(r#"{{"type":"rewrite","request":{},"whole":{whole}}}"#, quote(&request))
         }
+        FieldCommand::Write { text } => format!(r#"{{"type":"write","text":{}}}"#, quote(&text)),
     }
 }
 
@@ -144,22 +145,18 @@ pub extern "system" fn Java_ai_voxctrl_keys_core_VoxCommands_nFieldCommand<'l>(
     give(&mut env, out)
 }
 
-/// "Hey Carl, type that": true when `text` is exactly that after the wake phrase.
+/// "Hey Carl, type that" or "Hey Carl, write …" right after the wake phrase, or null.
 #[no_mangle]
-pub extern "system" fn Java_ai_voxctrl_keys_core_VoxCommands_nTypeLastAfterWakeWord<'l>(
+pub extern "system" fn Java_ai_voxctrl_keys_core_VoxCommands_nFieldCommandAfterWakeWord<'l>(
     mut env: JNIEnv<'l>,
     _class: JClass<'l>,
     text: JString<'l>,
     name: JString<'l>,
     also_heard: JString<'l>,
-) -> jboolean {
+) -> jstring {
     let (text, name, also) = (read(&mut env, &text), read(&mut env, &name), read(&mut env, &also_heard));
-    let yes = guarded(false, || parse_field_command_after_wake_word(&text, &wake(&name, &also)).is_some());
-    if yes {
-        JNI_TRUE
-    } else {
-        JNI_FALSE
-    }
+    let out = guarded(None, || parse_field_command_after_wake_word(&text, &wake(&name, &also)).map(field_json));
+    give(&mut env, out)
 }
 
 /// 1 for yes, 0 for no, -1 for neither.

@@ -625,7 +625,9 @@ class VoxKeyboardService : InputMethodService() {
         // Held, inside the reply window, or with an approval waiting,
         // this dictation is the agent's: the window waits for it to finish.
         heldDictation = held && prefs.agentUsable
-        replyDictation = prefs.agentUsable && (held || conversation.replyOpen || conversation.approvalPending)
+        // With "Talk straight to the agent" on, every dictation is.
+        replyDictation = prefs.agentUsable &&
+            (held || prefs.agentDirect || conversation.replyOpen || conversation.approvalPending)
         if (replyDictation) {
             conversation.holdReplyWindow()
             bar?.agentPanel?.holdCountdown()
