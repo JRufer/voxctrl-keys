@@ -124,6 +124,10 @@
     <string name="assistant_checking">Checking your server…</string>
     <string name="assistant_needs_server">Open VoxCtrl Keys and set up your server first</string>
     <string name="assistant_needs_mic">Open VoxCtrl Keys and allow the microphone first</string>
+    <string name="assistant_mic_silent">Android gave the microphone no sound. Tap to try again</string>
+    <string name="assistant_listening_channel">Assistant listening</string>
+    <string name="assistant_listening_channel_description">Shown while the assistant sheet is listening, so Android lets it hear the microphone.</string>
+    <string name="assistant_listening_notification">Listening for your agent</string>
     <string name="assistant_agent_off">Agent commands are turned off in VoxCtrl Keys</string>
     <string name="assistant_agent_locked">The Vox AI Agent is for VoxCtrl subscribers. Sign in under Settings, Account.</string>
     <string name="assistant_no_agent">No agent is set up on your VoxCtrl server</string>

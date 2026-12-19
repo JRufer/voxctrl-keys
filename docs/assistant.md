@@ -63,6 +63,22 @@ no agent, the sheet says which.
 - The microphone permission, which the keyboard already asks for. The sheet
   cannot ask for it itself; it tells you to open the app.
 
+## The microphone
+
+Android lets an app hear the microphone only while it is in use: an activity
+on screen, the keyboard showing in some app, or a foreground service of type
+microphone. The sheet on its own is none of these, so before 0.35.1 it heard
+nothing unless a text field somewhere had the keyboard up: the counter ran
+and every sample was silence.
+
+So while the sheet listens it runs `AssistantMicService`, a foreground
+service of type microphone, and stops it as soon as it stops listening.
+Android shows its microphone indicator and a quiet "Listening for your agent"
+notification for that time; the service itself records nothing. If a
+recording still comes back as pure silence (some phone that refuses the
+service), the sheet says "Android gave the microphone no sound" instead of
+sending it.
+
 ## How it is built
 
 Android's standard assistant hooks, in `AssistantService.kt` and
@@ -73,6 +89,7 @@ Android's standard assistant hooks, in `AssistantService.kt` and
 | `AssistantService` | A `VoiceInteractionService`: what makes the app selectable. It does nothing itself |
 | `AssistantSessionService` | Makes one `AssistantSession` each time the assistant is called up |
 | `AssistantSession` | The sheet: records, sends the recording to the server for the words, and gives them to an `AgentConversation` with `"source": "assistant"` |
+| `AssistantMicService` | A foreground service of type microphone, run only while the sheet listens, so Android gives the sheet real sound (see [The microphone](#the-microphone)) |
 | `AssistantRecognitionService` | Android only lists an assistant that names a speech recognition service. This one tells any other app that asks that it has none: recognition here is the sheet's own |
 
 All three services are `android:enabled="false"` in the manifest. The
