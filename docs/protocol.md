@@ -664,7 +664,15 @@ characters; HKDF-SHA256 with salt `voxagent/v1/recovery` and info `recovery
 key pair` gives the seed of the `recovery` X-Wing key pair) and a pairing code
 (the first 60 bits of SHA-256(`voxagent/v1/pairing` ‖ public key), 12
 characters). The service side is `GET`/`PUT`/`DELETE /v1/devices/pending`.
-Nothing in the keyboard uses them yet: the phone holds no data key so far.
+`AccountKeys` (core) uses them (0.38.0): with the phone's device key (an
+X-Wing key pair from a 32-byte seed the app keeps encrypted with the Android
+Keystore, holder `device:<16 hex>`), the first sealed call lists `/v1/keys`
+and unwraps this phone's copy; with no keys at all it makes the data key and
+stores it wrapped to itself; when another device holds it, it posts
+`PUT /v1/devices/pending/{holder}` `{"public_key"}` and the call fails with
+the pairing code to enter elsewhere (`NeedsApproval`). Approving wraps every
+key version to the waiting key whose code matches; a recovery code wraps them
+to holder `recovery`.
 
 **Which transport.** The first call to a service (per app process) tries a
 session first, so a service that offers one never sees the key outside it:
@@ -692,8 +700,10 @@ session first, so a service that offers one never sees the key outside it:
 3. `POST /v2/session/{sid}/open` `{"msg": base64(enc ‖ ct)}`: HPKE-sealed to
    the enclave key with info =
    `"voxagent/v1/session" ‖ u16 len(sid) ‖ sid ‖ nonce ‖ report data`, the
-   plaintext `{"access_token": "<the key>", "keys": []}`. No content keys are
-   released: the phone holds none yet.
+   plaintext `{"access_token": "<the key>", "keys": [{"key_version", "dek"}]}`.
+   The keys are the data keys this phone holds (see "Device codes"); a first
+   session without them reads `/v1/keys`, then a new one is opened with them
+   (0.38.0; before, `keys` was always empty).
 4. The session keys are HPKE exports `voxagent/v1/c2s` and `voxagent/v1/s2c`
    (32 bytes each). The answer is a sealed frame (below) that must open to
    `{"status": "open", "user_id", "idle_timeout_s", "max_age_s"}`.

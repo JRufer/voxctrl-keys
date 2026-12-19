@@ -233,6 +233,36 @@ class Prefs(context: Context) {
     /** The hosted agent's address and key: a [ServerClient] config, with no pin and no client id. */
     fun hostedConfig() = ServerConfig(hostedEndpoint, hostedKey, null)
 
+    /** The encrypted session with the hosted agent, holding this phone's device key. */
+    private fun hostedSealed() =
+        HostedConversation.sealed.forService(hostedEndpoint, hostedKey, hostedTrustTestQuote, deviceKey())
+
+    /** The hosted agent's client, for Settings → Vox AI Agent → Devices; null when no hosted agent is set. */
+    fun hostedClient(): ServerClient? =
+        if (agentHosted && hostedEndpoint.isNotBlank()) ServerClient(hostedConfig(), sealed = hostedSealed()) else null
+
+    /**
+     * This phone's key for the hosted agent's data key (docs/protocol.md
+     * "Device codes"): a random id and 32-byte seed, made on first use and kept
+     * encrypted with the Android Keystore key, never in the clear and never
+     * sent. Null when the keystore can't keep it. If the keystore loses its
+     * key, a new device key is made and this phone has to be approved again.
+     */
+    fun deviceKey(): ai.voxctrl.keys.core.DeviceKey? = synchronized(DEVICE_KEY_LOCK) {
+        prefs.getString(DEVICE_KEY, null)?.let { decrypt(it) }?.let { stored ->
+            val (id, seedHex) = stored.split(":", limit = 2).takeIf { it.size == 2 } ?: return@let null
+            val seed = runCatching { ByteArray(32) { seedHex.substring(2 * it, 2 * it + 2).toInt(16).toByte() } }.getOrNull()
+            seed?.let { runCatching { ai.voxctrl.keys.core.DeviceKey(id, it) }.getOrNull() }
+        } ?: run {
+            val random = java.security.SecureRandom()
+            val id = ByteArray(8).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+            val seed = ByteArray(32).also { random.nextBytes(it) }
+            val sealed = encrypt(id + ":" + seed.joinToString("") { "%02x".format(it) }) ?: return null
+            prefs.edit().putString(DEVICE_KEY, sealed).apply()
+            ai.voxctrl.keys.core.DeviceKey(id, seed)
+        }
+    }
+
     /** True when the chosen kind of agent has somewhere to send turns. */
     val agentConfigured: Boolean
         get() = if (agentHosted) hostedEndpoint.isNotBlank() else agentConfig().configured
@@ -248,7 +278,7 @@ class Prefs(context: Context) {
                 ServerClient(
                     hostedConfig(),
                     readTimeoutMs = readTimeoutMs,
-                    sealed = HostedConversation.sealed.forService(hostedEndpoint, hostedKey, hostedTrustTestQuote),
+                    sealed = hostedSealed(),
                 ),
                 HostedConversation.sessions,
                 hostedName,
@@ -574,6 +604,8 @@ class Prefs(context: Context) {
 
         const val DEFAULT_LOCAL_THREADS = 4
 
+        private const val DEVICE_KEY = "hosted_device_key"
+        private val DEVICE_KEY_LOCK = Any()
         private const val ON_DEVICE = "on_device"
         private const val LOCAL_MODEL = "local_model"
         private const val LOCAL_THREADS = "local_threads"

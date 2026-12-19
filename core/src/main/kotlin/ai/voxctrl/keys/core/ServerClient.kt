@@ -1221,11 +1221,62 @@ class ServerClient(
         return Response(answer.status, answer.body)
     }
 
-    /** The sealed session when this service's calls go through it. */
+    /**
+     * The sealed session when this service's calls go through it, holding the
+     * account's data keys when the app gave it this phone's device key.
+     */
     private fun sealedSession(): SealedSession? {
         val session = sealed ?: return null
         if (session.mode == SealedSession.Mode.UNKNOWN) capabilities()
-        return session.takeIf { it.mode == SealedSession.Mode.SEALED }
+        return session.takeIf { it.mode == SealedSession.Mode.SEALED }?.also { sealedCall { it.ensureKeys(sealedHttp) } }
+    }
+
+    /** The sealed session for Settings → Account → Devices; refuses a service without one. */
+    private fun devicesSession(): SealedSession {
+        val session = sealed ?: throw ServerException(Failure.INCOMPATIBLE, NO_DEVICE_KEYS)
+        if (session.mode == SealedSession.Mode.UNKNOWN) capabilities()
+        if (session.mode != SealedSession.Mode.SEALED || session.device == null) {
+            throw ServerException(Failure.INCOMPATIBLE, NO_DEVICE_KEYS)
+        }
+        return session
+    }
+
+    /** Settings → Account → Devices: the account's data keys as this phone sees them. */
+    fun deviceStatus(): DeviceStatus {
+        val session = devicesSession()
+        return sealedCall {
+            session.ensureKeys(sealedHttp)
+            AccountKeys.status(session.api(sealedHttp))
+        }
+    }
+
+    /** Makes a new recovery code (replacing any earlier one), to show once. */
+    fun newRecoveryCode(): String {
+        val session = devicesSession()
+        return sealedCall {
+            session.ensureKeys(sealedHttp)
+            AccountKeys.newRecoveryCode(session.api(sealedHttp), session.keys, session.account(sealedHttp))
+        }
+    }
+
+    /** Approves the new device that shows [code]. */
+    fun approveDevice(code: String) {
+        val session = devicesSession()
+        sealedCall {
+            session.ensureKeys(sealedHttp)
+            AccountKeys.approve(session.api(sealedHttp), session.keys, session.account(sealedHttp), code)
+        }
+    }
+
+    /** Gives this phone the data key with the recovery code. */
+    fun useRecoveryCode(code: String) {
+        val session = devicesSession()
+        val device = session.device ?: throw ServerException(Failure.INCOMPATIBLE, NO_DEVICE_KEYS)
+        sealedCall {
+            AccountKeys.useRecoveryCode(session.api(sealedHttp), device, { session.account(sealedHttp) }, code)
+            session.forgetKeys()
+            session.ensureKeys(sealedHttp)
+        }
     }
 
     private fun <T> sealedCall(block: () -> T): T =
@@ -1233,6 +1284,8 @@ class ServerClient(
             block()
         } catch (e: NoSealedSessions) {
             throw e
+        } catch (e: DeviceKeysException) {
+            throw ServerException(Failure.SERVER_ERROR, e.message ?: "Your agent's data key could not be used.", e)
         } catch (e: SealedException) {
             sealed?.close()
             throw ServerException(Failure.SERVER_ERROR, "The encrypted session with the agent failed: ${e.message}", e)
@@ -1476,6 +1529,10 @@ class ServerClient(
     }
 
     companion object {
+        /** Said when Devices is used with a service that keeps no data key on this phone. */
+        const val NO_DEVICE_KEYS =
+            "This agent does not use end-to-end encryption with a data key on this phone, so there are no devices to manage."
+
         /**
          * Whether a server that answered a streamed upload with [status] might
          * take the same recording as an ordinary upload: one that does not
