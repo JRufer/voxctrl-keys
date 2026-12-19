@@ -47,7 +47,6 @@ class AgentSection(
 ) {
     private val status: TextView = activity.findViewById(R.id.agent_status)
     private val enabled: Switch = activity.findViewById(R.id.switch_agent)
-    private val direct: Switch = activity.findViewById(R.id.switch_agent_direct)
     private val pauseSend: Switch = activity.findViewById(R.id.switch_agent_pause_send)
     private val pause: EditText = activity.findViewById(R.id.edit_agent_pause)
     private val speak: Switch = activity.findViewById(R.id.switch_agent_speak)
@@ -180,8 +179,6 @@ class AgentSection(
             prefs.remoteCommands = checked
             RemoteCommands.forget()
         }
-        direct.isChecked = prefs.agentDirect
-        direct.setOnCheckedChangeListener { _, checked -> prefs.agentDirect = checked }
         pauseSend.isChecked = prefs.agentPauseSend
         pause.isEnabled = prefs.agentPauseSend
         pause.setText(formatSeconds(prefs.agentPauseMs))

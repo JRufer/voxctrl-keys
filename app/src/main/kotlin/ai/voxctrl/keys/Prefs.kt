@@ -346,15 +346,6 @@ class Prefs(context: Context) {
         set(value) = prefs.edit().putInt(REPLY_WINDOW, value.coerceIn(0, 120)).apply()
 
     /**
-     * Talk straight to the agent: every dictation goes to the agent without
-     * "Hey <name>", as if the reply window never closed. "Write …" still
-     * types the rest in the field. Off by default. See docs/agent.md.
-     */
-    var agentDirect: Boolean
-        get() = prefs.getBoolean(AGENT_DIRECT, false)
-        set(value) = prefs.edit().putBoolean(AGENT_DIRECT, value).apply()
-
-    /**
      * Send after a pause: a recording for the agent (a held pill, the reply
      * window, an approval, the assistant sheet) ends by itself once the user
      * stops talking for [agentPauseMs]. Off by default. See docs/agent.md
@@ -605,7 +596,6 @@ class Prefs(context: Context) {
         private const val REPLY_WINDOW = "agent_reply_window_secs"
         private const val SPEAK_REPLIES = "agent_speak_replies"
         private const val AGENT_PAUSE_SEND = "agent_pause_send"
-        private const val AGENT_DIRECT = "agent_direct"
         private const val AGENT_PAUSE_MS = "agent_pause_ms"
         private const val REPLY_BUBBLE = "agent_reply_bubble"
         private const val PHONE_VOICE = "phone_voice"

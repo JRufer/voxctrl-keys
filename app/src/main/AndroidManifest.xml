@@ -26,6 +26,14 @@
     <!-- Alarms do not survive a restart: set the reminders' alarms again after one. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!--
+      The phone-assistant sheet runs a microphone service while it listens:
+      without one, Android hands it silence whenever the keyboard is not
+      showing (docs/assistant.md, "The microphone").
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
 
     <!--
@@ -98,6 +106,12 @@
                 <action android:name="android.speech.RecognitionService" />
             </intent-filter>
         </service>
+
+        <!-- Keeps the microphone open to the assistant sheet while it listens. Not reachable by other apps. -->
+        <service
+            android:name=".AssistantMicService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <!-- A reminder's alarm, the 15-minute check for new ones, and a restart. Not reachable by other apps. -->
         <receiver
