@@ -108,9 +108,8 @@ class SettingsScreenshots {
     }
 
     /**
-     * Signed in as a subscriber without going through the account server: the
-     * AI agent is only for subscribers (docs/agent.md, "Who can use the
-     * agent"). Just renewed, so nothing asks the account server for more.
+     * Signed in as a subscriber without going through the account server.
+     * Just renewed, so nothing asks the account server for more.
      */
     private fun subscribed(prefs: Prefs) {
         prefs.accountSession = "vxs_screenshot"
@@ -122,7 +121,8 @@ class SettingsScreenshots {
 
     @Test
     fun settings() {
-        // Signed out first: everything but the agent works without an account.
+        // Signed out first: everything works without an account, the agent
+        // behind your own VoxCtrl server included (docs/agent.md, "Who can use the agent").
         ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
             lateinit var activity: SettingsActivity
             scenario.onActivity {
@@ -159,8 +159,8 @@ class SettingsScreenshots {
                     activity.currentFocus?.clearFocus()
                 }
                 settle(1200)
-                // Signed out, the AI agent page says it needs a subscription and its controls are off.
-                capture(if (page == SettingsActivity.Page.AGENT) "agent-locked" else page.name.lowercase())
+                // Signed out, the AI agent page is usable: it is your own server's agent.
+                capture(if (page == SettingsActivity.Page.AGENT) "agent-signed-out" else page.name.lowercase())
                 if (page == SettingsActivity.Page.AGENT) {
                     main {
                         lockShown = activity.findViewById<View>(R.id.agent_locked).visibility == View.VISIBLE
@@ -177,7 +177,7 @@ class SettingsScreenshots {
                 }
             }
             check(voiceLabel == "Kokoro: af_heart") { "The reply voice box showed \"$voiceLabel\"" }
-            check(lockShown && !switchOn) { "Signed out, the AI agent page was not locked (note shown $lockShown, switch enabled $switchOn)" }
+            check(!lockShown && switchOn) { "Signed out, the AI agent page was locked (note shown $lockShown, switch enabled $switchOn)" }
             check(status.startsWith("Connected")) {
                 "The stand-in server was not reached: \"$status\"; requests $requests; proxy failures $failures"
             }
@@ -219,6 +219,31 @@ class SettingsScreenshots {
                     if (skillRows < 0) ", and the first one's text was not in the box" else ""
             }
         }
+
+        // Vox AI (the account's agent) with an account that is not a subscriber: locked.
+        Prefs(context).accountManagesAgent = true
+        Prefs(context).accountInfo = ai.voxctrl.keys.core.AccountInfo(
+            username = "josh", name = null, email = null, plan = "plus", status = "active", subscriber = false, agentName = "",
+        )
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            lateinit var activity: SettingsActivity
+            scenario.onActivity {
+                activity = it
+                it.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                it.show(SettingsActivity.Page.AGENT)
+                it.currentFocus?.clearFocus()
+            }
+            settle(1200)
+            capture("agent-locked")
+            var lockShown = false
+            var switchOn = true
+            main {
+                lockShown = activity.findViewById<View>(R.id.agent_locked).visibility == View.VISIBLE
+                switchOn = activity.findViewById<View>(R.id.switch_agent).isEnabled
+            }
+            check(lockShown && !switchOn) { "Vox AI without a subscription was not locked (note shown $lockShown, switch enabled $switchOn)" }
+        }
+        Prefs(context).accountManagesAgent = false
         Prefs(context).accountSession = null
         Prefs(context).accountInfo = null
 

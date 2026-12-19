@@ -129,7 +129,7 @@
     <string name="assistant_listening_channel_description">Shown while the assistant sheet is listening, so Android lets it hear the microphone.</string>
     <string name="assistant_listening_notification">Listening for your agent</string>
     <string name="assistant_agent_off">Agent commands are turned off in VoxCtrl Keys</string>
-    <string name="assistant_agent_locked">The Vox AI Agent is for VoxCtrl subscribers. Sign in under Settings, Account.</string>
+    <string name="assistant_agent_locked">Vox AI is for VoxCtrl subscribers. Check your account under Settings, Account.</string>
     <string name="assistant_no_agent">No agent is set up on your VoxCtrl server</string>
     <string name="assistant_no_hosted_agent">The hosted agent is not ready. Check Settings → Vox AI Agent in VoxCtrl Keys</string>
     <string name="cant_reach_hosted_agent">The hosted agent could not be reached</string>
@@ -411,8 +411,8 @@
     <string name="sum_mic">Mic %1$s</string>
     <string name="sum_off">Off</string>
     <string name="sum_agent_locked">Needs a subscription</string>
-    <string name="agent_locked_signed_out">The Vox AI Agent is part of a VoxCtrl subscription. Sign in to your VoxCtrl account to use it.</string>
-    <string name="agent_locked_paused">Your VoxCtrl account is paused, so the Vox AI Agent is off. It comes back when your subscription is active again.</string>
+    <string name="agent_locked_not_subscriber">Vox AI is part of a VoxCtrl subscription, and this account is not a subscriber. To use your own VoxCtrl server\'s agent instead, sign out under Account; that needs no account.</string>
+    <string name="agent_locked_paused">Your VoxCtrl account is paused, so Vox AI is off. It comes back when your subscription is active again. To use your own VoxCtrl server\'s agent meanwhile, sign out under Account.</string>
     <string name="agent_locked_open_account">Account</string>
     <string name="sum_on">On</string>
     <string name="sum_agent_hosted">%1$s · hosted</string>

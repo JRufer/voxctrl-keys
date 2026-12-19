@@ -334,8 +334,12 @@ class Prefs(context: Context) {
      */
     val agentUsable: Boolean get() = agentOn && agentConfigured && agentName.isNotEmpty()
 
-    /** Signed in as a subscriber: the AI agent may be used at all ([AccountRules.agentUnlocked]). */
-    val agentUnlocked: Boolean get() = ai.voxctrl.keys.core.AccountRules.agentUnlocked(signedIn, accountInfo)
+    /**
+     * The AI agent may be used at all: always for your own agent, and for Vox
+     * AI (the account's agent) only as a subscriber ([AccountRules.agentUnlocked]).
+     */
+    val agentUnlocked: Boolean
+        get() = ai.voxctrl.keys.core.AccountRules.agentUnlocked(signedIn, accountInfo, accountManagesAgent)
 
     /** Agent commands are switched on and the agent is unlocked. */
     val agentOn: Boolean get() = agentEnabled && agentUnlocked

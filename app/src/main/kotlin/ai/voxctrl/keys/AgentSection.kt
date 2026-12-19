@@ -478,13 +478,14 @@ class AgentSection(
     }
 
     /**
-     * The AI agent is for subscribers ([ai.voxctrl.keys.core.AccountRules.agentUnlocked]):
-     * signed out or paused, a note says so and every control on these pages
-     * is off. Done last in [render], after anything that turns controls on.
+     * Vox AI, the account's agent, is for subscribers
+     * ([ai.voxctrl.keys.core.AccountRules.agentUnlocked]); your own agent needs
+     * no account. While Vox AI is locked a note says why and every control on
+     * these pages is off. Done last in [render], after anything that turns controls on.
      */
     private fun showLock() {
         val locked = !prefs.agentUnlocked
-        val why = if (prefs.signedIn) R.string.agent_locked_paused else R.string.agent_locked_signed_out
+        val why = if (prefs.accountInfo?.paused == true) R.string.agent_locked_paused else R.string.agent_locked_not_subscriber
         for (lock in locks) {
             lock.card.visibility = if (locked) View.VISIBLE else View.GONE
             lock.text.setText(why)

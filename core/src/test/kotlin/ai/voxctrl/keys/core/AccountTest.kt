@@ -302,12 +302,17 @@ class AccountTest {
     }
 
     @Test
-    fun agentOnlyForSubscribers() {
+    fun ownAgentNeedsNoAccountVoxAiNeedsASubscriber() {
         val active = AccountInfo("ada", null, null, "plus", "active", subscriber = true, agentName = "")
-        assertTrue(AccountRules.agentUnlocked(signedIn = true, info = active))
-        assertFalse(AccountRules.agentUnlocked(signedIn = false, info = active)) // signed out, info left over
-        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = null))
-        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = active.copy(subscriber = false)))
-        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = active.copy(status = "paused")))
+        // Your own agent (the VoxCtrl server's, or a hosted address you entered): no account needed.
+        assertTrue(AccountRules.agentUnlocked(signedIn = false, info = null, managesAgent = false))
+        assertTrue(AccountRules.agentUnlocked(signedIn = false, info = active, managesAgent = true)) // signed out, flags left over
+        assertTrue(AccountRules.agentUnlocked(signedIn = true, info = active.copy(subscriber = false), managesAgent = false))
+        assertTrue(AccountRules.agentUnlocked(signedIn = true, info = active.copy(status = "paused"), managesAgent = false))
+        // Vox AI, the account's agent: subscribers only.
+        assertTrue(AccountRules.agentUnlocked(signedIn = true, info = active, managesAgent = true))
+        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = null, managesAgent = true))
+        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = active.copy(subscriber = false), managesAgent = true))
+        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = active.copy(status = "paused"), managesAgent = true))
     }
 }
