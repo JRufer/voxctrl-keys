@@ -257,6 +257,7 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | `VIBRATE` | The keys' touch feedback, which is a stronger click than Android's own key tap (see [The Typing Keyboard](./typing.md#touch-feedback)). Granted at install, with no prompt |
 | `POST_NOTIFICATIONS` | Reminders and timers you asked the agent to set (0.21.0). Asked for once, on Android 13 and later, the first time the settings open with the agent on |
 | `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (Android 12 only) | So a reminder goes off on time rather than minutes late. Granted at install |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Only while the phone-assistant sheet is listening (0.35.1): without a microphone service Android gives the sheet silence when no keyboard is up. It stops when the sheet stops listening (see [The phone assistant](./assistant.md#the-microphone)). Granted at install |
 | `RECEIVE_BOOT_COMPLETED` | Alarms do not survive a restart: after one, the app fetches the agent's reminders and sets their alarms again. Nothing else runs at boot |
 
 That is the whole list. There is no storage, contacts or location

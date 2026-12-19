@@ -42,6 +42,8 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     private var generation = 0
     private var listeningSince = 0L
     private var heardSpeech = false
+    /** Any sample that was not zero: Android records pure silence when it keeps the microphone from the app. */
+    private var heardAnything = false
 
     /** Sends after a pause (Settings → AI agent, "Send after a pause"); null when off. */
     private var pauseSend: PauseSend? = null
@@ -149,11 +151,15 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         // Listening while the agent talks would record it.
         conversation.silence()
         val session = ++generation
+        // Without a text field the keyboard is down, and Android gives the
+        // sheet the microphone only through a foreground service.
+        AssistantMicService.start(context)
         val started = Recorder(
             onChunk = { total, level, _ -> main.post { onChunk(session, total, level) } },
             onLimit = { main.post { if (session == generation) finishListening() } },
         )
         if (!started.start()) {
+            AssistantMicService.stop()
             say(R.string.mic_unavailable)
             return
         }
@@ -162,6 +168,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         bar?.agentPanel?.holdCountdown()
         listeningSince = SystemClock.elapsedRealtime()
         heardSpeech = false
+        heardAnything = false
         pauseSend = prefs.agentPause()
         startedByUser = byUser
         bar?.show(BarState.Listening(toAgent = agentName()))
@@ -178,6 +185,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         val now = SystemClock.elapsedRealtime()
         bar?.setSeconds(((now - listeningSince) / 1000).toInt())
         if (level >= PauseSend.SPEECH_LEVEL) heardSpeech = true
+        if (level > 0f) heardAnything = true
         if (pauseSend?.push(totalSamples, level) == true) {
             finishListening()
             return
@@ -193,10 +201,18 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         val recording = recorder ?: return
         recording.stop()
         recorder = null
+        AssistantMicService.stop()
         // A tap sends even speech too quiet to light PauseSend.SPEECH_LEVEL; the server says if it heard nothing.
         if (recording.samples < Wav.SAMPLE_RATE / 3) {
             conversation.resumeReplyWindow()
             ready()
+            return
+        }
+        // Every sample zero: Android kept the microphone from the sheet. Say
+        // so rather than send silence and hear "nothing heard".
+        if (!heardAnything) {
+            conversation.resumeReplyWindow()
+            say(R.string.assistant_mic_silent)
             return
         }
         val session = generation
@@ -233,6 +249,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         val was = recorder
         recorder?.stop()
         recorder = null
+        if (was != null) AssistantMicService.stop()
         if (was != null && !busy) ready()
     }
 
