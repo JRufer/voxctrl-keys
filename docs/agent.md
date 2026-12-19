@@ -83,25 +83,26 @@ The keyboard has no output targets of its own, so after "Hey Carl" everything
 that is not a command for the agent goes to the agent (on the desktop, "Hey
 Carl, notes, …" still goes to a notes target).
 
-### Talking straight to the agent
+### Writing exactly what you say
 
-With **Talk straight to the agent** on (Settings → **Vox AI Agent**, off by
-default), every dictation goes to the agent, with no "Hey Carl": the bar
-shows the agent as the target each time you tap the microphone, as it does
-inside the reply window. To type something instead, start with **"Write"**:
+When you are talking to the agent ("Hey Carl, …", holding the microphone, or
+in the reply window), start with **"Write"** to type something instead:
 
 | Say | What happens |
 |---|---|
-| "Write I'll be there at five." | "I'll be there at five." is typed in the field exactly as you said it, like a dictation. Nothing is sent to the agent |
-| "Hey Carl, write …", or "Write …" in the reply window | The same, with the switch off |
+| "Hey Carl, write I'll be there at five." | "I'll be there at five." is typed in the field exactly as you said it, like a dictation. Nothing is sent to the agent |
+| "Write …" while holding the microphone or in the reply window | The same |
 
 "Write" must be the first word (after "okay", "can you" or the agent's name at
 most), so "how do I write a cover letter?" is a question for the agent. For
 text the agent should compose, say "draft …" or "compose …" ("draft Sam a reply
 saying I'm running late"). "Write that" and "write that down" still type the
 agent's last reply. The rule is VoxCtrl's `voxctrl-commands` crate, so the
-desktop app (where the switch is also in the tray menu) understands the same
-words.
+desktop app understands the same words.
+
+The keyboard has no switch to send every dictation to the agent without "Hey
+Carl" (0.35.0 had one; 0.36.0 removed it). A tap of the microphone is a
+dictation; hold it to talk to the agent.
 
 ### Hold for the agent
 
@@ -176,7 +177,7 @@ window, or after "Hey Carl, …"):
 
 | Say | What happens |
 |---|---|
-| "Write …" | The rest is typed exactly as you said it, not sent to the agent: see [Talking straight to the agent](#talking-straight-to-the-agent) |
+| "Write …" | The rest is typed exactly as you said it, not sent to the agent: see [Writing exactly what you say](#writing-exactly-what-you-say) |
 | "Type that", "paste that", "type your answer", "write that down" | The last reply is typed at the cursor, as it is. Nothing is sent to the agent |
 | "Type a shorter version", "type just the engine names", "type it in Spanish" | The agent is asked for text to type. It is shown as it arrives, not spoken, then typed at the cursor |
 | "Make it shorter", "rephrase that", "change Tuesday to Wednesday in it" | After the agent has typed something: a rewrite of what it typed |
@@ -357,7 +358,6 @@ Settings → **Vox AI Agent** (locked unless you are signed in as a subscriber, 
 | Agent commands | On | Only matters when there is an agent. Off, "Hey Carl, …" is typed like anything else |
 | Run commands on my PC | Off | Shown while signed in to an account that provides the agent. On, the agent may use your PC's commands: see [Commands on your PC](#commands-on-your-pc) |
 | Also heard as | Empty | Other spellings your speech engine writes for the agent's name, separated by commas ("Karl" for Carl); "Hey" and any of them wakes the agent too. Saved as you type |
-| Talk straight to the agent | Off | Every dictation goes to the agent without "Hey Carl"; "Write …" types the rest: see [Talking straight to the agent](#talking-straight-to-the-agent) |
 | Send after a pause | Off, 2 s | A recording for the agent is sent once you stop talking this long (0.5 to 5 s): see [Sending after a pause](#sending-after-a-pause) |
 | Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
 | Reply window (seconds) | 15 | 0 turns the reply window off |
