@@ -13,9 +13,10 @@ either of two kinds (Settings → **Vox AI Agent** → **Agent**):
 - **A hosted agent.** A hosted agent service the phone talks to directly,
   such as VoxCtrl's hosted agent: see [Hosted agents](#hosted-agents).
 
-Either way, the agent is part of a **VoxCtrl subscription**: it works only
-while you are signed in to a VoxCtrl account that is a subscriber. See
-[Who can use the agent](#who-can-use-the-agent).
+Your own agent (the one on your VoxCtrl server, or a hosted agent address
+you entered yourself) needs no account. Only **Vox AI**, the agent a VoxCtrl
+account hands out when you sign in, needs that account to be a subscriber.
+See [Who can use the agent](#who-can-use-the-agent).
 
 Everything below works the same with either. The examples call the agent
 Carl; say whatever your agent is called. An agent with no name is **Vox**.
@@ -32,19 +33,33 @@ Carl; say whatever your agent is called. An agent with no name is **Vox**.
 
 ## Who can use the agent
 
-Only subscribers: signed in under Settings → **Account** to a VoxCtrl account
-that is a subscriber and not paused (`AccountRules.agentUnlocked` in core,
-from what the account server last said). Signed out, or paused:
+**Your own agent needs no account.** Signed out, Settings → **Vox AI Agent**
+is yours to set up: the agent on your VoxCtrl server, or a hosted agent whose
+address and key you entered. The same holds while signed in to an account
+that does not hand out an agent.
+
+**Vox AI needs a subscription.** Signing in to a VoxCtrl account that hands
+out an agent makes the agent Vox AI, the account's own (see
+[Accounts](./protocol.md#accounts)), and that is for subscribers:
+`AccountRules.agentUnlocked` in core, from whether the account manages the
+agent and what the account server last said. Signing out gives you back the
+agent you had before. A paused account stops handing out the agent at its
+next check, which also gives your own agent back.
+
+While Vox AI is locked (signed in, the account's agent in place, but the
+account is not, or no longer, a subscriber):
 
 - Settings → **Vox AI Agent** and **Phone assistant** say why at the top, with an
   **Account** button, and every control under that is off. Their home rows
-  read "Needs a subscription". Your settings are kept and come back when you
-  sign in.
-- Nothing is sent to any agent, the server's or a hosted one: "Hey Carl, …"
-  is typed like anything else, the mic offers no "Hold for Carl", reminders are not
-  fetched, and the agent is not asked whether it is there.
-- The phone assistant sheet says "The Vox AI Agent is for VoxCtrl subscribers"
+  read "Needs a subscription". Your settings are kept.
+- Nothing is sent to the agent: "Hey Carl, …" is typed like anything else,
+  the mic offers no "Hold for Carl", reminders are not fetched, and the agent
+  is not asked whether it is there.
+- The phone assistant sheet says "Vox AI is for VoxCtrl subscribers"
   instead of listening.
+
+From 0.29.0 to 0.36.0 every agent, your own included, needed a signed-in
+subscriber; 0.37.0 put back the own-agent use earlier versions allowed.
 
 The keyboard learns whether you are a subscriber when you sign in and at each
 account check (when the keyboard opens, at most every 6 hours). This is the

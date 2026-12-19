@@ -289,13 +289,17 @@ object AccountRules {
     }
 
     /**
-     * The AI agent is for subscribers: usable only while signed in to an
-     * account that is one and isn't paused. Otherwise everything under
-     * Settings → Vox AI Agent is off, and no turn reaches any agent (docs/agent.md,
-     * "Who can use the agent"). [info] is what the account server last said.
+     * Whether the AI agent may be used. Your own agent (the one behind your
+     * VoxCtrl server, or a hosted agent address you entered) needs no
+     * account. Only Vox AI, the agent the account hands out
+     * ([managesAgent]: signed in and the account set up the agent), is for
+     * subscribers: then it is usable only while the account is one and isn't
+     * paused. Otherwise everything under Settings → Vox AI Agent is off, and
+     * no turn reaches the agent (docs/agent.md, "Who can use the agent").
+     * [info] is what the account server last said.
      */
-    fun agentUnlocked(signedIn: Boolean, info: AccountInfo?): Boolean =
-        signedIn && info != null && info.subscriber && !info.paused
+    fun agentUnlocked(signedIn: Boolean, info: AccountInfo?, managesAgent: Boolean): Boolean =
+        !(signedIn && managesAgent) || (info != null && info.subscriber && !info.paused)
 
     /** Whether to ask the account for fresh credentials now. */
     fun renewalDue(lastRenewedMs: Long, nowMs: Long, agentExpiresAt: String?): Boolean {
