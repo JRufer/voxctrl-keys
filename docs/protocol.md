@@ -649,12 +649,22 @@ settings and panel say it is a test service.
 
 `SealedSession` (core) speaks voxagent's `/v2` routes. The formats are
 voxagent-crypto's (the public `JRufer/voxagent-client` repository, pinned at
-commit `ec5c042`), checked byte for byte against its
+commit `61f3686`), checked byte for byte against its
 `crates/voxagent-crypto/vectors/v1.json` by `VoxagentCryptoTest`; a copy of
 the vectors is in `core/src/test/resources/voxagent/`. Public-key encryption
 is HPKE (RFC 9180, base mode) with the X-Wing KEM (ML-KEM-768 + X25519),
 HKDF-SHA256 and ChaCha20-Poly1305, from Bouncy Castle (`bcprov-jdk18on`,
 lightweight API, no JCA provider). Frames are XChaCha20-Poly1305.
+
+**Device codes.** `DeviceCodes` (core) makes and reads the codes that get a
+data key to a new device without the service holding it, as
+`voxagent_crypto::devices` does (checked against the `devices` vectors by
+`DeviceCodesTest`): a recovery code (128 random bits, 26 Crockford base32
+characters; HKDF-SHA256 with salt `voxagent/v1/recovery` and info `recovery
+key pair` gives the seed of the `recovery` X-Wing key pair) and a pairing code
+(the first 60 bits of SHA-256(`voxagent/v1/pairing` ‖ public key), 12
+characters). The service side is `GET`/`PUT`/`DELETE /v1/devices/pending`.
+Nothing in the keyboard uses them yet: the phone holds no data key so far.
 
 **Which transport.** The first call to a service (per app process) tries a
 session first, so a service that offers one never sees the key outside it:

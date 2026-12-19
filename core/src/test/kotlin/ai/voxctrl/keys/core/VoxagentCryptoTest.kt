@@ -11,7 +11,7 @@ import java.security.MessageDigest
 import java.util.UUID
 
 /**
- * The voxagent-crypto test vectors (JRufer/voxagent-client at ec5c042,
+ * The voxagent-crypto test vectors (JRufer/voxagent-client at 61f3686,
  * crates/voxagent-crypto/vectors/v1.json), copied to
  * src/test/resources/voxagent/v1.json. Every ciphertext is reproduced and
  * every sealed value opened, as that crate's README asks of other clients.
