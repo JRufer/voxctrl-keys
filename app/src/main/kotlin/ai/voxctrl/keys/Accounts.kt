@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Signing in to a VoxCtrl account and keeping the phone in step with it
@@ -19,7 +20,8 @@ import java.util.concurrent.Executors
  * Signing in as a subscriber points dictation, voices and the agent at the
  * VoxCtrl service at once; a copy of the user's own settings is kept, and
  * signing out (or the account no longer offering the service) puts it back.
- * The agent token is renewed when the keyboard opens, every 6 hours or so.
+ * The agent token (good for a day) is renewed when the keyboard opens, every
+ * 6 hours or so, and at once when the agent refuses it.
  *
  * Every call runs on one background thread, so two never change the
  * settings at once; [done] is called on the main thread with null, or the
@@ -70,6 +72,23 @@ object Accounts {
         // Once per window even when it fails: a phone offline for a while doesn't ask at every field.
         prefs.accountRenewedAt = System.currentTimeMillis() - AccountRules.RENEW_EVERY_MS + RETRY_AFTER_MS
         background({ done?.invoke() }) { renew(context, prefs) }
+    }
+
+    /**
+     * On a turn's own thread, after the account's agent refused its token: renews now and
+     * waits for it (a few seconds at most). True when fresh credentials arrived; a session
+     * that has ended signs out as [refresh] does, and the turn shows its own error.
+     */
+    fun renewAfterRefusal(context: Context): Boolean {
+        val prefs = Prefs(context)
+        if (!prefs.signedIn) return false
+        val before = prefs.accountRenewedAt
+        return try {
+            worker.submit { renew(context, prefs) }.get(REFUSAL_RENEW_WAIT_S, TimeUnit.SECONDS)
+            prefs.accountRenewedAt != before
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** Renames the agent on the account, so the desktop app answers to the same name. */
@@ -251,4 +270,7 @@ object Accounts {
 
     /** After a failed quiet renewal, the keyboard tries again this much later. */
     private const val RETRY_AFTER_MS = 15L * 60 * 1000
+
+    /** How long a turn waits for a renewal after its token was refused. */
+    private const val REFUSAL_RENEW_WAIT_S = 15L
 }

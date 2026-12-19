@@ -240,8 +240,11 @@ object AccountRules {
     /** The agent token is renewed this often while the keyboard is used (as the desktop app does). */
     const val RENEW_EVERY_MS = 6L * 60 * 60 * 1000
 
-    /** ...and sooner when it is this close to running out. */
-    const val RENEW_BEFORE_EXPIRY_MS = 24L * 60 * 60 * 1000
+    /**
+     * ...and sooner when it is this close to running out. The service's tokens last a day,
+     * so a fresh one is not due again until it is 6 hours old.
+     */
+    const val RENEW_BEFORE_EXPIRY_MS = 18L * 60 * 60 * 1000
 
     const val MIN_PASSWORD = 10
     const val MAX_AGENT_NAME = 40
@@ -300,6 +303,14 @@ object AccountRules {
      */
     fun agentUnlocked(signedIn: Boolean, info: AccountInfo?, managesAgent: Boolean): Boolean =
         !(signedIn && managesAgent) || (info != null && info.subscriber && !info.paused)
+
+    /**
+     * Whether a turn the agent refused ([failure]) should wait for fresh credentials and be
+     * sent once more: only for the account's own agent ([managesAgent]), and only when the
+     * agent had not taken the turn yet ([started]), so nothing runs twice.
+     */
+    fun renewOnRefusal(failure: Failure?, managesAgent: Boolean, started: Boolean): Boolean =
+        failure == Failure.UNAUTHORIZED && managesAgent && !started
 
     /** Whether to ask the account for fresh credentials now. */
     fun renewalDue(lastRenewedMs: Long, nowMs: Long, agentExpiresAt: String?): Boolean {

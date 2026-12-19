@@ -830,10 +830,15 @@ setting back until it returns. The agent's name is not put back: it is the
 user's on every device. **On this phone** is left as it is: with it on,
 dictation stays on the phone and the service runs the agent and reply voices.
 
-**Renewal.** Agent tokens last 7 days. When the keyboard opens and the last
-renewal is 6 hours old, or the token runs out within a day, `GET /me` fetches
-fresh credentials in the background; after a failure it tries again 15
-minutes later. Settings → Account → **Check now** asks at once.
+**Renewal.** Agent tokens last a day (7 days before the service's change of
+December 2026), and changing the account's password cuts every older one off.
+When the keyboard opens and the last renewal is 6 hours old, or the token runs
+out within 18 hours, `GET /me` fetches fresh credentials in the background;
+after a failure it tries again 15 minutes later. Settings → Account → **Check
+now** asks at once. When the account's agent refuses the token (401 or 403)
+before it has taken a turn, the keyboard renews at once, waiting up to 15
+seconds, and sends the turn once more with the fresh token; a session that has
+ended signs out as a renewal does.
 
 **The reply voice.** Signed in, replies are spoken on the phone (Phonon), in
 the account's `reply_voice`; Settings → Voice picks it with `PUT

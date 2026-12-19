@@ -299,6 +299,18 @@ class AccountTest {
         assertTrue(AccountRules.renewalDue(now - hour, now, "2026-12-12T06:00:00+00:00"))
         assertFalse(AccountRules.renewalDue(now - hour, now, "not a time"))
         assertTrue(AccountRules.renewalDue(now + hour, now, null)) // the clock went back
+        // A day-long token renewed an hour ago is not due again; one 6 hours old is.
+        assertFalse(AccountRules.renewalDue(now - hour, now, "2026-12-12T11:00:00Z"))
+        assertTrue(AccountRules.renewalDue(now - hour, now, "2026-12-12T06:00:00Z"))
+    }
+
+    @Test
+    fun aRefusedTokenIsRenewedOnlyForTheAccountsAgentBeforeTheTurnStarts() {
+        assertTrue(AccountRules.renewOnRefusal(Failure.UNAUTHORIZED, managesAgent = true, started = false))
+        assertFalse(AccountRules.renewOnRefusal(Failure.UNAUTHORIZED, managesAgent = true, started = true))
+        assertFalse(AccountRules.renewOnRefusal(Failure.UNAUTHORIZED, managesAgent = false, started = false))
+        assertFalse(AccountRules.renewOnRefusal(Failure.UNREACHABLE, managesAgent = true, started = false))
+        assertFalse(AccountRules.renewOnRefusal(null, managesAgent = true, started = false))
     }
 
     @Test

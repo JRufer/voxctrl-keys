@@ -1,5 +1,6 @@
 package ai.voxctrl.keys
 
+import ai.voxctrl.keys.core.AccountRules
 import ai.voxctrl.keys.core.AgentCommand
 import ai.voxctrl.keys.core.AgentEvent
 import ai.voxctrl.keys.core.FieldContext
@@ -418,8 +419,10 @@ class AgentConversation(
         turns.execute {
             var streamed = false
             var cueGiven = false
-            val outcome: Any = try {
-                backend.turn(text, newConversation, delivery, access, context) { event ->
+            // Whether the agent took the turn: before that, a refused token can be renewed and the turn sent again.
+            var started = false
+            val handler: (AgentEvent) -> Boolean = { event ->
+                    started = true
                     main.post {
                         if (mine != turn) return@post
                         when (event) {
@@ -487,6 +490,21 @@ class AgentConversation(
                         }
                     }
                     true
+                }
+            val outcome: Any = try {
+                try {
+                    backend.turn(text, newConversation, delivery, access, context, handler)
+                } catch (e: ServerException) {
+                    // Vox AI refused its token (it lasts a day, and a new password cuts it off):
+                    // renew it from the account and send the turn once more.
+                    if (AccountRules.renewOnRefusal(e.failure, prefs.accountManagesAgent, started) &&
+                        Accounts.renewAfterRefusal(app)
+                    ) {
+                        prefs.agentBackend(source, TURN_READ_TIMEOUT_MS)
+                            .turn(text, newConversation, delivery, access, context, handler)
+                    } else {
+                        throw e
+                    }
                 }
             } catch (e: ServerException) {
                 e
