@@ -254,11 +254,11 @@ class SealedSessionTest {
     }
 
     @Test
-    fun `a hardware quote this version cannot check needs a newer app`() {
+    fun `a hardware quote that does not check out is refused before the key is sent`() {
         val (agent, _) = start(Enclave(quoteType = "tdx"))
         val status = agent.status()
         assertFalse(status.available)
-        assertTrue(status.problem!!.contains("Update VoxCtrl Keys"))
+        assertTrue(status.problem!!.contains("hardware attestation did not check out"))
         assertTrue(inner.isEmpty())
         assertFalse(wire.any { it.contains("/open") })
         try {
@@ -267,6 +267,13 @@ class SealedSessionTest {
         } catch (e: ServerException) {
             assertEquals(Failure.INCOMPATIBLE, e.failure)
         }
+    }
+
+    @Test
+    fun `an unknown kind of quote needs a newer app`() {
+        val (agent, _) = start(Enclave(quoteType = "sev-snp"))
+        assertTrue(agent.status().problem!!.contains("Update VoxCtrl Keys"))
+        assertFalse(wire.any { it.contains("/open") })
     }
 
     @Test

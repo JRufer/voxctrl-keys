@@ -17,6 +17,10 @@ interface SealedHttp {
      */
     fun post(path: String, json: String, onData: ((String) -> Boolean)? = null): Reply
 
+    /** Intel's collateral to check a TDX [quote] ([Tdx]); fetched from Intel's PCS by [ServerClient]. */
+    fun tdxCollateral(quote: ByteArray): Tdx.Collateral =
+        throw SealedException("This connection cannot check hardware attestation.")
+
     class Reply(val status: Int, val contentType: String?, val body: String) {
         val isStream: Boolean get() = status == 200 && contentType?.startsWith("text/event-stream") == true
     }
@@ -43,15 +47,16 @@ class InnerResponse(val status: Int, val body: String)
  * forgotten it (`session_unknown`), after its idle timeout, or when it
  * reaches its maximum age.
  *
- * Quotes: only the development `test` quote can be checked by this version.
- * It proves the session is bound to the enclave key the service sent, not
- * what hardware runs it: anyone between the phone and the service could make
- * one. So it is refused, before the key is sent, unless the user turned on
+ * Quotes: a production service sends an Intel TDX quote, checked in full
+ * before the key is sent ([Tdx]: Intel's signatures with collateral from
+ * Intel's PCS, an up-to-date platform, an image on the list published with
+ * this app and, on dstack, its compose hash). [attested] is then true.
+ * The development `test` quote proves the session is bound to the enclave key
+ * the service sent, not what hardware runs it: anyone between the phone and
+ * the service could make one. So it is refused unless the user turned on
  * "Trust test attestation" ([trustTestQuote], off by default, as in the
  * desktop app). The service's own dev/prod claim is not trusted for this,
- * since whoever made the quote could make that too. [attested] stays false.
- * A hardware quote (TDX, voxagent M7) is refused as needing a newer app,
- * rather than trusted unchecked.
+ * since whoever made the quote could make that too.
  */
 class SealedSession(
     private val accessToken: String,
@@ -59,6 +64,8 @@ class SealedSession(
     private val measurement: String? = null,
     /** The user's "Trust test attestation": accept the development quote. Off by default. */
     private val trustTestQuote: Boolean = false,
+    /** How TDX quotes are judged: the published images, an up-to-date platform. */
+    private val tdxPolicy: Tdx.Policy = Tdx.Policy(),
     private val clock: () -> Long = System::currentTimeMillis,
     private val random: SecureRandom = SecureRandom(),
 ) {
@@ -91,8 +98,8 @@ class SealedSession(
     var userId: java.util.UUID? = null
         private set
 
-    /** True only for a hardware quote this app checked. Always false until voxagent M7. */
-    val attested: Boolean get() = false
+    /** True only when the open session was proved with a hardware (TDX) quote this app checked. */
+    val attested: Boolean get() = quoteType == TDX_QUOTE
 
     private class Channel(val sid: String, val c2s: ByteArray, val s2c: ByteArray) {
         var idleMs = IDLE_DEFAULT_MS
@@ -273,7 +280,7 @@ class SealedSession(
         val quote = start["quote"] as? Map<*, *> ?: throw SealedException("The agent sent no attestation quote.")
         val quoteKind = quote["type"] as? String ?: ""
         val rd = VoxagentCrypto.reportData(nonce, pk, buildId)
-        checkQuote(quoteKind, decode(quote["quote"] as? String), start["measurement"] as? String ?: "", rd)
+        checkQuote(http, quoteKind, decode(quote["quote"] as? String), quote["event_log"] as? String, start["measurement"] as? String ?: "", rd)
 
         val info = VoxagentCrypto.sessionInfo(sid, nonce, rd)
         val sessionOpen = VoxagentCrypto.sessionOpenJson(accessToken, keys)
@@ -310,15 +317,36 @@ class SealedSession(
 
     /**
      * The quote must bind this session: report data = SHA-256(our nonce ‖
-     * the enclave key ‖ build id). Only the development `test` quote can be
-     * checked until voxagent M7.
+     * the enclave key ‖ build id). A TDX quote is checked in full ([Tdx]):
+     * Intel's signatures, an up-to-date platform, a published image and, on
+     * dstack, its compose hash through the event log. The development `test`
+     * quote only when the user trusts it.
      */
-    private fun checkQuote(kind: String, raw: ByteArray, gotMeasurement: String, reportData: ByteArray) {
+    private fun checkQuote(
+        http: SealedHttp,
+        kind: String,
+        raw: ByteArray,
+        eventLog: String?,
+        gotMeasurement: String,
+        reportData: ByteArray,
+    ) {
+        if (kind == TDX_QUOTE) {
+            try {
+                Tdx.check(tdxPolicy, raw, eventLog, reportData, http.tdxCollateral(raw), clock() / 1000)
+            } catch (e: TdxException) {
+                throw ServerException(
+                    Failure.INCOMPATIBLE,
+                    "This agent's hardware attestation did not check out: ${e.message}. Nothing was sent. " +
+                        "If the service was just updated, update VoxCtrl Keys.",
+                )
+            }
+            return
+        }
         if (kind != TEST_QUOTE) {
             throw ServerException(
                 Failure.INCOMPATIBLE,
-                "This agent proves what it runs with a hardware attestation ($kind) that this version of " +
-                    "VoxCtrl Keys cannot check yet. Update VoxCtrl Keys.",
+                "This agent proves what it runs with a kind of attestation ($kind) that this version of " +
+                    "VoxCtrl Keys cannot check. Update VoxCtrl Keys.",
             )
         }
         if (!trustTestQuote) throw ServerException(Failure.INCOMPATIBLE, TEST_QUOTE_UNTRUSTED)
@@ -371,6 +399,7 @@ class SealedSession(
 
     companion object {
         const val TEST_QUOTE = "test"
+        const val TDX_QUOTE = "tdx"
         const val TEST_QUOTE_UNTRUSTED =
             "This service proves itself only with a test attestation, which anyone between your phone and it " +
                 "could fake. Nothing was sent. To use it anyway, turn on Trust test attestation."

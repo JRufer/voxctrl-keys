@@ -278,9 +278,15 @@ object AccountRules {
         return "$s://$host"
     }
 
-    /** Where to look for the account server before one is typed: the hosted agent's address. */
+    /** The VoxCtrl service's account server (Vox Services, attested, HTTPS ending inside the TD). */
+    const val VOX_SERVICE = "https://cloud.voxctrl.com"
+
+    /**
+     * Where to look for the account server before one is typed: the hosted
+     * agent's address when one is set up, else the VoxCtrl service's.
+     */
     fun defaultServer(agentHosted: Boolean, agentEndpoint: String): String =
-        if (agentHosted && agentEndpoint.isNotBlank()) origin(agentEndpoint).orEmpty() else ""
+        if (agentHosted && agentEndpoint.isNotBlank()) origin(agentEndpoint) ?: VOX_SERVICE else VOX_SERVICE
 
     /** The agent's name as the account takes it, or why not. */
     fun agentName(typed: String): String {
