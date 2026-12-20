@@ -166,6 +166,16 @@ sealed class AgentEvent {
      */
     data class LocalAction(val requestId: String, val target: String, val text: String) : AgentEvent()
 
+    /**
+     * A hosted agent asks this phone for [kind], one of the phone signals
+     * offered on the turn (docs/protocol.md, "Phone signals"). [HostedAgent]
+     * answers it itself; the keyboard only sees [PhoneUsed].
+     */
+    data class PhoneRequest(val requestId: String, val kind: String) : AgentEvent()
+
+    /** This turn used these phone signals (for "Used your location" under the reply). */
+    data class PhoneUsed(val kinds: Set<String>) : AgentEvent()
+
     /** A hosted agent's allowance is running low, or used up with grace turns left. */
     data class Usage(val update: UsageUpdate) : AgentEvent()
 

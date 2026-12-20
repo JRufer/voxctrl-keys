@@ -604,6 +604,13 @@ header (a retry never runs a turn twice) and
 - `time_zone` and `utc_offset_minutes`, the phone's time zone (0.20.0; see
   [The current time](#the-current-time)). The agent puts the current time
   with the input, so `instructions` stay the same from turn to turn.
+- `locale`, the phone's language and region as a BCP 47 tag such as `en-US`
+  (0.40.0). voxagent shows it to the model with the current time and gives
+  web search its country.
+- `phone_context`, the phone signals the agent may ask for on this turn
+  (0.40.0; see [Phone signals](#phone-signals)): only those switched on in
+  Settings → Vox AI Agent → **Phone info**, allowed by Android, and listed by
+  the service in `features.phone_context`. Left out when there are none.
 
 **Events.** Each `data:` line is a JSON object with `event` and `seq`. The
 keyboard keeps the last `seq` and, if the stream drops, reconnects up to twice
@@ -618,6 +625,7 @@ seconds (voxagent sends a keep-alive every 15).
 | `tool.started` | `Tool` (`tool`, `preview` cut to 160 characters) |
 | `approval.request` | `Approval` (`request_id`, `execution_generation`, `command`, `description`) |
 | `local_action.request` | `LocalAction` (`request_id`, `target`, `text`); see below |
+| `phone_context.request` | Answered by `HostedAgent` itself, then `PhoneUsed` for the reply's "Used your location"; see [Phone signals](#phone-signals) |
 | `usage.updated` | `Usage`: `turns_used`, `turns_limit`, `grace_turns_left`, `remaining.{turns,searches,fetches}` |
 | `run.completed` | `Done` completed, with `output` (or the deltas) |
 | `run.failed` | `Done` failed, with `error` (string or `{message}`) |
@@ -644,6 +652,36 @@ sessions (voxagent milestone M6, design doc Sections 6.4 and 11.5) gets every
 call above through one; see "Sealed transport" below. A service without them
 gets the plain `/v1` routes. A `dev` service is accepted either way, and the
 settings and panel say it is a test service.
+
+### Phone signals
+
+From 0.40.0 a hosted agent can ask the phone for one piece of context when a
+question needs it, such as its approximate location for "coffee near me"
+(voxagent `phone_context`, design doc Section 8.8). The phone decides what it
+gives:
+
+1. The run lists the signals it offers in `phone_context` (above). Today the
+   only one is `location`, offered when **Phone info → Location** is on, the
+   approximate location permission is granted, and the service's capabilities
+   list it (`"phone_context": ["location"]`, saved after each check).
+2. The service sends `phone_context.request {request_id, kind}`. There is no
+   approval: the switch is the consent.
+3. `HostedAgent` reads the signal on the turn's thread and sends
+   `{"request_id", "ok", "output"}` to `…/tool_result`. A kind that was not
+   offered is answered `ok: false` with "Calendar is off on this phone",
+   whatever the service asks.
+4. For `location`, `output` is
+   `{"lat":34.73,"lon":-86.59,"city":"Huntsville","region":"Alabama","country":"US"}`:
+   coordinates rounded to two decimals (about 1 km) on the phone, and the
+   place's name from Android's geocoder, asked with those rounded
+   coordinates, when it gives one. A fix up to 10 minutes old is used as it
+   is; otherwise the phone waits up to 8 seconds for a new one. A failure
+   (`ok: false`) says why in a few words ("Location is turned off on this
+   phone"), and the agent asks you instead.
+
+The reply then shows **Used your location** under it. The service keeps the
+answer for that run only (it biases search and `weather` for "here") and does
+not store it.
 
 ### Sealed transport
 

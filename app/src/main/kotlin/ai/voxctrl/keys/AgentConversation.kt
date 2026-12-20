@@ -7,6 +7,7 @@ import ai.voxctrl.keys.core.FieldContext
 import ai.voxctrl.keys.core.FieldCommand
 import ai.voxctrl.keys.core.FieldMarker
 import ai.voxctrl.keys.core.FieldText
+import ai.voxctrl.keys.core.PhoneContext
 import ai.voxctrl.keys.core.RemotePc
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.Speakable
@@ -175,7 +176,10 @@ class AgentConversation(
     private var usageNote = ""
 
     /** Under a reply: why it is not heard, or else how much of the allowance is left. */
-    private fun note() = speechProblem.ifBlank { usageNote }
+    /** "Used your location" when the turn used phone signals (docs/agent.md, "Phone info"). */
+    private var phoneNote = ""
+
+    private fun note() = speechProblem.ifBlank { listOf(phoneNote, usageNote).filter { it.isNotBlank() }.joinToString(" · ") }
 
     private fun show(next: AgentUi) {
         // A closed panel stays closed while its turn finishes; an approval
@@ -405,6 +409,7 @@ class AgentConversation(
         }
         var markedReply = false
         speechProblem = ""
+        phoneNote = ""
         runId = null
         approval = null
         pendingRewrite = null
@@ -439,6 +444,8 @@ class AgentConversation(
                         }
                         is AgentEvent.LocalAction -> localAction = event
                         is AgentEvent.Usage -> usageNote = describeUsage(event.update)
+                        is AgentEvent.PhoneUsed -> phoneNote = PhoneContext.usedLine(event.kinds)
+                        is AgentEvent.PhoneRequest -> Unit // answered by the hosted agent client itself
                         is AgentEvent.Tool -> {
                             val detail = if (event.preview.isEmpty()) event.tool else "${event.tool}: ${event.preview}"
                             show(AgentUi.Working(name, detail, shown.toString()))
@@ -809,6 +816,7 @@ class AgentConversation(
         replyOpen = false
         localAction = null
         usageNote = ""
+        phoneNote = ""
         show(AgentUi.Hidden)
         val backend = prefs.agentBackend(source)
         controls.execute {
