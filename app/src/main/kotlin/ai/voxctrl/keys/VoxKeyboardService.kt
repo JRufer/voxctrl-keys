@@ -13,6 +13,7 @@ import ai.voxctrl.keys.core.LiveTranscript
 import ai.voxctrl.keys.core.LocalModel
 import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.Misspellings
+import ai.voxctrl.keys.core.PartsOnScreen
 import ai.voxctrl.keys.core.PauseSend
 import ai.voxctrl.keys.core.ReplySettle
 import ai.voxctrl.keys.core.ServerClient
@@ -119,6 +120,9 @@ class VoxKeyboardService : InputMethodService() {
     private var liveInFlight = false
     private var lastLiveSamples = 0
 
+    /** Where the current hands-free part began, in samples since the recording began; 0 otherwise. */
+    private var partBase = 0
+
     /** The live text of the dictation in progress, steadied across clips. */
     private var liveTranscript = LiveTranscript()
 
@@ -175,6 +179,9 @@ class VoxKeyboardService : InputMethodService() {
 
     /** The parts a pause ended: see [HandsFree.afterPause]. */
     private val pauseParts = HashSet<Int>()
+
+    /** Keeps earlier parts' words on screen in front of the live text; see [PartsOnScreen]. */
+    private val partsOnScreen = PartsOnScreen()
 
     /** How long the reply being read aloud has played; see [ReplySettle]. */
     private val replySettle = ReplySettle()
@@ -620,6 +627,7 @@ class VoxKeyboardService : InputMethodService() {
         heldAudio = null
         liveInFlight = false
         lastLiveSamples = 0
+        partBase = 0
         liveTranscript = LiveTranscript()
         textBefore = currentInputConnection?.getTextBeforeCursor(1, 0)
         // Held, inside the reply window, or with an approval waiting,
@@ -733,8 +741,10 @@ class VoxKeyboardService : InputMethodService() {
         bar?.pushLevel(level)
         bar?.setSeconds(totalSamples / Wav.SAMPLE_RATE)
         // A reply to the agent is never shown in the field, not even as a preview.
-        if (prefs.liveText && !replyDictation && LiveClips.shouldSend(totalSamples, lastLiveSamples, liveInFlight)) {
-            sendLiveClip(session, totalSamples)
+        // Counted from the start of the current hands-free part, which is all the recorder still holds.
+        val inPart = totalSamples - partBase
+        if (prefs.liveText && !replyDictation && LiveClips.shouldSend(inPart, lastLiveSamples, liveInFlight)) {
+            sendLiveClip(session, inPart)
         }
         // A question to the agent, then a pause: sent as a tap (or lifting the finger) would.
         if (pauseSend?.push(totalSamples, level) == true) {
@@ -808,10 +818,13 @@ class VoxKeyboardService : InputMethodService() {
         val recording = recorder ?: return
         bar?.setSending(false)
         val pcm = recording.takeUntil(partEnd)
-        // Live text starts again with the next part.
+        val index = partsSent++
+        // Live text starts again with the next part; this part's words stay
+        // on screen in front of it until its transcript comes back.
+        partsOnScreen.cut(index, liveTranscript.text)
         liveTranscript = LiveTranscript()
         lastLiveSamples = 0
-        val index = partsSent++
+        partBase = partEnd
         if (byPause) pauseParts += index
         sendPart(session, index, pcm)
     }
@@ -869,6 +882,7 @@ class VoxKeyboardService : InputMethodService() {
         partResults[index] = result
         for (ready in hf.ready(index)) {
             val part = partResults.remove(ready) ?: continue
+            partsOnScreen.handled(ready)
             val last = ready == lastPart
             when (part) {
                 is PartResult.Failed -> {
@@ -921,6 +935,17 @@ class VoxKeyboardService : InputMethodService() {
                 }
             }
         }
+        showParts()
+    }
+
+    /**
+     * Shows the hands-free dictation so far as composing text: what is
+     * carried, the parts still being transcribed, then the live text. Not in
+     * a conversation, whose turns go to the agent, not the field.
+     */
+    private fun showParts() {
+        if (handsFree == null || conversing) return
+        currentInputConnection?.setComposingText(TextJoiner.join(textBefore, partsOnScreen.shown(carried, liveTranscript.text)), 1)
     }
 
     /**
@@ -1008,6 +1033,8 @@ class VoxKeyboardService : InputMethodService() {
         partResults.clear()
         conversing = false
         pauseParts.clear()
+        partsOnScreen.clear()
+        partBase = 0
         bar?.setSending(false)
     }
 
@@ -1043,9 +1070,12 @@ class VoxKeyboardService : InputMethodService() {
             main.post {
                 if (session != generation) return@post
                 liveInFlight = false
+                // A clip of a hands-free part already cut: its words are no longer the live text.
+                if (transcript !== liveTranscript) return@post
                 if (state !is BarState.Listening || text.isNullOrEmpty()) return@post
                 val shown = transcript.update(text) ?: return@post
-                currentInputConnection?.setComposingText(TextJoiner.join(textBefore, shown), 1)
+                val withParts = if (handsFree != null && !conversing) partsOnScreen.shown(carried, shown) else shown
+                currentInputConnection?.setComposingText(TextJoiner.join(textBefore, withParts), 1)
             }
         }
     }

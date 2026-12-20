@@ -17,7 +17,9 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
   and nothing else. See [Updates](./updates.md). The only other request is
   a speech or voice model's download from **Hugging Face**, when you press
   Download, turn on the on-phone reply voice, or sign in to an account; it
-  carries no identifier either (see below).
+  carries no identifier either (see below). And when a hosted agent proves
+  itself with Intel TDX hardware, the app fetches Intel's public certificates
+  and revocation lists for that proof from **Intel** (see below).
 - **What you say to the AI agent goes to your server too**, and from there to
   the agent your server is set up with. Or, if you choose a hosted agent in
   the settings, straight to that service (the one other place the app can
@@ -146,6 +148,16 @@ name and version. Redirects anywhere else, or over plain HTTP, are refused.
 Dictation on the phone sends nothing anywhere. See
 [On-device transcription](./on-device.md#downloading).
 
+**Intel** hears from the app only when it checks a hosted agent's TDX
+proof (0.39.0): four requests, to `api.trustedservices.intel.com` (the
+revocation list for the platform's certificate authority, the TCB info for
+the server's platform family, the quoting enclave's identity) and
+`certificates.trustedservices.intel.com` (the root CA's revocation list),
+carrying only a `User-Agent` with the app's name. They say which family of
+Intel server the agent runs on, which the agent's own proof already says,
+and nothing about you. The answers are kept in memory for up to 6 hours. See
+[protocol.md](./protocol.md#sealed-transport), "Hardware attestation".
+
 ## VoxCtrl account
 
 Signing in under Settings → Account is optional. The requests are listed in
@@ -251,7 +263,7 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | Permission | Why |
 |---|---|
 | `RECORD_AUDIO` | To record a dictation |
-| `INTERNET` | To reach your server (or your account's), a hosted agent, GitHub for updates and Hugging Face for model downloads. Android has no narrower permission |
+| `INTERNET` | To reach your server (or your account's), a hosted agent, Intel to check its hardware proof, GitHub for updates and Hugging Face for model downloads. Android has no narrower permission |
 | `SYSTEM_ALERT_WINDOW` ("Display over other apps") | Only for the floating reply bubble. Not granted until you turn that on and allow it on Android's own screen; without it replies show in the keyboard's panel |
 | `REQUEST_INSTALL_PACKAGES` | To hand a downloaded, verified update to Android, which asks you before installing it |
 | `VIBRATE` | The keys' touch feedback, which is a stronger click than Android's own key tap (see [The Typing Keyboard](./typing.md#touch-feedback)). Granted at install, with no prompt |
@@ -279,9 +291,9 @@ phone (see [Talking to the agent](./agent.md#putting-answers-in-your-text)).
 ## How to verify
 
 - **Read the code.** Network access is in two classes in `core`:
-  `ServerClient.kt` (your server, a hosted agent you entered, and the
-  account server you sign in to; a hosted agent's sealed session,
-  `SealedSession.kt`, posts through it too)
+  `ServerClient.kt` (your server, a hosted agent you entered, the
+  account server you sign in to, and Intel for a TDX proof's collateral; a
+  hosted agent's sealed session, `SealedSession.kt`, posts through it too)
   and `UpdateCheck.kt` (GitHub, for updates), and one more for model
   downloads, `ModelDownload.kt` (Hugging Face, only on Download).
   Search the repository for `openConnection` to confirm there is no other. The manifest (`app/src/main/AndroidManifest.xml`)

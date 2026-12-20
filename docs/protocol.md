@@ -687,16 +687,21 @@ session first, so a service that offers one never sees the key outside it:
 1. `POST /v2/session` `{"nonce": base64(32 random bytes)}` →
    `{"sid", "enclave_public_key", "build_id", "measurement", "quote": {"type", "quote"}, "expires_in"}`.
 2. The quote must bind the session: report data =
-   SHA-256(nonce ‖ enclave public key ‖ build id). This version checks only
-   the development quote, `type: "test"`: the bytes `VOXAGENT-TEST-QUOTE-V1`
-   followed by the report data and 32 zero bytes. Anyone in the middle could
-   make one, so it is refused, before the key is sent, unless Settings → AI
-   agent → **Trust test attestation** is on (off by default, as in the
-   desktop app). The service's own `dev`/`prod` claim is not used to decide
-   this: whoever faked the quote could fake that too. Any other type (a hardware
-   TDX quote, voxagent M7) is reported as needing a newer VoxCtrl Keys, and
-   nothing more is sent. A quote that does not match is refused before the
-   key is sent.
+   SHA-256(nonce ‖ enclave public key ‖ build id), followed by 32 zero bytes.
+   - `type: "tdx"` (a production service, 0.39.0): an Intel TDX quote,
+     checked in full before the key is sent; see "Hardware attestation"
+     below. `quote.event_log`, when present, is dstack's RTMR3 event log
+     (JSON text).
+   - `type: "test"`: the development quote, the bytes
+     `VOXAGENT-TEST-QUOTE-V1` followed by the report data and 32 zero bytes.
+     Anyone in the middle could make one, so it is refused, before the key is
+     sent, unless Settings → Vox AI Agent → **Trust test attestation** is on
+     (off by default, as in the desktop app). The service's own `dev`/`prod`
+     claim is not used to decide this: whoever faked the quote could fake
+     that too.
+   - Any other type is reported as needing a newer VoxCtrl Keys, and nothing
+     more is sent. A quote that does not check out is refused before the key
+     is sent.
 3. `POST /v2/session/{sid}/open` `{"msg": base64(enc ‖ ct)}`: HPKE-sealed to
    the enclave key with info =
    `"voxagent/v1/session" ‖ u16 len(sid) ‖ sid ‖ nonce ‖ report data`, the
@@ -738,9 +743,36 @@ with a test quote is refused (a production voxagent never runs the test
 attester). A service that says `prod` and offers no session is refused too:
 nothing is sent to either.
 
-**Not yet.** Hardware attestation (TDX quotes, voxagent M7): until then a
-session is encrypted to the process that holds the enclave key, but nothing
-proves what that process is, so the settings say so. Device keys and wrapped
+**Hardware attestation** (0.39.0, `core/Tdx.kt`, the same rules as the
+desktop app's `voxagent_client::tdx`). A TDX quote is trusted when:
+
+1. Intel's signature chain verifies to Intel's SGX root CA (pinned in the
+   app), with revocation checked at every step, using collateral fetched
+   from Intel's PCS (`https://api.trustedservices.intel.com`:
+   `/sgx/certification/v4/pckcrl?ca=<platform|processor>&encoding=der`,
+   `/tdx/certification/v4/tcb?fmspc=<FMSPC>&update=standard`,
+   `/tdx/certification/v4/qe/identity?update=standard`) and the root CA's
+   CRL (`https://certificates.trustedservices.intel.com/IntelSGXRootCA.der`).
+   These are public documents; nothing about the phone, the user or the
+   service is sent. They are kept in memory until the earliest of them runs
+   out, at most 6 hours.
+2. The platform's TCB status is `UpToDate` (TDX module and quoting enclave
+   levels converged as Intel's verification library does).
+3. The TD is not a debug TD, cannot be migrated and sets SEPT_VE_DISABLE.
+4. MRTD and RTMR0-2 (and RTMR3 when given) match an entry of
+   `core/src/main/resources/voxagent/measurements.json`, the list published
+   with the app (a copy of the `voxagent-client` crate's). The server never
+   supplies the list.
+5. When that entry has a `compose_hash` (dstack, Phala Cloud): the event log
+   replays to the quote's RTMR3, each digest recomputed from the event's name
+   and payload, and the `compose-hash` event logged before `system-ready` is
+   the entry's.
+6. The report data is this session's.
+
+The session is then marked attested. Only version 4 quotes (TDX 1.0 report
+bodies) are read.
+
+Device keys and wrapped
 content keys (`wrapped_keys_api`): the formats are implemented and pass the
 vectors (`VoxagentCrypto.wrap`/`unwrap`, `contentSeal`/`contentOpen`), but the
 phone does not register a device key or release content keys yet.

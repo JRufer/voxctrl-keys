@@ -1312,6 +1312,99 @@ class ServerClient(
             wrongScheme(reply.status, reply.body)?.let { throw it }
             return reply
         }
+
+        override fun tdxCollateral(quote: ByteArray): Tdx.Collateral = intelCollateral(quote)
+    }
+
+    /**
+     * Intel's collateral for a TDX quote (docs/protocol.md "Hardware
+     * attestation"): CRLs, TCB info and QE identity from Intel's PCS, and its
+     * root CA's CRL. Public documents, fetched without any key or account
+     * detail, and kept in memory until the earliest of them runs out (at most
+     * [COLLATERAL_KEEP_MS]).
+     */
+    private fun intelCollateral(quote: ByteArray): Tdx.Collateral {
+        val req = try {
+            Tdx.collateralRequest(quote)
+        } catch (e: TdxException) {
+            throw ServerException(
+                Failure.INCOMPATIBLE,
+                "This agent's hardware attestation did not check out: ${e.message}. Nothing was sent.",
+            )
+        }
+        val key = req.fmspc + "/" + req.ca
+        val now = System.currentTimeMillis()
+        synchronized(collateralCache) {
+            collateralCache[key]?.takeIf { now < it.first }?.let { return it.second }
+        }
+        val pcs = Tdx.INTEL_PCS
+        val (pckHeaders, pckCrl) = intelGet("$pcs/sgx/certification/v4/pckcrl?ca=${req.ca}&encoding=der")
+        val (tcbHeaders, tcbBody) = intelGet("$pcs/tdx/certification/v4/tcb?fmspc=${req.fmspc}&update=standard")
+        val (qeHeaders, qeBody) = intelGet("$pcs/tdx/certification/v4/qe/identity?update=standard")
+        val (_, rootCrl) = intelGet(Tdx.INTEL_ROOT_CRL)
+        fun header(h: Map<String, String>, vararg names: String): String =
+            names.firstNotNullOfOrNull { h[it.lowercase()] }?.let(Tdx::percentDecode)
+                ?: throw SealedException("Intel's answer was missing ${names[0]}.")
+        fun signed(body: ByteArray, field: String): Pair<String, ByteArray> {
+            val text = String(body, Charsets.UTF_8)
+            val raw = Tdx.rawField(text, field) ?: throw SealedException("Intel's $field could not be read.")
+            val sig = (Json.parseObject(text)?.get("signature") as? String)?.let(Tdx::unhex)
+                ?: throw SealedException("Intel's signature on $field could not be read.")
+            return raw to sig
+        }
+        val (tcbInfo, tcbSig) = signed(tcbBody, "tcbInfo")
+        val (qeIdentity, qeSig) = signed(qeBody, "enclaveIdentity")
+        val collateral = Tdx.Collateral(
+            pckCrlIssuerChain = header(pckHeaders, "SGX-PCK-CRL-Issuer-Chain"),
+            rootCaCrl = rootCrl,
+            pckCrl = pckCrl,
+            tcbInfoIssuerChain = header(tcbHeaders, "TCB-Info-Issuer-Chain", "SGX-TCB-Info-Issuer-Chain"),
+            tcbInfo = tcbInfo,
+            tcbInfoSignature = tcbSig,
+            qeIdentityIssuerChain = header(qeHeaders, "SGX-Enclave-Identity-Issuer-Chain"),
+            qeIdentity = qeIdentity,
+            qeIdentitySignature = qeSig,
+        )
+        val until = minOf(now + COLLATERAL_KEEP_MS, collateral.expiresAt() * 1000)
+        synchronized(collateralCache) { collateralCache[key] = until to collateral }
+        return collateral
+    }
+
+    /** A GET to Intel: no key, no client id, no certificate pin; the body capped at [INTEL_MAX_BYTES]. */
+    private fun intelGet(url: String): Pair<Map<String, String>, ByteArray> {
+        val connection = URI(url).toURL().openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = connectTimeoutMs
+            connection.readTimeout = readTimeoutMs
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            connection.setRequestProperty("User-Agent", USER_AGENT)
+            val status = connection.responseCode
+            if (status != 200) {
+                throw ServerException(Failure.UNREACHABLE, "Intel's attestation service answered $status, so the agent could not be checked.")
+            }
+            val headers = connection.headerFields.entries
+                .filter { it.key != null && it.value.isNotEmpty() }
+                .associate { it.key.lowercase() to it.value.first() }
+            val body = connection.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > INTEL_MAX_BYTES) throw ServerException(Failure.SERVER_ERROR, "Intel's answer was too large.")
+                }
+                out.toByteArray()
+            }
+            return headers to body
+        } catch (e: SocketTimeoutException) {
+            throw ServerException(Failure.TIMEOUT, "Intel's attestation service took too long to answer.", e)
+        } catch (e: IOException) {
+            throw ServerException(Failure.UNREACHABLE, "Intel's attestation service could not be reached, so the agent could not be checked.", e)
+        } finally {
+            connection.disconnect()
+        }
     }
 
     /** Run ids come from the server and go into a path: only plain ones are sent back. */
@@ -1557,6 +1650,14 @@ class ServerClient(
          */
         const val DICTATION_READ_TIMEOUT_MS = 90_000
         const val USER_AGENT = "voxctrl-keys"
+
+        /** Intel's collateral is kept at most this long in memory. */
+        private const val COLLATERAL_KEEP_MS = 6 * 60 * 60 * 1000L
+
+        private const val INTEL_MAX_BYTES = 2 * 1024 * 1024
+
+        /** Intel's collateral by platform (FMSPC/CA): until when it is good, and the collateral. */
+        private val collateralCache = HashMap<String, Pair<Long, Tdx.Collateral>>()
 
         /** Request bodies larger than this (audio) are streamed rather than buffered. */
         private const val STREAM_ABOVE_BYTES = 256 * 1024
