@@ -95,6 +95,9 @@ class AgentSection(
     /** The soul.md editor, filled from the agent once it answers. */
     private val soul = SoulSection(activity, prefs, network)
 
+    /** Devices: the hosted agent's data key on this phone and the user's others. */
+    private val devices = DevicesSection(activity, network)
+
     /** The skills list and editor, filled from the agent once it answers. */
     private val skills = SkillsSection(activity, prefs, network)
 
@@ -125,6 +128,7 @@ class AgentSection(
             // What was known about the other agent no longer applies.
             prefs.agentName = ""
             lastProblem = null
+            devices.load(null)
             soul.load(null)
             skills.load(null)
             memory.load(null)
@@ -222,6 +226,7 @@ class AgentSection(
         render()
         // Locked (not a subscriber): nothing is asked of any agent.
         if (!prefs.agentUnlocked || !prefs.agentConfigured) {
+            devices.load(null)
             soul.load(null)
             skills.load(null)
             memory.load(null)
@@ -236,11 +241,13 @@ class AgentSection(
             network.execute {
                 var problem: String? = null
                 var check: HostedCheck? = null
+                var needsApproval = false
                 val agent: AgentStatus? = try {
                     backend.status().also { check = HostedCheck.ofStatus(it) }
                 } catch (e: ServerException) {
                     problem = e.message
                     check = HostedCheck.ofFailure(e, address)
+                    needsApproval = e.cause is ai.voxctrl.keys.core.NeedsApproval
                     null
                 } catch (e: Exception) {
                     problem = e.message
@@ -262,6 +269,7 @@ class AgentSection(
                     lastProblem = agent?.problem ?: problem
                     showUsage(usage)
                     backupAgent = if (agent?.available == true) backend else null
+                    devices.load(if (hosted && (agent != null || needsApproval)) prefs.hostedClient() else null)
                     soul.load(backupAgent)
                     skills.load(backupAgent)
                     memory.load(backupAgent)
@@ -300,6 +308,7 @@ class AgentSection(
         hostedUsage.visibility = View.GONE
         hostedResult.visibility = View.GONE
         lastProblem = null
+        devices.load(null)
         soul.load(null)
         skills.load(null)
         memory.load(null)
@@ -478,13 +487,14 @@ class AgentSection(
     }
 
     /**
-     * The AI agent is for subscribers ([ai.voxctrl.keys.core.AccountRules.agentUnlocked]):
-     * signed out or paused, a note says so and every control on these pages
-     * is off. Done last in [render], after anything that turns controls on.
+     * Vox AI, the account's agent, is for subscribers
+     * ([ai.voxctrl.keys.core.AccountRules.agentUnlocked]); your own agent needs
+     * no account. While Vox AI is locked a note says why and every control on
+     * these pages is off. Done last in [render], after anything that turns controls on.
      */
     private fun showLock() {
         val locked = !prefs.agentUnlocked
-        val why = if (prefs.signedIn) R.string.agent_locked_paused else R.string.agent_locked_signed_out
+        val why = if (prefs.accountInfo?.paused == true) R.string.agent_locked_paused else R.string.agent_locked_not_subscriber
         for (lock in locks) {
             lock.card.visibility = if (locked) View.VISIBLE else View.GONE
             lock.text.setText(why)

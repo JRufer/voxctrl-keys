@@ -299,15 +299,32 @@ class AccountTest {
         assertTrue(AccountRules.renewalDue(now - hour, now, "2026-12-12T06:00:00+00:00"))
         assertFalse(AccountRules.renewalDue(now - hour, now, "not a time"))
         assertTrue(AccountRules.renewalDue(now + hour, now, null)) // the clock went back
+        // A day-long token renewed an hour ago is not due again; one 6 hours old is.
+        assertFalse(AccountRules.renewalDue(now - hour, now, "2026-12-12T11:00:00Z"))
+        assertTrue(AccountRules.renewalDue(now - hour, now, "2026-12-12T06:00:00Z"))
     }
 
     @Test
-    fun agentOnlyForSubscribers() {
+    fun aRefusedTokenIsRenewedOnlyForTheAccountsAgentBeforeTheTurnStarts() {
+        assertTrue(AccountRules.renewOnRefusal(Failure.UNAUTHORIZED, managesAgent = true, started = false))
+        assertFalse(AccountRules.renewOnRefusal(Failure.UNAUTHORIZED, managesAgent = true, started = true))
+        assertFalse(AccountRules.renewOnRefusal(Failure.UNAUTHORIZED, managesAgent = false, started = false))
+        assertFalse(AccountRules.renewOnRefusal(Failure.UNREACHABLE, managesAgent = true, started = false))
+        assertFalse(AccountRules.renewOnRefusal(null, managesAgent = true, started = false))
+    }
+
+    @Test
+    fun ownAgentNeedsNoAccountVoxAiNeedsASubscriber() {
         val active = AccountInfo("ada", null, null, "plus", "active", subscriber = true, agentName = "")
-        assertTrue(AccountRules.agentUnlocked(signedIn = true, info = active))
-        assertFalse(AccountRules.agentUnlocked(signedIn = false, info = active)) // signed out, info left over
-        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = null))
-        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = active.copy(subscriber = false)))
-        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = active.copy(status = "paused")))
+        // Your own agent (the VoxCtrl server's, or a hosted address you entered): no account needed.
+        assertTrue(AccountRules.agentUnlocked(signedIn = false, info = null, managesAgent = false))
+        assertTrue(AccountRules.agentUnlocked(signedIn = false, info = active, managesAgent = true)) // signed out, flags left over
+        assertTrue(AccountRules.agentUnlocked(signedIn = true, info = active.copy(subscriber = false), managesAgent = false))
+        assertTrue(AccountRules.agentUnlocked(signedIn = true, info = active.copy(status = "paused"), managesAgent = false))
+        // Vox AI, the account's agent: subscribers only.
+        assertTrue(AccountRules.agentUnlocked(signedIn = true, info = active, managesAgent = true))
+        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = null, managesAgent = true))
+        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = active.copy(subscriber = false), managesAgent = true))
+        assertFalse(AccountRules.agentUnlocked(signedIn = true, info = active.copy(status = "paused"), managesAgent = true))
     }
 }

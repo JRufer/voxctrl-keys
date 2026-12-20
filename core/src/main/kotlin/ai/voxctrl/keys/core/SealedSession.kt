@@ -73,6 +73,24 @@ class SealedSession(
     var quoteType: String? = null
         private set
 
+    /**
+     * This phone's device key, when the app has one: the session then holds
+     * the account's data keys ([ensureKeys]). Null opens sessions without
+     * keys, as before 0.38.0.
+     */
+    @Volatile
+    var device: DeviceKey? = null
+
+    /** The data keys released to the enclave at each handshake; found by [ensureKeys]. */
+    @Volatile
+    var keys: List<Pair<Int, ByteArray>> = emptyList()
+        private set
+
+    /** The account the open session is for (from the enclave's answer); null before a handshake. */
+    @Volatile
+    var userId: java.util.UUID? = null
+        private set
+
     /** True only for a hardware quote this app checked. Always false until voxagent M7. */
     val attested: Boolean get() = false
 
@@ -121,12 +139,49 @@ class SealedSession(
         return innerFrom(ch, reply)
     }
 
+    /** One `/v1` call through this session, for [AccountKeys]. */
+    fun api(http: SealedHttp) = AccountKeys.Api { method, path, body ->
+        val headers = if (body.isEmpty()) emptyList() else listOf("content-type" to "application/json")
+        request(http, method, path, headers, body)
+    }
+
+    /** The account id, opening a session first if none is open. */
+    fun account(http: SealedHttp): java.util.UUID {
+        userId?.let { return it }
+        synchronized(this) { channel(http) }
+        return userId ?: throw SealedException("The agent did not say which account the session is for.")
+    }
+
+    /**
+     * With a [device] key and no data keys yet: finds them ([AccountKeys.find],
+     * which may throw [NeedsApproval]) and starts a new session that holds
+     * them. Does nothing otherwise.
+     */
+    fun ensureKeys(http: SealedHttp) {
+        val d = device ?: return
+        if (keys.isNotEmpty()) return
+        val found = AccountKeys.find(api(http), d) { account(http) }
+        synchronized(this) {
+            keys = found
+            close()
+        }
+    }
+
+    /** After this phone was given the data key (recovery code): look again at the next request. */
+    @Synchronized
+    fun forgetKeys() {
+        keys.forEach { it.second.fill(0) }
+        keys = emptyList()
+        close()
+    }
+
     /** Forgets the session; the next request opens a new one. */
     @Synchronized
     fun close() {
         channel?.let { it.c2s.fill(0); it.s2c.fill(0) }
         channel = null
         quoteType = null
+        userId = null
     }
 
     private fun openEvent(ch: Channel, data: String): String {
@@ -221,7 +276,7 @@ class SealedSession(
         checkQuote(quoteKind, decode(quote["quote"] as? String), start["measurement"] as? String ?: "", rd)
 
         val info = VoxagentCrypto.sessionInfo(sid, nonce, rd)
-        val sessionOpen = VoxagentCrypto.sessionOpenJson(accessToken)
+        val sessionOpen = VoxagentCrypto.sessionOpenJson(accessToken, keys)
         val open = try {
             VoxagentCrypto.clientOpen(pk, info, sessionOpen)
         } finally {
@@ -237,6 +292,7 @@ class SealedSession(
         val idle = (status["idle_timeout_s"] as? Double)?.toLong()?.times(1000) ?: IDLE_DEFAULT_MS
         val maxAge = (status["max_age_s"] as? Double)?.toLong()?.times(1000)
         quoteType = quoteKind
+        userId = (status["user_id"] as? String)?.let { runCatching { java.util.UUID.fromString(it) }.getOrNull() }
         // The reply that opened the session was the server's first frame, so
         // its counter is already in [Channel.window].
         ch.idleMs = idle
@@ -336,12 +392,21 @@ class SealedSessions {
     private var session: SealedSession? = null
 
     @Synchronized
-    fun forService(endpoint: String, accessToken: String?, trustTestQuote: Boolean = false): SealedSession {
+    fun forService(
+        endpoint: String,
+        accessToken: String?,
+        trustTestQuote: Boolean = false,
+        device: DeviceKey? = null,
+    ): SealedSession {
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest((accessToken ?: "").toByteArray())
-        val id = endpoint + "\n" + digest.joinToString("") { "%02x".format(it) } + "\n" + trustTestQuote
+        val id = endpoint + "\n" + digest.joinToString("") { "%02x".format(it) } + "\n" + trustTestQuote +
+            "\n" + device?.holder
         session?.takeIf { service == id }?.let { return it }
-        session?.close()
+        session?.forgetKeys()
         service = id
-        return SealedSession(accessToken ?: "", trustTestQuote = trustTestQuote).also { session = it }
+        return SealedSession(accessToken ?: "", trustTestQuote = trustTestQuote).also {
+            it.device = device
+            session = it
+        }
     }
 }
