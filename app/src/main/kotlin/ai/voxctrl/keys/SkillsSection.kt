@@ -134,6 +134,8 @@ class SkillsSection(
                 return@run
             }
             skills = list
+            // An earlier failure (say, before this phone had the data key) no longer applies.
+            if (done == null) result.visibility = View.GONE
             val next = list.skills.firstOrNull { it.id == keep } ?: list.skills.firstOrNull()
             if (next == null) {
                 close()

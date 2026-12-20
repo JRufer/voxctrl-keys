@@ -96,7 +96,7 @@ class AgentSection(
     private val soul = SoulSection(activity, prefs, network)
 
     /** Devices: the hosted agent's data key on this phone and the user's others. */
-    private val devices = DevicesSection(activity, network)
+    private val devices = DevicesSection(activity, network) { refresh() }
 
     /** The skills list and editor, filled from the agent once it answers. */
     private val skills = SkillsSection(activity, prefs, network)

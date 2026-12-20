@@ -80,6 +80,8 @@ class SoulSection(
             if (soul != null) {
                 current = soul
                 fill(soul.text)
+                // An earlier failure (say, before this phone had the data key) no longer applies.
+                result.visibility = View.GONE
             } else if (current == null) {
                 show(error, ok = false)
             }
