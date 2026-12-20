@@ -84,6 +84,13 @@ whole corpus (`crates/voxctrl-commands/tests/hands_free_corpus.txt`, hundreds
 of sentences that must never send and the ones that must) through the JNI
 layer.
 
+While the recording goes on, the field shows all of it as live
+(underlined) text: the words carried from earlier parts, any part still being
+transcribed, then the part being spoken (`core/.../PartsOnScreen.kt`, 0.39.2).
+Before 0.39.2 each new part's live text replaced the earlier parts on screen,
+so a pause looked like it wiped the dictation, although the typed result was
+whole. Live text's 45 s limit counts from the start of each part.
+
 Not hands-free: holding the mic for the agent, a reply in the agent's reply
 window, and the phone-assistant sheet. A part that fails to transcribe stops
 the recording and says why.
