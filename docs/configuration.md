@@ -50,7 +50,7 @@ changes.
 | **Account server** | the hosted agent's address, if set | Where the account is, like `vox.example.com`. `https://` only (plain `http://` only to this device or the emulator's host) |
 | **Username**, **Password** | empty | The account's. The password is sent once and never stored; the phone keeps a session token, encrypted |
 | **Sign in** | | For a subscriber, points Settings → Server and the agent at the service and takes the account's agent name. Your own settings are kept |
-| **Check now** | | Asks the account for fresh details and credentials. The keyboard also does this by itself every 6 hours or so |
+| **Check now** | | Asks the account for fresh details and credentials. The keyboard also does this by itself every 6 hours or so, and at once when Vox AI refuses its token |
 | **Sign out** | | Ends the session and puts your own server and agent settings back. The agent's name stays |
 | **Change password** | | At least 10 characters. Your other devices are signed out |
 

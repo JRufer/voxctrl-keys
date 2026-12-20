@@ -649,12 +649,30 @@ settings and panel say it is a test service.
 
 `SealedSession` (core) speaks voxagent's `/v2` routes. The formats are
 voxagent-crypto's (the public `JRufer/voxagent-client` repository, pinned at
-commit `ec5c042`), checked byte for byte against its
+commit `61f3686`), checked byte for byte against its
 `crates/voxagent-crypto/vectors/v1.json` by `VoxagentCryptoTest`; a copy of
 the vectors is in `core/src/test/resources/voxagent/`. Public-key encryption
 is HPKE (RFC 9180, base mode) with the X-Wing KEM (ML-KEM-768 + X25519),
 HKDF-SHA256 and ChaCha20-Poly1305, from Bouncy Castle (`bcprov-jdk18on`,
 lightweight API, no JCA provider). Frames are XChaCha20-Poly1305.
+
+**Device codes.** `DeviceCodes` (core) makes and reads the codes that get a
+data key to a new device without the service holding it, as
+`voxagent_crypto::devices` does (checked against the `devices` vectors by
+`DeviceCodesTest`): a recovery code (128 random bits, 26 Crockford base32
+characters; HKDF-SHA256 with salt `voxagent/v1/recovery` and info `recovery
+key pair` gives the seed of the `recovery` X-Wing key pair) and a pairing code
+(the first 60 bits of SHA-256(`voxagent/v1/pairing` ‖ public key), 12
+characters). The service side is `GET`/`PUT`/`DELETE /v1/devices/pending`.
+`AccountKeys` (core) uses them (0.38.0): with the phone's device key (an
+X-Wing key pair from a 32-byte seed the app keeps encrypted with the Android
+Keystore, holder `device:<16 hex>`), the first sealed call lists `/v1/keys`
+and unwraps this phone's copy; with no keys at all it makes the data key and
+stores it wrapped to itself; when another device holds it, it posts
+`PUT /v1/devices/pending/{holder}` `{"public_key"}` and the call fails with
+the pairing code to enter elsewhere (`NeedsApproval`). Approving wraps every
+key version to the waiting key whose code matches; a recovery code wraps them
+to holder `recovery`.
 
 **Which transport.** The first call to a service (per app process) tries a
 session first, so a service that offers one never sees the key outside it:
@@ -682,8 +700,10 @@ session first, so a service that offers one never sees the key outside it:
 3. `POST /v2/session/{sid}/open` `{"msg": base64(enc ‖ ct)}`: HPKE-sealed to
    the enclave key with info =
    `"voxagent/v1/session" ‖ u16 len(sid) ‖ sid ‖ nonce ‖ report data`, the
-   plaintext `{"access_token": "<the key>", "keys": []}`. No content keys are
-   released: the phone holds none yet.
+   plaintext `{"access_token": "<the key>", "keys": [{"key_version", "dek"}]}`.
+   The keys are the data keys this phone holds (see "Device codes"); a first
+   session without them reads `/v1/keys`, then a new one is opened with them
+   (0.38.0; before, `keys` was always empty).
 4. The session keys are HPKE exports `voxagent/v1/c2s` and `voxagent/v1/s2c`
    (32 bytes each). The answer is a sealed frame (below) that must open to
    `{"status": "open", "user_id", "idle_timeout_s", "max_age_s"}`.
@@ -830,10 +850,15 @@ setting back until it returns. The agent's name is not put back: it is the
 user's on every device. **On this phone** is left as it is: with it on,
 dictation stays on the phone and the service runs the agent and reply voices.
 
-**Renewal.** Agent tokens last 7 days. When the keyboard opens and the last
-renewal is 6 hours old, or the token runs out within a day, `GET /me` fetches
-fresh credentials in the background; after a failure it tries again 15
-minutes later. Settings → Account → **Check now** asks at once.
+**Renewal.** Agent tokens last a day (7 days before the service's change of
+December 2026), and changing the account's password cuts every older one off.
+When the keyboard opens and the last renewal is 6 hours old, or the token runs
+out within 18 hours, `GET /me` fetches fresh credentials in the background;
+after a failure it tries again 15 minutes later. Settings → Account → **Check
+now** asks at once. When the account's agent refuses the token (401 or 403)
+before it has taken a turn, the keyboard renews at once, waiting up to 15
+seconds, and sends the turn once more with the fresh token; a session that has
+ended signs out as a renewal does.
 
 **The reply voice.** Signed in, replies are spoken on the phone (Phonon), in
 the account's `reply_voice`; Settings → Voice picks it with `PUT

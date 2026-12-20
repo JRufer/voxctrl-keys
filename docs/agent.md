@@ -377,6 +377,7 @@ Settings → **Vox AI Agent** (locked unless you are signed in as a subscriber, 
 | Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
 | Reply window (seconds) | 15 | 0 turns the reply window off |
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
+| Devices | — | A hosted agent's end-to-end data key on this phone and your others: see [Devices](#devices). Shown for a hosted agent with end-to-end encryption |
 | soul.md | The agent's own | How the agent sounds: see [soul.md](#soulmd). Shown once the agent answers |
 | Skills | The agent's own | What you have taught the agent: see [Skills](#skills). Shown once the agent answers |
 | Memory | The agent's own | What the agent remembers about you: see [Memory](#memory). Shown once the agent answers |
@@ -433,6 +434,28 @@ the alarm sound, and tapping it opens the settings (0.21.0).
 - A reminder that came due while the phone was off is shown if it is at most
   15 minutes late, otherwise not. The desktop app notifies too, so a reminder
   can show on both.
+
+## Devices
+
+A hosted agent with end-to-end encryption keeps what you tell it encrypted
+with a data key that only your devices hold (0.38.0, VoxCtrl 1.0.55). This
+phone keeps its own device key encrypted with the Android Keystore; the
+service stores the data key only wrapped to each device's key.
+
+- **The first device** of an account makes the data key.
+- **A new device** shows a 12-character code under Settings → **Vox AI
+  Agent** → **Devices** (and in the error a question gets until then). Enter it
+  on a computer or phone that already has the key: under **Approve a new
+  device** here, or Settings → Account → Devices in the desktop app. Only the
+  device showing that code receives the key; the request lasts 15 minutes and
+  is made again when the agent is opened.
+- **Recovery code.** **Make a recovery code** shows a 26-character code once.
+  On a new phone with no other device at hand, **Use recovery code** there
+  gives it the key. Making a new one replaces the old one.
+
+Lose every device and the recovery code, and the data can't be opened again.
+Clearing the app's data or the Keystore losing its key counts as a new device.
+The formats are in [protocol.md](protocol.md#sealed-transport) ("Device codes").
 
 ## soul.md
 

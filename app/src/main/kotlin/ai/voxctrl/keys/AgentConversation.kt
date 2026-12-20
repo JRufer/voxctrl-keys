@@ -1,5 +1,6 @@
 package ai.voxctrl.keys
 
+import ai.voxctrl.keys.core.AccountRules
 import ai.voxctrl.keys.core.AgentCommand
 import ai.voxctrl.keys.core.AgentEvent
 import ai.voxctrl.keys.core.FieldContext
@@ -418,75 +419,92 @@ class AgentConversation(
         turns.execute {
             var streamed = false
             var cueGiven = false
-            val outcome: Any = try {
-                backend.turn(text, newConversation, delivery, access, context) { event ->
-                    main.post {
-                        if (mine != turn) return@post
-                        when (event) {
-                            is AgentEvent.Started -> {
-                                runId = event.runId
-                                // A test service says so on every turn: what is said to it is
-                                // not end-to-end encrypted, or is but to a machine not attested.
-                                val detail = when {
-                                    !event.devMode -> ""
-                                    prefs.agentHosted && prefs.hostedSealed -> app.getString(R.string.agent_dev_mode_sealed_short)
-                                    else -> app.getString(R.string.agent_dev_mode_short)
-                                }
-                                show(AgentUi.Working(name, detail, ""))
+            // Whether the agent took the turn: before that, a refused token can be renewed and the turn sent again.
+            var started = false
+            val handler: (AgentEvent) -> Boolean = { event ->
+                started = true
+                main.post {
+                    if (mine != turn) return@post
+                    when (event) {
+                        is AgentEvent.Started -> {
+                            runId = event.runId
+                            // A test service says so on every turn: what is said to it is
+                            // not end-to-end encrypted, or is but to a machine not attested.
+                            val detail = when {
+                                !event.devMode -> ""
+                                prefs.agentHosted && prefs.hostedSealed -> app.getString(R.string.agent_dev_mode_sealed_short)
+                                else -> app.getString(R.string.agent_dev_mode_short)
                             }
-                            is AgentEvent.LocalAction -> localAction = event
-                            is AgentEvent.Usage -> usageNote = describeUsage(event.update)
-                            is AgentEvent.Tool -> {
-                                val detail = if (event.preview.isEmpty()) event.tool else "${event.tool}: ${event.preview}"
-                                show(AgentUi.Working(name, detail, shown.toString()))
-                                if (!cueGiven && !streamed && !writing) {
-                                    cueGiven = true
-                                    say(app.getString(R.string.agent_working_on_it))
-                                }
+                            show(AgentUi.Working(name, detail, ""))
+                        }
+                        is AgentEvent.LocalAction -> localAction = event
+                        is AgentEvent.Usage -> usageNote = describeUsage(event.update)
+                        is AgentEvent.Tool -> {
+                            val detail = if (event.preview.isEmpty()) event.tool else "${event.tool}: ${event.preview}"
+                            show(AgentUi.Working(name, detail, shown.toString()))
+                            if (!cueGiven && !streamed && !writing) {
+                                cueGiven = true
+                                say(app.getString(R.string.agent_working_on_it))
                             }
-                            is AgentEvent.Delta -> {
-                                streamed = true
-                                shown.append(event.text)
-                                if (!decided) {
-                                    when (FieldMarker.state(shown.toString())) {
-                                        FieldMarker.State.UNDECIDED -> return@post
-                                        FieldMarker.State.MARKED -> {
-                                            decided = true
-                                            markedReply = true
-                                        }
-                                        FieldMarker.State.PLAIN -> {
-                                            decided = true
-                                            show(AgentUi.Replying(name, shown.toString(), note()))
-                                            sentences.push(shown.toString()).forEach(::say)
-                                            return@post
-                                        }
+                        }
+                        is AgentEvent.Delta -> {
+                            streamed = true
+                            shown.append(event.text)
+                            if (!decided) {
+                                when (FieldMarker.state(shown.toString())) {
+                                    FieldMarker.State.UNDECIDED -> return@post
+                                    FieldMarker.State.MARKED -> {
+                                        decided = true
+                                        markedReply = true
+                                    }
+                                    FieldMarker.State.PLAIN -> {
+                                        decided = true
+                                        show(AgentUi.Replying(name, shown.toString(), note()))
+                                        sentences.push(shown.toString()).forEach(::say)
+                                        return@post
                                     }
                                 }
-                                // Text for the field is shown as it arrives, never spoken.
-                                if (writing || markedReply) {
-                                    val body = (FieldMarker.marked(shown.toString()) as? FieldMarker.Marked.Type)?.text
-                                        ?: if (markedReply) "" else shown.toString()
-                                    show(AgentUi.Writing(name, body))
-                                    return@post
-                                }
-                                show(AgentUi.Replying(name, shown.toString(), note()))
-                                sentences.push(event.text).forEach(::say)
                             }
-                            is AgentEvent.Approval -> {
-                                approval = event
-                                // The agent needs a yes or no: heard and seen, even after the panel was closed.
-                                quietTurn = -1
-                                hiddenTurn = -1
-                                show(AgentUi.Approval(name, event.command, event.description))
-                                val what = Speakable.of(event.description.ifBlank { event.command })
-                                say(app.getString(R.string.agent_wants_to_run, name, what))
-                                // Silence never approves anything.
-                                scheduleDenial(APPROVAL_WAIT_MS)
+                            // Text for the field is shown as it arrives, never spoken.
+                            if (writing || markedReply) {
+                                val body = (FieldMarker.marked(shown.toString()) as? FieldMarker.Marked.Type)?.text
+                                    ?: if (markedReply) "" else shown.toString()
+                                show(AgentUi.Writing(name, body))
+                                return@post
                             }
-                            is AgentEvent.Done -> Unit // handled below, once
+                            show(AgentUi.Replying(name, shown.toString(), note()))
+                            sentences.push(event.text).forEach(::say)
                         }
+                        is AgentEvent.Approval -> {
+                            approval = event
+                            // The agent needs a yes or no: heard and seen, even after the panel was closed.
+                            quietTurn = -1
+                            hiddenTurn = -1
+                            show(AgentUi.Approval(name, event.command, event.description))
+                            val what = Speakable.of(event.description.ifBlank { event.command })
+                            say(app.getString(R.string.agent_wants_to_run, name, what))
+                            // Silence never approves anything.
+                            scheduleDenial(APPROVAL_WAIT_MS)
+                        }
+                        is AgentEvent.Done -> Unit // handled below, once
                     }
-                    true
+                }
+                true
+            }
+            val outcome: Any = try {
+                try {
+                    backend.turn(text, newConversation, delivery, access, context, handler)
+                } catch (e: ServerException) {
+                    // Vox AI refused its token (it lasts a day, and a new password cuts it off):
+                    // renew it from the account and send the turn once more.
+                    if (AccountRules.renewOnRefusal(e.failure, prefs.accountManagesAgent, started) &&
+                        Accounts.renewAfterRefusal(app)
+                    ) {
+                        prefs.agentBackend(source, TURN_READ_TIMEOUT_MS)
+                            .turn(text, newConversation, delivery, access, context, handler)
+                    } else {
+                        throw e
+                    }
                 }
             } catch (e: ServerException) {
                 e
