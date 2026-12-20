@@ -70,6 +70,8 @@ class HostedAgentTest {
         events: (HttpExchange, Int) -> Unit = { ex, _ -> ex.reply(200, sse(*STANDARD), "text/event-stream") },
         status: String = """{"object":"voxctrl.run","run_id":"r_abc-1","status":"completed","output":"From status."}""",
         moreTargets: () -> List<LocalTarget> = { emptyList() },
+        phoneSignals: () -> List<String> = { emptyList() },
+        readPhone: (String) -> PhoneAnswer = { PhoneAnswer.off(it) },
     ): HostedAgent {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         var streams = 0
@@ -200,6 +202,8 @@ class HostedAgentTest {
             pollIntervalMs = 10,
             pollLimit = 5,
             moreTargets = moreTargets,
+            phoneSignals = phoneSignals,
+            readPhone = readPhone,
         )
     }
 
@@ -644,6 +648,82 @@ class HostedAgentTest {
         val none = Json.parseObject(RunsApi.runBody("hi", "s", "i", emptyList(), Clock(null, null)))!!
         assertFalse(none.containsKey("time_zone") || none.containsKey("utc_offset_minutes"))
         assertEquals(330, Clock.local(java.time.ZoneId.of("Asia/Kolkata")).utcOffsetMinutes)
+    }
+
+    @Test
+    fun `a location request is answered on the turn and reported once`() {
+        val agent = start(
+            events = { ex, _ ->
+                ex.reply(
+                    200,
+                    sse(
+                        """{"event":"run.started","run_id":"r_abc-1","conversation_new":true}""",
+                        """{"event":"tool.started","tool":"phone_context","preview":"checking your location"}""",
+                        """{"event":"phone_context.request","request_id":"pc_1","kind":"location"}""",
+                        """{"event":"phone_context.request","request_id":"pc_2","kind":"calendar"}""",
+                        """{"event":"run.completed","output":"Try Honest Coffee on Pratt Avenue."}""",
+                    ),
+                    "text/event-stream",
+                )
+            },
+            phoneSignals = { listOf(PhoneContext.LOCATION) },
+            readPhone = { PhoneAnswer(true, PhoneLocation(34.73041, -86.58612, "Huntsville", "Alabama", "us").answerJson()) },
+        )
+        val events = mutableListOf<AgentEvent>()
+        val done = agent.turn("coffee near me", false, TurnDelivery.Speak, emptySet(), null) { events.add(it); true }
+        assertEquals("completed", done.status)
+
+        val body = Json.parseObject(seen.first { it.path == "/v1/runs" }.body)!!
+        assertEquals(listOf("location"), body["phone_context"])
+        assertTrue(body.containsKey("locale"))
+
+        val results = seen.filter { it.path.endsWith("/tool_result") }.map { Json.parseObject(it.body)!! }
+        assertEquals(2, results.size)
+        assertEquals("pc_1", results[0]["request_id"])
+        assertEquals(true, results[0]["ok"])
+        assertEquals(
+            """{"lat":34.73,"lon":-86.59,"city":"Huntsville","region":"Alabama","country":"US"}""",
+            results[0]["output"],
+        )
+        // A signal that was not offered is refused by the phone, whatever the server asks.
+        assertEquals("pc_2", results[1]["request_id"])
+        assertEquals(false, results[1]["ok"])
+        assertEquals("Calendar is off on this phone", results[1]["output"])
+
+        assertEquals(listOf(AgentEvent.PhoneUsed(setOf("location"))), events.filterIsInstance<AgentEvent.PhoneUsed>())
+        assertTrue(events.none { it is AgentEvent.PhoneRequest })
+    }
+
+    @Test
+    fun `phone signals are offered only when switched on and known to the service`() {
+        assertEquals(listOf("location"), PhoneContext.offered(setOf("location", "calendar"), setOf("location")))
+        assertEquals(emptyList<String>(), PhoneContext.offered(setOf("location"), emptySet()))
+        assertEquals(emptyList<String>(), PhoneContext.offered(emptySet(), setOf("location")))
+        val none = Json.parseObject(RunsApi.runBody("hi", "s", "i", emptyList()))!!
+        assertFalse(none.containsKey("phone_context"))
+        val caps = HostedCapabilities.parse(CAPS_DEV.replace("\"local_actions\":true,", "\"local_actions\":true,\"phone_context\":[\"location\"],"))!!
+        assertEquals(setOf("location"), caps.phoneContext)
+        assertEquals(emptySet<String>(), HostedCapabilities.parse(CAPS_DEV)!!.phoneContext)
+    }
+
+    @Test
+    fun `a location leaves the phone rounded, and a failed read is an answer`() {
+        assertEquals("""{"lat":-0.01,"lon":0.00}""", PhoneLocation(-0.006, 0.004).answerJson())
+        // A comma-decimal language still writes dots.
+        val before = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+            assertEquals("""{"lat":48.14,"lon":11.58,"city":"Munich"}""", PhoneLocation(48.137, 11.576, "Munich", " ", "DEU").answerJson())
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+        assertNull(PhoneLocation.of(91.0, 0.0, null, null, null))
+        assertEquals(PhoneAnswer(false, "could not read it on this phone"), PhoneContext.answer("location", listOf("location")) { error("no fix") })
+        assertEquals("Used your location", PhoneContext.usedLine(setOf("location")))
+        assertEquals("", PhoneContext.usedLine(emptySet()))
+        assertEquals("en-US", PhoneContext.localeTag(java.util.Locale.US))
+        assertNull(PhoneContext.localeTag(java.util.Locale.ROOT))
+        assertEquals("en-US", Json.parseObject(RunsApi.runBody("hi", "s", "i", emptyList(), locale = "en-US"))!!["locale"])
     }
 
     @Test

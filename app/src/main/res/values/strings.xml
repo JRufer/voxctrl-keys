@@ -467,6 +467,12 @@
     <string name="account_ended_not_offered">The account no longer offers the VoxCtrl service, so the keyboard is back on your own settings.</string>
     <string name="account_name_not_saved">The new name was not saved to your account: %1$s</string>
     <string name="account_managed_server">Dictation and reply voices come from the VoxCtrl service through your account (%1$s). To use your own server, sign out under Account.</string>
+    <string name="phone_info_heading">Phone info</string>
+    <string name="phone_info_intro">Things Vox AI may ask this phone for when a question needs them, and only then. Each is off until you turn it on, and a reply that used one says so underneath.</string>
+    <string name="phone_location">Location</string>
+    <string name="phone_location_note">Lets Vox AI use your approximate location (about 1 km) when you ask about places nearby, such as \"coffee near me\" or \"the weather here\". It is not stored.</string>
+    <string name="phone_location_refused">Location permission was not given, so this stays off. You can allow it in Android\'s settings for VoxCtrl Keys.</string>
+    <string name="phone_location_not_offered">This agent does not ask for phone info yet.</string>
     <string name="remote_commands">Run commands on my PC</string>
     <string name="remote_commands_note">Lets the agent use the commands of the PC signed in to this account, such as "add that to my journal", as if you had asked at the PC. Turn on Remote agent commands in VoxCtrl on the PC too (Settings → AI Agent → Connection); only the commands ticked there are offered. You approve each one here, and only the commands go to the PC: dictation stays on this phone.</string>
     <string name="account_managed_agent">Set up by your VoxCtrl account (%1$s). Its name is saved to your account, so the VoxCtrl app answers to it too.</string>
