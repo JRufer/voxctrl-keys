@@ -133,6 +133,19 @@ class TdxTest {
 
     @Test
     fun thePublishedListParses() {
-        Tdx.published()
+        val raw = Json.parseObject(
+            Tdx::class.java.getResourceAsStream("/voxagent/measurements.json")!!
+                .use { it.readBytes().toString(Charsets.UTF_8) },
+        )!!["tdx"] as List<*>
+        val list = Tdx.published()
+        // An entry that fails to parse would be dropped quietly.
+        assertEquals(raw.size, list.size)
+        val hex = Regex("[0-9a-f]+")
+        for (m in list) {
+            for (v in listOf(m.mrtd, m.rtmr0, m.rtmr1, m.rtmr2) + listOfNotNull(m.rtmr3)) {
+                assertTrue(m.name, v.length == 96 && hex.matches(v))
+            }
+            m.composeHash?.let { assertTrue(m.name, it.length == 64 && hex.matches(it)) }
+        }
     }
 }
