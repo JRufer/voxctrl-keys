@@ -621,17 +621,21 @@ What changes with a hosted agent:
   only there: the network and anything in front of the service see
   ciphertext. The session is set up on the first turn or settings check and
   kept while the app runs.
-- **Attestation.** The enclave is meant to prove with its hardware what code
-  it runs (TDX, coming in the service's next milestone). This version can
-  check only the service's test proof, which anyone between the phone and the
-  service could fake. So a service with only that proof is not sent anything
-  unless **Trust test attestation** is turned on in Settings → **Vox AI Agent** (off
-  by default, as in the desktop app; only for a test service you run). Then
-  it shows "Test service: encrypted, not attested" on the panel at the start
-  of every turn, and the settings say whoever runs it could still read what
-  is said. A service that
-  proves itself with hardware this version cannot check yet is shown as
-  needing a newer VoxCtrl Keys, and nothing is sent to it.
+- **Attestation.** From 0.39.0 a production service proves with Intel TDX
+  hardware what code it runs, and the phone checks that proof before it
+  sends anything: Intel's signatures (with Intel's public certificates and
+  revocation lists, fetched from Intel), an up-to-date platform, and a server
+  image on the list published with this app version
+  ([protocol.md](protocol.md#sealed-transport), "Hardware attestation"). A
+  service that fails any of it is not sent anything, and the reason is shown;
+  a service updated to an image this version does not list needs a newer
+  VoxCtrl Keys. A development service proves itself only with a test proof,
+  which anyone between the phone and the service could fake. So it is not
+  sent anything unless **Trust test attestation** is turned on in Settings →
+  **Vox AI Agent** (off by default, as in the desktop app; only for a test
+  service you run). Then it shows "Test service: encrypted, not attested" on
+  the panel at the start of every turn, and the settings say whoever runs it
+  could still read what is said.
 - **Test services without encryption.** A test service that offers no
   encrypted session shows "Test service: not end-to-end encrypted" instead.
   A service in production mode that offers none is not sent anything.

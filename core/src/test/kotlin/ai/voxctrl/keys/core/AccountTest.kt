@@ -273,8 +273,8 @@ class AccountTest {
     @Test
     fun theAccountServerDefaultsToTheHostedAgent() {
         assertEquals("https://agent.example.com", AccountRules.defaultServer(true, "https://agent.example.com/v1"))
-        assertEquals("", AccountRules.defaultServer(false, "https://agent.example.com/v1"))
-        assertEquals("", AccountRules.defaultServer(true, ""))
+        assertEquals("https://cloud.voxctrl.com", AccountRules.defaultServer(false, "https://agent.example.com/v1"))
+        assertEquals("https://cloud.voxctrl.com", AccountRules.defaultServer(true, ""))
     }
 
     @Test

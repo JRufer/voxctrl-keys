@@ -99,6 +99,7 @@ Be precise about this when changing or releasing anything.
 | The Release workflow with the real key: signing, and publishing the release | Drafts run for 0.1.0 to 0.6.1; publishing straight from the workflow is new in 0.6.2 |
 | The keyboard on a real phone | **Partly.** Seen on a Galaxy Z Fold 8 cover screen with 0.1.0: the bar shows, the server's status shows, and a dictation was typed into the app's Try it box. Not yet confirmed: live text, other apps, switching keyboards, Retry |
 | The bar on a Galaxy Z Fold 8 | Cover screen upright seen. The fix for the row overlapping the system's navigation strip (0.1.1) and every other screen and posture are **not yet seen on the device**. [The Keyboard Bar](./ui.md#galaxy-z-fold-8) has the list |
+| Hardware attestation, TDX (0.39.0) | `core`: `TdxTest` verifies Intel's sample TDX quote with its collateral (from dcap-qvl 0.7.1) to the same result dcap-qvl gives (`UpToDate`, no advisories), refuses a tampered quote, expired collateral and a forged TCB info, matches the published list and the session's report data, replays dstack's sample event log (CC0) to its RTMR3 and compose hash, and reproduces dstack's V2 canonical JSON strings; `SealedSessionTest` refuses a TDX quote that does not check out before the key is sent. Run on a desktop JVM. **Not run against a real service's quote with live collateral from Intel's PCS** (the fetch in `ServerClient` is not exercised by tests), **the app was not built where this was written** (CI builds and lints it; Android's ECDSA and X.509 classes are used, not checked here), and **not run on a phone** |
 | Devices for a hosted agent's data key (0.38.0) | `core`: `DeviceCodesTest` (against voxagent-crypto's `devices` vectors), `AccountKeysTest`, `SealedSessionTest`, `ServerClientTest`, `HostedAgentTest`, `VoxagentCryptoTest` on a desktop JVM. **The app was not built where this was written** (CI builds and lints it). **Not run on a phone**, and not against a real service: the Keystore-kept device key, the Devices card, approving with the desktop app |
 | "Write …" (0.35.0; the "Talk straight to the agent" switch it came with was removed in 0.36.0) | `core`: `FieldCommandTest` (`Write`, after the wake phrase too) and the rest of `core` (395 tests) on a desktop JVM against VoxCtrl at the pinned commit, and the native crate's tests. **The app was not built where this was written** (no Android SDK; CI builds and lints it). **Not run on a phone**: "Write …" typing into a real field |
 | Send after a pause (0.34.0) | When a pause sends is `PauseSendTest` in `core` (speech then 2 s of quiet, shorter pauses, nothing said, a click, loud noise, uneven chunks). **Not run on a phone**: whether `SPEECH_LEVEL` separates speech from a real room's quiet, the keyboard and the assistant sheet sending by themselves, and the settings page were not tried; the app was built and linted by CI only |
@@ -218,7 +219,9 @@ scripts/readme-screenshots.sh build/screenshots
   `docs/clients.md` in the same change. See
   [Keeping in Sync with VoxCtrl](./sync-with-voxctrl.md).
 - **No new network destinations.** `ServerClient` is the only code that opens
-  a connection, and only to the configured server.
+  a connection, and only to the configured server, the hosted agent and
+  account server the user entered, and Intel's PCS for TDX collateral
+  (besides `UpdateCheck` and `ModelDownload`; see [privacy.md](./privacy.md)).
 - **No logging of audio or text.** The app writes nothing to logcat today;
   keep transcripts and recordings out of any logging that is added.
 - **Branches and pull requests.** `main` is the integration branch. Work goes
