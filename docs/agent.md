@@ -451,7 +451,10 @@ service stores the data key only wrapped to each device's key.
   is made again when the agent is opened.
 - **Recovery code.** **Make a recovery code** shows a 26-character code once.
   On a new phone with no other device at hand, **Use recovery code** there
-  gives it the key. Making a new one replaces the old one.
+  gives it the key, and the soul.md, memory and skills on this page are read
+  again with it. Making a new one replaces the old one. Only what the agent
+  keeps comes back this way; the keyboard's own switches and preferences
+  are kept on each phone and are not stored with the agent.
 
 Lose every device and the recovery code, and the data can't be opened again.
 Clearing the app's data or the Keystore losing its key counts as a new device.

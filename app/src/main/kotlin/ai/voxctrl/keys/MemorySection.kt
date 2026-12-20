@@ -82,6 +82,8 @@ class MemorySection(
             if (memory != null) {
                 current = memory
                 fill(memory.text)
+                // An earlier failure (say, before this phone had the data key) no longer applies.
+                result.visibility = View.GONE
             } else {
                 show(error, ok = false)
             }
