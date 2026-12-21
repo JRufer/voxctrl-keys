@@ -56,6 +56,13 @@ class AgentSection(
     /** Opens Settings → Account, from the note on a locked agent. */
     private val onOpenAccount: () -> Unit,
 ) {
+    /**
+     * The Phone info permission Android is asking for right now, if any. The
+     * dialog answers later, so until then [render] must not take the switch
+     * back off for lacking a permission it is still asking for.
+     */
+    private var asking: Int? = null
+
     private val status: TextView = activity.findViewById(R.id.agent_status)
     private val enabled: Switch = activity.findViewById(R.id.switch_agent)
     private val pauseSend: Switch = activity.findViewById(R.id.switch_agent_pause_send)
@@ -203,6 +210,7 @@ class AgentSection(
         phoneLocation.setOnCheckedChangeListener { _, checked ->
             prefs.phoneLocation = checked
             if (checked && !PhoneReader.allowed(activity, PhoneContext.LOCATION)) {
+                asking = REQUEST_LOCATION
                 activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQUEST_LOCATION)
             }
             render()
@@ -215,6 +223,7 @@ class AgentSection(
         phoneCalendar.setOnCheckedChangeListener { _, checked ->
             prefs.phoneCalendar = checked
             if (checked && !PhoneReader.allowed(activity, PhoneContext.CALENDAR)) {
+                asking = REQUEST_CALENDAR
                 activity.requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), REQUEST_CALENDAR)
             }
             render()
@@ -223,6 +232,7 @@ class AgentSection(
         phoneContacts.setOnCheckedChangeListener { _, checked ->
             prefs.phoneContacts = checked
             if (checked && !PhoneReader.allowed(activity, PhoneContext.CONTACTS)) {
+                asking = REQUEST_CONTACTS
                 activity.requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS)
             }
             render()
@@ -335,7 +345,23 @@ class AgentSection(
     /** Android's answer to a permission asked for by a Phone info switch. True when it was ours. */
     fun onPermissionResult(requestCode: Int, granted: Boolean): Boolean {
         if (requestCode !in setOf(REQUEST_LOCATION, REQUEST_CALENDAR, REQUEST_CONTACTS)) return false
+        if (asking == requestCode) asking = null
         if (granted) {
+            // The switch asked for it, so the switch is on now.
+            when (requestCode) {
+                REQUEST_LOCATION -> {
+                    prefs.phoneLocation = true
+                    phoneLocation.isChecked = true
+                }
+                REQUEST_CALENDAR -> {
+                    prefs.phoneCalendar = true
+                    phoneCalendar.isChecked = true
+                }
+                REQUEST_CONTACTS -> {
+                    prefs.phoneContacts = true
+                    phoneContacts.isChecked = true
+                }
+            }
             render()
             return true
         }
@@ -512,15 +538,15 @@ class AgentSection(
         accountNote.visibility = if (managed) View.VISIBLE else View.GONE
         remoteGroup.visibility = if (managed && prefs.signedIn) View.VISIBLE else View.GONE
         phoneCard.visibility = if (hosted) View.VISIBLE else View.GONE
-        if (prefs.phoneLocation && !PhoneReader.allowed(activity, PhoneContext.LOCATION)) {
+        if (prefs.phoneLocation && asking != REQUEST_LOCATION && !PhoneReader.allowed(activity, PhoneContext.LOCATION)) {
             prefs.phoneLocation = false
             phoneLocation.isChecked = false
         }
-        if (prefs.phoneCalendar && !PhoneReader.allowed(activity, PhoneContext.CALENDAR)) {
+        if (prefs.phoneCalendar && asking != REQUEST_CALENDAR && !PhoneReader.allowed(activity, PhoneContext.CALENDAR)) {
             prefs.phoneCalendar = false
             phoneCalendar.isChecked = false
         }
-        if (prefs.phoneContacts && !PhoneReader.allowed(activity, PhoneContext.CONTACTS)) {
+        if (prefs.phoneContacts && asking != REQUEST_CONTACTS && !PhoneReader.allowed(activity, PhoneContext.CONTACTS)) {
             prefs.phoneContacts = false
             phoneContacts.isChecked = false
         }

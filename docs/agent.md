@@ -426,7 +426,9 @@ Each is off until you turn it on.
   Android's contacts permission.
 
 Both are read only: adding an event or texting someone is not part of this.
-Refusing a permission leaves its switch off, and revoking it later in
+Allowing a permission when Android asks leaves its switch on (before 0.42.1
+the switch went back off as the dialog opened, so the signal was never
+offered). Refusing it leaves its switch off, and revoking it later in
 Android's settings turns it off here too.
 
 A reply that used a signal says so underneath (**Used your location**, **Used your calendar and contacts**). The agent
