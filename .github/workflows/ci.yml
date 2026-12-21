@@ -18,7 +18,8 @@ jobs:
     # repository's own branch (VoxCtrl's ci/local-runner/README.md);
     # otherwise, and always for a fork's pull request, on GitHub's.
     runs-on: ${{ vars.LOCAL_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","main-local"]') || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    # Long enough to wait behind a VoxCtrl build on the local runner too.
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v4
