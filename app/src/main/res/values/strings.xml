@@ -477,6 +477,12 @@
     <string name="phone_field_note">Tells Vox AI which app you are typing in and what kind of field it is (a search box, a chat message, an email), with each request from the keyboard, so replies fit. Never the field\'s text, and nothing for a password field.</string>
     <string name="phone_location_refused">Location permission was not given, so this stays off. You can allow it in Android\'s settings for VoxCtrl Keys.</string>
     <string name="phone_location_not_offered">This agent does not ask for phone info yet.</string>
+    <string name="phone_calendar">Calendar</string>
+    <string name="phone_calendar_note">Lets Vox AI read your calendar events (title, time and place) for up to a week at a time when you ask, such as \"what\'s on tomorrow?\" or \"am I free Friday?\". Never attendees or notes, and nothing is stored. Events can come from other people\'s invitations, so Vox AI asks before saving anything after reading them.</string>
+    <string name="phone_contacts">Contacts</string>
+    <string name="phone_contacts_note">Lets Vox AI look up the numbers and email addresses of up to five contacts matching a name you say, such as \"what\'s Sarah\'s number?\". Your address book is never sent whole, and nothing is stored.</string>
+    <string name="phone_permission_refused">%1$s permission was not given, so this stays off. You can allow it in Android\'s settings for VoxCtrl Keys.</string>
+    <string name="phone_signal_not_offered">This agent does not ask for it yet.</string>
     <string name="remote_commands">Run commands on my PC</string>
     <string name="remote_commands_note">Lets the agent use the commands of the PC signed in to this account, such as "add that to my journal", as if you had asked at the PC. Turn on Remote agent commands in VoxCtrl on the PC too (Settings → AI Agent → Connection); only the commands ticked there are offered. You approve each one here, and only the commands go to the PC: dictation stays on this phone.</string>
     <string name="account_managed_agent">Set up by your VoxCtrl account (%1$s). Its name is saved to your account, so the VoxCtrl app answers to it too.</string>

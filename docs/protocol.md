@@ -669,11 +669,16 @@ gives:
 
 1. The run lists the signals it offers in `phone_context` (above):
    `location`, offered when **Phone info → Location** is on and the
-   approximate location permission is granted, and `device` (0.41.0), offered
-   when **Phone's status** is on. Each only when the service's capabilities
-   list it (`"phone_context": ["location", "device"]`, saved after each check).
-2. The service sends `phone_context.request {request_id, kind}`. There is no
-   approval: the switch is the consent.
+   approximate location permission is granted, `device` (0.41.0), offered
+   when **Phone's status** is on, and `calendar` and `contacts` (0.42.0),
+   offered when their switches are on and Android's calendar or contacts
+   permission is granted. Each only when the service's capabilities list it
+   (`"phone_context": ["location", "device", "calendar", "contacts"]`, saved
+   after each check).
+2. The service sends `phone_context.request {request_id, kind, query?}`.
+   `query` is `{"date"?: "2026-12-22", "days": 1-7}` for `calendar` (no date
+   means today on the phone) and `{"name": "Sarah"}` for `contacts`. There is
+   no approval: the switch is the consent.
 3. `HostedAgent` reads the signal on the turn's thread and sends
    `{"request_id", "ok", "output"}` to `…/tool_result`. A kind that was not
    offered is answered `ok: false` with "Calendar is off on this phone",
@@ -693,8 +698,23 @@ gives:
    `offline`, and whether Do Not Disturb is on. A part the phone cannot tell
    is left out.
 
+6. For `calendar`, `output` is
+   `{"events":[{"title":"Dentist","start":"2026-12-22T09:30","end":"2026-12-22T10:15","location":"Main St"},{"title":"Holiday","start":"2026-12-25","end":"2026-12-25","all_day":true}],"more"?:true}`:
+   the events of every calendar synced to the phone
+   (`CalendarContract.Instances`, visible calendars only) from local midnight
+   of `date` for `days` days, in local time, all-day events as dates. Titles
+   and places are cut to 120 characters; attendees, notes and the calendar's
+   account are never read. At most 30 events, and fewer when needed to stay
+   under 4,000 bytes; `more` says some were left out.
+
+7. For `contacts`, `output` is
+   `{"contacts":[{"name":"Sarah Lee","phones":[{"label":"Mobile","value":"+1 256 555 0100"}],"emails":[{"value":"sarah@example.com"}]}]}`:
+   up to 5 contacts whose name Android's own contacts filter matches, with up
+   to 4 numbers and 4 addresses each and their labels. Nothing else from the
+   address book is read or sent.
+
 The reply then shows **Used your location** (or **Used your phone's
-status**) under it. The service keeps the
+status**, **Used your calendar**, **Used your contacts**) under it. The service keeps the
 answer for that run only (it biases search and `weather` for "here") and does
 not store it.
 
