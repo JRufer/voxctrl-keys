@@ -73,6 +73,8 @@ class HostedAgentTest {
         phoneSignals: () -> List<String> = { emptyList() },
         readPhone: (String, PhoneQuery) -> PhoneAnswer = { kind, _ -> PhoneAnswer.off(kind) },
         field: FieldInfo? = null,
+        phoneActions: () -> List<String> = { emptyList() },
+        openDirections: (PhoneAction) -> PhoneAnswer = { PhoneAnswer(false, PhoneActions.off(it.kind)) },
     ): HostedAgent {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         var streams = 0
@@ -205,6 +207,8 @@ class HostedAgentTest {
             moreTargets = moreTargets,
             phoneSignals = phoneSignals,
             readPhone = readPhone,
+            phoneActions = phoneActions,
+            openDirections = openDirections,
             field = field,
         )
     }
@@ -694,6 +698,69 @@ class HostedAgentTest {
 
         assertEquals(listOf(AgentEvent.PhoneUsed(setOf("location"))), events.filterIsInstance<AgentEvent.PhoneUsed>())
         assertTrue(events.none { it is AgentEvent.PhoneRequest })
+    }
+
+    @Test
+    fun `phone actions are offered, directions opened on the turn, and confirmed actions passed on`() {
+        var opened: PhoneAction? = null
+        val agent = start(
+            events = { ex, _ ->
+                ex.reply(
+                    200,
+                    sse(
+                        """{"event":"run.started","run_id":"r_abc-1","conversation_new":true}""",
+                        """{"event":"phone_action.request","request_id":"pa_1","kind":"directions","action":{"destination":"Huntsville Hospital","mode":"driving"}}""",
+                        """{"event":"phone_action.request","request_id":"pa_2","kind":"call","action":{"number":"+1 256 555 0100","name":"Sarah Chen"}}""",
+                        """{"event":"approval.request","request_id":"pa_2","execution_generation":1,"command":"Call Sarah Chen (+1 256 555 0100)","description":"Call?"}""",
+                        """{"event":"phone_action.request","request_id":"pa_3","kind":"text","action":{"number":"5550100","message":"hi"}}""",
+                        """{"event":"run.completed","output":"Opened directions."}""",
+                    ),
+                    "text/event-stream",
+                )
+            },
+            phoneActions = { listOf(PhoneActions.CALL, PhoneActions.DIRECTIONS) },
+            openDirections = { opened = it; PhoneAnswer(true, "Directions are open in Maps.") },
+        )
+        val events = mutableListOf<AgentEvent>()
+        agent.turn("take me to the hospital", false, TurnDelivery.Speak, emptySet(), null) { events.add(it); true }
+
+        val body = Json.parseObject(seen.first { it.path == "/v1/runs" }.body)!!
+        assertEquals(listOf("call", "directions"), body["phone_actions"])
+        assertEquals("Huntsville Hospital", opened?.destination)
+        val results = seen.filter { it.path.endsWith("/tool_result") }.map { Json.parseObject(it.body)!! }
+        assertEquals(listOf("pa_1"), results.map { it["request_id"] })
+        assertEquals(true, results[0]["ok"])
+
+        // Confirmed actions go to the keyboard, which pairs them with their approval.
+        val asked = events.filterIsInstance<AgentEvent.PhoneActionRequest>()
+        assertEquals(listOf("pa_2", "pa_3"), asked.map { it.requestId })
+        assertTrue(asked[0].allowed)
+        assertEquals("Call Sarah Chen (+1 256 555 0100)?", asked[0].action!!.question())
+        // Texts are off here: passed on as not allowed, so the keyboard says no.
+        assertFalse(asked[1].allowed)
+    }
+
+    @Test
+    fun `directions that are off are refused by the phone`() {
+        val agent = start(
+            events = { ex, _ ->
+                ex.reply(
+                    200,
+                    sse(
+                        """{"event":"run.started","run_id":"r_abc-1","conversation_new":true}""",
+                        """{"event":"phone_action.request","request_id":"pa_1","kind":"directions","action":{"destination":"x"}}""",
+                        """{"event":"run.completed","output":"ok"}""",
+                    ),
+                    "text/event-stream",
+                )
+            },
+            openDirections = { error("must not open") },
+        )
+        agent.turn("go", false, TurnDelivery.Speak, emptySet(), null) { true }
+        val result = Json.parseObject(seen.first { it.path.endsWith("/tool_result") }.body)!!
+        assertEquals(false, result["ok"])
+        assertEquals("Directions are off on this phone", result["output"])
+        assertFalse(Json.parseObject(seen.first { it.path == "/v1/runs" }.body)!!.containsKey("phone_actions"))
     }
 
     @Test

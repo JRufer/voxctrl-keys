@@ -173,6 +173,20 @@ sealed class AgentEvent {
      */
     data class PhoneRequest(val requestId: String, val kind: String, val query: PhoneQuery = PhoneQuery()) : AgentEvent()
 
+    /**
+     * A hosted agent asks this phone to do [kind] (docs/protocol.md, "Phone
+     * actions"). [action] is null when its fields were not usable, and
+     * [allowed] is false when that action's switch is off: either way it is
+     * not done. Calls, texts and events share [requestId] with the
+     * [Approval] that follows; [HostedAgent] does directions itself.
+     */
+    data class PhoneActionRequest(
+        val requestId: String,
+        val kind: String,
+        val action: PhoneAction?,
+        val allowed: Boolean = true,
+    ) : AgentEvent()
+
     /** This turn used these phone signals (for "Used your location" under the reply). */
     data class PhoneUsed(val kinds: Set<String>) : AgentEvent()
 

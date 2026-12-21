@@ -618,6 +618,10 @@ header (a retry never runs a turn twice) and
   (0.40.0; see [Phone signals](#phone-signals)): only those switched on in
   Settings → Vox AI Agent → **Phone info**, allowed by Android, and listed by
   the service in `features.phone_context`. Left out when there are none.
+- `phone_actions`, the phone actions the agent may ask for on this turn
+  (0.43.0; see [Phone actions](#phone-actions)): only those switched on in
+  Settings → Vox AI Agent → **Phone actions** and listed by the service in
+  `features.phone_actions`. Left out when there are none.
 
 **Events.** Each `data:` line is a JSON object with `event` and `seq`. The
 keyboard keeps the last `seq` and, if the stream drops, reconnects up to twice
@@ -633,6 +637,7 @@ seconds (voxagent sends a keep-alive every 15).
 | `approval.request` | `Approval` (`request_id`, `execution_generation`, `command`, `description`) |
 | `local_action.request` | `LocalAction` (`request_id`, `target`, `text`); see below |
 | `phone_context.request` | Answered by `HostedAgent` itself, then `PhoneUsed` for the reply's "Used your location"; see [Phone signals](#phone-signals) |
+| `phone_action.request` | `PhoneActionRequest` for calls, texts and events (paired with the approval that follows); directions are opened by `HostedAgent` itself; see [Phone actions](#phone-actions) |
 | `usage.updated` | `Usage`: `turns_used`, `turns_limit`, `grace_turns_left`, `remaining.{turns,searches,fetches}` |
 | `run.completed` | `Done` completed, with `output` (or the deltas) |
 | `run.failed` | `Done` failed, with `error` (string or `{message}`) |
@@ -717,6 +722,58 @@ The reply then shows **Used your location** (or **Used your phone's
 status**, **Used your calendar**, **Used your contacts**) under it. The service keeps the
 answer for that run only (it biases search and `weather` for "here") and does
 not store it.
+
+### Phone actions
+
+From 0.43.0 a hosted agent can ask the phone to start a call, start a text,
+add a calendar event, or open directions in the phone's maps app (voxagent
+`phone_action`, design doc Section 8.9). Each has its own switch under
+Settings → Vox AI Agent → **Phone actions**, off by default, and the phone
+refuses an action whose switch is off whatever the service asks.
+
+1. The run lists the actions it offers in `phone_actions` (above): `call`,
+   `text`, `event`, `directions`, each when its switch is on and the
+   service's capabilities list it (`"phone_actions": ["call", "text",
+   "event", "directions"]`, saved after each check).
+2. The service sends `phone_action.request {request_id, kind, action}`:
+   - `call`: `{"number": "+1 256 555 0100", "name"?: "Sarah Chen"}`
+   - `text`: `{"number", "name"?, "message"}` (at most 1,000 characters)
+   - `event`: `{"title", "start", "end"?, "all_day", "location"?}`, with
+     `start`/`end` as local `YYYY-MM-DDTHH:MM`, or `YYYY-MM-DD` for all day
+   - `directions`: `{"destination", "mode"}` (`driving`, `walking`,
+     `transit` or `bicycling`)
+
+   The phone checks the fields again (`PhoneAction.of` in `core`: 3 to 20
+   digits in a number, real times, an end not before the start, one-line
+   titles and places); an unusable request is not done.
+3. **Calls, texts and events are confirmed.** The `phone_action.request`
+   comes just before an `approval.request` with the same `request_id`. The
+   keyboard asks in its own words, built from `action` and not from the
+   approval's `command` ("Call Sarah Chen (+1 256 555 0100)?", "Text 555
+   0100: “On my way”?", "Add “Lunch” to your calendar, Saturday 26 December,
+   12:00?"), shown and spoken. A yes is sent first; only once it is accepted
+   is the action done, once, and its note sent to `…/tool_result`. A no, or
+   silence, sends `deny` and nothing happens. An action whose switch is off
+   is denied without asking.
+4. **Directions are not asked about**: `HostedAgent` opens them on the turn's
+   thread and answers at once. The phone finds the app that opens `geo:`
+   places: Google Maps gets `google.navigation:` (or a transit directions
+   link), Waze its `navigate=yes` link for driving, any other maps app a
+   `geo:0,0?q=` search for the place.
+5. What happens (`PhoneActionRunner` in `app`):
+   - `call`: with the phone permission, the call starts (`TelecomManager.placeCall`);
+     without it, the dialer opens with the number.
+   - `text`: the messaging app opens (`smsto:`) with the message filled in;
+     the user sends it there. The keyboard never sends a text itself.
+   - `event`: with calendar permission, the event is added to the primary
+     visible calendar the phone may write to (default length one hour, or
+     one day); without it, the calendar app opens with the event filled in.
+   - The note sent back says which ("Calling now.", "The messaging app is
+     open with the text ready; the user sends it.", "Added to the calendar
+     “Personal”.").
+
+None of this opens a network connection from the phone: the intents go to
+the phone's own apps.
 
 ### Sealed transport
 

@@ -4,6 +4,7 @@ import ai.voxctrl.keys.core.AgentBackend
 import ai.voxctrl.keys.core.AgentStatus
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.HostedCheck
+import ai.voxctrl.keys.core.PhoneActions
 import ai.voxctrl.keys.core.PhoneContext
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.SetupLink
@@ -35,6 +36,12 @@ private const val REQUEST_CALENDAR = 4
 
 /** The contacts permission asked for by Phone info → Contacts. */
 private const val REQUEST_CONTACTS = 5
+
+/** The phone permission asked for by Phone actions → Calls (optional: without it the dialer opens). */
+private const val REQUEST_CALLS = 12
+
+/** The calendar permissions asked for by Phone actions → Calendar events (optional: without them the calendar app opens). */
+private const val REQUEST_EVENTS = 13
 
 /**
  * Settings → Vox AI Agent: which agent to talk to (the one behind the VoxCtrl
@@ -99,6 +106,15 @@ class AgentSection(
     private val phoneCalendarNote: TextView = activity.findViewById(R.id.phone_calendar_note)
     private val phoneContacts: Switch = activity.findViewById(R.id.switch_phone_contacts)
     private val phoneContactsNote: TextView = activity.findViewById(R.id.phone_contacts_note)
+    private val actionsCard: View = activity.findViewById(R.id.phone_actions_card)
+    private val actionCalls: Switch = activity.findViewById(R.id.switch_action_calls)
+    private val actionCallsNote: TextView = activity.findViewById(R.id.action_calls_note)
+    private val actionTexts: Switch = activity.findViewById(R.id.switch_action_texts)
+    private val actionTextsNote: TextView = activity.findViewById(R.id.action_texts_note)
+    private val actionEvents: Switch = activity.findViewById(R.id.switch_action_events)
+    private val actionEventsNote: TextView = activity.findViewById(R.id.action_events_note)
+    private val actionDirections: Switch = activity.findViewById(R.id.switch_action_directions)
+    private val actionDirectionsNote: TextView = activity.findViewById(R.id.action_directions_note)
 
     /** Not signed in as a subscriber: these pages show why, and the rest is off. */
     private val locks = listOf(
@@ -228,6 +244,37 @@ class AgentSection(
             }
             render()
         }
+        // Phone actions work without their permission (the app opens, filled in), so a
+        // refused permission leaves the switch on; only the note changes.
+        actionCalls.isChecked = prefs.actionCalls
+        actionCalls.setOnCheckedChangeListener { _, checked ->
+            prefs.actionCalls = checked
+            if (checked && !PhoneActionRunner.allowed(activity, PhoneActions.CALL)) {
+                activity.requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), REQUEST_CALLS)
+            }
+            render()
+        }
+        actionTexts.isChecked = prefs.actionTexts
+        actionTexts.setOnCheckedChangeListener { _, checked ->
+            prefs.actionTexts = checked
+            render()
+        }
+        actionEvents.isChecked = prefs.actionEvents
+        actionEvents.setOnCheckedChangeListener { _, checked ->
+            prefs.actionEvents = checked
+            if (checked && !PhoneActionRunner.allowed(activity, PhoneActions.EVENT)) {
+                activity.requestPermissions(
+                    arrayOf(Manifest.permission.WRITE_CALENDAR, Manifest.permission.READ_CALENDAR),
+                    REQUEST_EVENTS,
+                )
+            }
+            render()
+        }
+        actionDirections.isChecked = prefs.actionDirections
+        actionDirections.setOnCheckedChangeListener { _, checked ->
+            prefs.actionDirections = checked
+            render()
+        }
         phoneContacts.isChecked = prefs.phoneContacts && PhoneReader.allowed(activity, PhoneContext.CONTACTS)
         phoneContacts.setOnCheckedChangeListener { _, checked ->
             prefs.phoneContacts = checked
@@ -344,6 +391,11 @@ class AgentSection(
 
     /** Android's answer to a permission asked for by a Phone info switch. True when it was ours. */
     fun onPermissionResult(requestCode: Int, granted: Boolean): Boolean {
+        if (requestCode == REQUEST_CALLS || requestCode == REQUEST_EVENTS) {
+            // The switch stays on either way; the note says what happens without it.
+            render()
+            return true
+        }
         if (requestCode !in setOf(REQUEST_LOCATION, REQUEST_CALENDAR, REQUEST_CONTACTS)) return false
         if (asking == requestCode) asking = null
         if (granted) {
@@ -538,6 +590,20 @@ class AgentSection(
         accountNote.visibility = if (managed) View.VISIBLE else View.GONE
         remoteGroup.visibility = if (managed && prefs.signedIn) View.VISIBLE else View.GONE
         phoneCard.visibility = if (hosted) View.VISIBLE else View.GONE
+        actionsCard.visibility = if (hosted) View.VISIBLE else View.GONE
+        // Known to be there, but its phone actions list lacks this one: an older agent.
+        fun actionNote(note: Int, kind: String, refused: Int? = null) = buildString {
+            val withoutPermission = refused != null && prefs.phoneActionsOn().contains(kind) &&
+                !PhoneActionRunner.allowed(activity, kind)
+            append(activity.getString(if (withoutPermission) refused!! else note))
+            if (name.isNotEmpty() && kind !in prefs.hostedPhoneActions) {
+                append(' ').append(activity.getString(R.string.phone_signal_not_offered))
+            }
+        }
+        actionCallsNote.text = actionNote(R.string.action_calls_note, PhoneActions.CALL, R.string.action_calls_refused)
+        actionTextsNote.text = actionNote(R.string.action_texts_note, PhoneActions.TEXT)
+        actionEventsNote.text = actionNote(R.string.action_events_note, PhoneActions.EVENT, R.string.action_events_refused)
+        actionDirectionsNote.text = actionNote(R.string.action_directions_note, PhoneActions.DIRECTIONS)
         if (prefs.phoneLocation && asking != REQUEST_LOCATION && !PhoneReader.allowed(activity, PhoneContext.LOCATION)) {
             prefs.phoneLocation = false
             phoneLocation.isChecked = false

@@ -38,6 +38,13 @@ class HostedAgent(
     private val phoneSignals: () -> List<String> = { emptyList() },
     /** Reads one offered signal on the turn's thread (a location fix may take seconds). */
     private val readPhone: (String, PhoneQuery) -> PhoneAnswer = { kind, _ -> PhoneAnswer.off(kind) },
+    /**
+     * Phone actions to offer on each turn ([PhoneActions.offered]): the ones
+     * switched on here that the service said it understands.
+     */
+    private val phoneActions: () -> List<String> = { emptyList() },
+    /** Opens directions (the one action not asked about first), on the turn's thread. */
+    private val openDirections: (PhoneAction) -> PhoneAnswer = { PhoneAnswer(false, PhoneActions.off(it.kind)) },
     /** The app and kind of field being typed into, when "App and field type" is on; told with each turn. */
     private val field: FieldInfo? = null,
 ) : AgentBackend {
@@ -74,7 +81,8 @@ class HostedAgent(
         val instructions = HostedPrompt.named(name, plain).let { base -> field?.let { "$base\n\n${it.line()}" } ?: base }
         val targets = if (localActions) (localTargets + moreTargets()).distinctBy { it.name }.take(MAX_TARGETS) else emptyList()
         val offered = phoneSignals()
-        val body = RunsApi.runBody(composed, sessionId, instructions, targets, phoneContext = offered)
+        val actions = phoneActions()
+        val body = RunsApi.runBody(composed, sessionId, instructions, targets, phoneContext = offered, phoneActions = actions)
         val runId = try {
             client.runCreate(body, RunsApi.newIdempotencyKey())
         } catch (e: ServerException) {
@@ -114,6 +122,34 @@ class HostedAgent(
                                 onEvent(AgentEvent.PhoneUsed(used.toSet())).also { listening = it }
                             } else {
                                 true
+                            }
+                        }
+                        is AgentEvent.PhoneActionRequest -> {
+                            val checked = event.copy(allowed = event.kind in actions)
+                            if (PhoneActions.confirmed(event.kind)) {
+                                // Asked about first: the keyboard pairs it with the approval that follows.
+                                onEvent(checked).also { listening = it }
+                            } else {
+                                val action = checked.action
+                                val answer = when {
+                                    !checked.allowed -> PhoneAnswer(false, PhoneActions.off(event.kind))
+                                    action == null -> PhoneAnswer(false, "the request could not be used on this phone")
+                                    else -> try {
+                                        openDirections(action)
+                                    } catch (e: Exception) {
+                                        PhoneAnswer(false, "no maps app could open it")
+                                    }
+                                }
+                                try {
+                                    client.runToolResult(runId, event.requestId, answer.ok, answer.output)
+                                } catch (e: ServerException) {
+                                    // The run gives up waiting and the agent says so.
+                                }
+                                if (answer.ok && used.add(event.kind)) {
+                                    onEvent(AgentEvent.PhoneUsed(used.toSet())).also { listening = it }
+                                } else {
+                                    true
+                                }
                             }
                         }
                         else -> onEvent(event).also { listening = it }
@@ -275,6 +311,8 @@ data class HostedCapabilities(
     val localActions: Boolean,
     /** Phone signals it can ask for (`features.phone_context`, such as `location`). */
     val phoneContext: Set<String> = emptySet(),
+    /** Phone actions it can ask for (`features.phone_actions`, such as `call`). */
+    val phoneActions: Set<String> = emptySet(),
     /** This phone's calls to it go through an encrypted session ([SealedSession]). */
     val sealed: Boolean = false,
     /** Its hardware attestation was checked. False until voxagent M7: test quotes prove the session, not the machine. */
@@ -294,6 +332,7 @@ data class HostedCapabilities(
                 sealedTransport = on("sealed_transport"),
                 localActions = on("local_actions"),
                 phoneContext = (features["phone_context"] as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
+                phoneActions = (features["phone_actions"] as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
             )
         }
     }
@@ -413,6 +452,8 @@ object RunsApi {
         locale: String? = PhoneContext.localeTag(),
         /** Phone signals the agent may ask for on this turn ([PhoneContext.offered]). */
         phoneContext: List<String> = emptyList(),
+        /** Phone actions the agent may ask for on this turn ([PhoneActions.offered]). */
+        phoneActions: List<String> = emptyList(),
     ): String {
         val body = StringBuilder()
         body.append("{\"input\":").append(Json.quote(input))
@@ -423,6 +464,11 @@ object RunsApi {
         if (phoneContext.isNotEmpty()) {
             body.append(",\"phone_context\":[")
             body.append(phoneContext.joinToString(",") { Json.quote(it) })
+            body.append(']')
+        }
+        if (phoneActions.isNotEmpty()) {
+            body.append(",\"phone_actions\":[")
+            body.append(phoneActions.joinToString(",") { Json.quote(it) })
             body.append(']')
         }
         if (targets.isNotEmpty()) {
@@ -496,6 +542,10 @@ object RunsApi {
             "phone_context.request" -> {
                 val id = field("request_id").takeIf { it.isNotEmpty() } ?: return null
                 AgentEvent.PhoneRequest(id, field("kind"), PhoneQuery.of(event["query"]))
+            }
+            "phone_action.request" -> {
+                val id = field("request_id").takeIf { it.isNotEmpty() } ?: return null
+                AgentEvent.PhoneActionRequest(id, field("kind"), PhoneAction.of(id, field("kind"), event["action"]))
             }
             "usage.updated" -> AgentEvent.Usage(UsageUpdate.parse(event))
             "run.completed" -> AgentEvent.Done(
