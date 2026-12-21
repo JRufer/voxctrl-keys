@@ -171,7 +171,7 @@ sealed class AgentEvent {
      * offered on the turn (docs/protocol.md, "Phone signals"). [HostedAgent]
      * answers it itself; the keyboard only sees [PhoneUsed].
      */
-    data class PhoneRequest(val requestId: String, val kind: String) : AgentEvent()
+    data class PhoneRequest(val requestId: String, val kind: String, val query: PhoneQuery = PhoneQuery()) : AgentEvent()
 
     /** This turn used these phone signals (for "Used your location" under the reply). */
     data class PhoneUsed(val kinds: Set<String>) : AgentEvent()

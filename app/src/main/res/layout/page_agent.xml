@@ -149,6 +149,10 @@
             <TextView style="@style/SettingsBody" android:text="@string/phone_device_note" />
             <Switch android:id="@+id/switch_phone_field" style="@style/SettingsSwitch" android:text="@string/phone_field" />
             <TextView style="@style/SettingsBody" android:text="@string/phone_field_note" />
+            <Switch android:id="@+id/switch_phone_calendar" style="@style/SettingsSwitch" android:text="@string/phone_calendar" />
+            <TextView android:id="@+id/phone_calendar_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+            <Switch android:id="@+id/switch_phone_contacts" style="@style/SettingsSwitch" android:text="@string/phone_contacts" />
+            <TextView android:id="@+id/phone_contacts_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
         </LinearLayout>
     </LinearLayout>
 

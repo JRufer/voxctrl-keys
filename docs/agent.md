@@ -377,6 +377,8 @@ Settings → **Vox AI Agent** (locked unless you are signed in as a subscriber, 
 | Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
 | Reply window (seconds) | 15 | 0 turns the reply window off |
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
+| Phone info → Calendar | Off | Shown for a hosted agent. On, Vox AI may read a week of calendar events at a time when you ask: see [Phone info](#phone-info) |
+| Phone info → Contacts | Off | Shown for a hosted agent. On, Vox AI may look up a named contact's numbers and email addresses: see [Phone info](#phone-info) |
 | Phone info → App and field type | Off | Shown for a hosted agent. On, each keyboard request says which app and kind of field you are typing in: see [Phone info](#phone-info) |
 | Phone info → Phone's status | Off | Shown for a hosted agent. On, Vox AI may check battery, network and Do Not Disturb: see [Phone info](#phone-info) |
 | Phone info → Location | Off | Shown for a hosted agent. On, Vox AI may ask for the phone's approximate location when you ask about places nearby: see [Phone info](#phone-info) |
@@ -412,8 +414,22 @@ Each is off until you turn it on.
   field's text, and nothing for a password field. Unlike the others it goes
   with every keyboard request while on, because the agent cannot know to ask
   for it. The assistant sheet has no field, so it sends nothing.
+- **Calendar** (0.42.0): the events on your phone's calendars (title, time and
+  place) for up to a week at a time, for questions such as "what's on
+  tomorrow?", "am I free Friday afternoon?" or "when is my dentist?". Never
+  attendees or notes. Because titles and places can come from other people's
+  invitations, Vox AI asks before saving anything to memory in a request that
+  read your calendar. Turning it on asks for Android's calendar permission.
+- **Contacts** (0.42.0): the numbers and email addresses of up to five
+  contacts matching a name you say, for questions such as "what's Sarah's
+  number?". The address book is never sent whole. Turning it on asks for
+  Android's contacts permission.
 
-A reply that used Location or Phone's status says so underneath (**Used your location**). The agent
+Both are read only: adding an event or texting someone is not part of this.
+Refusing a permission leaves its switch off, and revoking it later in
+Android's settings turns it off here too.
+
+A reply that used a signal says so underneath (**Used your location**, **Used your calendar and contacts**). The agent
 asks only when the question needs it, and a saved home in your memory is
 still where you live: the phone's location answers "here" and "near me".
 What is sent, and where it goes, is in [Privacy](./privacy.md#phone-signals)
