@@ -103,6 +103,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # The Rust JNI libraries and the on-device engine's C++ are compiled for
+      # two ABIs on every run, which was most of the build's time (Phonon
+      # alone about 4 minutes). sccache keeps the compiled objects in GitHub
+      # Actions' cache, so a run recompiles only what changed. Gradle passes
+      # its environment to cargo and to CMake, which reads the launcher
+      # variables (CMake 3.17 and later).
+      - uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Compile through sccache
+        run: |
+          {
+            echo "SCCACHE_GHA_ENABLED=true"
+            echo "RUSTC_WRAPPER=sccache"
+            echo "CMAKE_C_COMPILER_LAUNCHER=sccache"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=sccache"
+          } >> "$GITHUB_ENV"
+
       - name: Build, sign and verify
         id: build
         run: |
@@ -201,3 +218,7 @@ jobs:
           else
             echo "Refreshed the draft $TAG (not published: this run is not on main)." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Compiler cache statistics
+        if: always()
+        run: sccache --show-stats

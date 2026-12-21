@@ -425,8 +425,11 @@ Each is off until you turn it on.
   number?". The address book is never sent whole. Turning it on asks for
   Android's contacts permission.
 
-Both are read only: adding an event or texting someone is not part of this.
-Refusing a permission leaves its switch off, and revoking it later in
+Both are read only here; adding an event or texting someone is under
+[Phone actions](#phone-actions).
+Allowing a permission when Android asks leaves its switch on (before 0.42.1
+the switch went back off as the dialog opened, so the signal was never
+offered). Refusing it leaves its switch off, and revoking it later in
 Android's settings turns it off here too.
 
 A reply that used a signal says so underneath (**Used your location**, **Used your calendar and contacts**). The agent
@@ -435,6 +438,40 @@ still where you live: the phone's location answers "here" and "near me".
 What is sent, and where it goes, is in [Privacy](./privacy.md#phone-signals)
 and [protocol.md](./protocol.md#phone-signals). An agent that does not ask
 for phone info yet says so under the switch.
+
+## Phone actions
+
+Settings → **Vox AI Agent** → **Phone actions** lists things Vox AI may do on
+this phone when you ask (0.43.0, hosted agents). Each is off until you turn it
+on.
+
+- **Calls**: "call Sarah", "call the dentist back". With **Contacts** on, Vox
+  AI looks the number up first; otherwise say the number. Turning it on asks
+  for Android's phone permission: with it, the call starts when you say yes;
+  without it, the dialer opens with the number and you press call.
+- **Texts**: "text Sarah I'm running ten minutes late". When you say yes, your
+  messaging app opens with the message ready, and you send it there. Keys
+  never sends a text by itself, and needs no permission for this.
+- **Calendar events**: "add lunch with Sarah Friday at noon at the deli".
+  Turning it on asks for Android's calendar permission: with it, the event is
+  added to your main calendar when you say yes (an hour long unless you say
+  otherwise, or the whole day); without it, your calendar app opens with the
+  event filled in and you save it.
+- **Directions**: "directions to Huntsville Hospital", "walk me to the
+  library". Directions open in your own maps app straight away, without
+  asking, because nothing happens until you start the trip there. Google Maps
+  starts navigation, Waze does for driving, and other maps apps open the
+  place.
+
+**Calls, texts and events are always asked about first.** The keyboard reads
+out and shows exactly what will happen, in its own words from the request
+("Call Sarah Chen (+1 256 555 0100)?", "Text Sarah: “On my way”?", "Add
+“Lunch with Sarah” to your calendar, Friday 26 December, 12:00?"), and it
+happens only when you say yes or tap yes. A no, or no answer, does nothing.
+Refusing a permission leaves the switch on; the note under it says the app
+will open for you to finish instead. What is sent is in
+[protocol.md](./protocol.md#phone-actions) and
+[Privacy](./privacy.md#phone-actions).
 
 ## Commands on your PC
 

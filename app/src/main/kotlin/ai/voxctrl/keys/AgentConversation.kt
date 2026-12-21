@@ -176,6 +176,9 @@ class AgentConversation(
     /** The local action the agent asked for with the approval now waiting (same request id). */
     private var localAction: AgentEvent.LocalAction? = null
 
+    /** The phone action (call, text, event) the approval that follows asks about (same request id). */
+    private var phoneAction: AgentEvent.PhoneActionRequest? = null
+
     /** What a hosted agent last said about the allowance, shown under replies; blank while there is nothing to say. */
     private var usageNote = ""
 
@@ -422,6 +425,7 @@ class AgentConversation(
         replyOpen = false
         show(AgentUi.Sent(name))
         localAction = null
+        phoneAction = null
         val fieldInfo = textField?.info()
         val backend = prefs.agentBackend(source, TURN_READ_TIMEOUT_MS, fieldInfo)
         val sentences = Speakable.Sentences()
@@ -448,6 +452,7 @@ class AgentConversation(
                             show(AgentUi.Working(name, detail, ""))
                         }
                         is AgentEvent.LocalAction -> localAction = event
+                        is AgentEvent.PhoneActionRequest -> phoneAction = event
                         is AgentEvent.Usage -> usageNote = describeUsage(event.update)
                         is AgentEvent.PhoneUsed -> phoneNote = PhoneContext.usedLine(event.kinds)
                         is AgentEvent.PhoneRequest -> Unit // answered by the hosted agent client itself
@@ -489,6 +494,22 @@ class AgentConversation(
                         }
                         is AgentEvent.Approval -> {
                             approval = event
+                            val asked = phoneAction?.takeIf { it.requestId == event.requestId }
+                            if (asked != null) {
+                                val action = asked.action
+                                if (action == null || !asked.allowed) {
+                                    // Switched off, or not usable: the phone says no without asking.
+                                    answerApproval(false)
+                                    return@post
+                                }
+                                // Asked in the phone's own words, from the request's fields.
+                                quietTurn = -1
+                                hiddenTurn = -1
+                                show(AgentUi.Approval(name, action.headline(), action.question()))
+                                say(app.getString(R.string.agent_asks_to, name, Speakable.of(action.question())))
+                                scheduleDenial(APPROVAL_WAIT_MS)
+                                return@post
+                            }
                             // The agent needs a yes or no: heard and seen, even after the panel was closed.
                             quietTurn = -1
                             hiddenTurn = -1
@@ -735,6 +756,8 @@ class AgentConversation(
         // sends no result.
         val action = localAction?.takeIf { it.requestId == pending.requestId }
         if (action != null) localAction = null
+        val phone = phoneAction?.takeIf { it.requestId == pending.requestId }?.takeIf { it.allowed }?.action
+        if (phone != null) phoneAction = null
         val backend = prefs.agentBackend(source)
         val mine = turn
         controls.execute {
@@ -745,7 +768,19 @@ class AgentConversation(
                 // The turn's own stream reports what happens next.
                 false
             }
-            if (approve && answered && action != null && RemotePc.isPc(action.target)) {
+            if (approve && answered && phone != null) {
+                // Done only now that the yes has reached the agent, and only once.
+                main.post {
+                    if (mine != turn) return@post
+                    val result = PhoneActionRunner.run(app, phone)
+                    controls.execute {
+                        try {
+                            backend.toolResult(run, phone.requestId, result.ok, result.output)
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            } else if (approve && answered && action != null && RemotePc.isPc(action.target)) {
                 // A command for the PC: sent through the account on a thread of its own,
                 // so a Stop press is not held up while the PC answers (up to 40 s).
                 RemoteCommands.send(prefs, action) { ok, output ->
@@ -820,6 +855,7 @@ class AgentConversation(
         replyText = null
         replyOpen = false
         localAction = null
+        phoneAction = null
         usageNote = ""
         phoneNote = ""
         show(AgentUi.Hidden)
