@@ -4,6 +4,7 @@ import ai.voxctrl.keys.core.AccountInfo
 import ai.voxctrl.keys.core.AgentBackend
 import ai.voxctrl.keys.core.BarLayout
 import ai.voxctrl.keys.core.Endpoint
+import ai.voxctrl.keys.core.FieldInfo
 import ai.voxctrl.keys.core.HandsFree
 import ai.voxctrl.keys.core.HostedAgent
 import ai.voxctrl.keys.core.HostedSettings
@@ -221,8 +222,21 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(PHONE_LOCATION, false)
         set(value) = prefs.edit().putBoolean(PHONE_LOCATION, value).apply()
 
+    /** Phone info → Phone's status: Vox AI may ask for battery, network and Do Not Disturb. */
+    var phoneDevice: Boolean
+        get() = prefs.getBoolean(PHONE_DEVICE, false)
+        set(value) = prefs.edit().putBoolean(PHONE_DEVICE, value).apply()
+
+    /** Phone info → App and field type: each turn says which app and kind of field you are typing in. */
+    var phoneField: Boolean
+        get() = prefs.getBoolean(PHONE_FIELD, false)
+        set(value) = prefs.edit().putBoolean(PHONE_FIELD, value).apply()
+
     /** The phone signals switched on in Settings ([PhoneContext.KINDS]). */
-    fun phoneSignalsOn(): Set<String> = if (phoneLocation) setOf(PhoneContext.LOCATION) else emptySet()
+    fun phoneSignalsOn(): Set<String> = buildSet {
+        if (phoneLocation) add(PhoneContext.LOCATION)
+        if (phoneDevice) add(PhoneContext.DEVICE)
+    }
 
     /** Whether the hosted agent last said it is a test service (not end-to-end encrypted). */
     var hostedDevMode: Boolean
@@ -287,7 +301,12 @@ class Prefs(context: Context) {
      * `keys` or `assistant`. Speech for the replies comes from the VoxCtrl
      * server either way ([agentConfig]).
      */
-    fun agentBackend(source: String, readTimeoutMs: Int = ServerClient.READ_TIMEOUT_MS): AgentBackend =
+    fun agentBackend(
+        source: String,
+        readTimeoutMs: Int = ServerClient.READ_TIMEOUT_MS,
+        /** The field being typed into; told to a hosted agent only with App and field type on. */
+        field: FieldInfo? = null,
+    ): AgentBackend =
         if (agentHosted) {
             HostedAgent(
                 ServerClient(
@@ -302,6 +321,7 @@ class Prefs(context: Context) {
                 moreTargets = { RemoteCommands.offered(this) },
                 phoneSignals = { PhoneReader.offered(app, this) },
                 readPhone = { kind -> PhoneReader.read(app, kind) },
+                field = field?.takeIf { phoneField },
             )
         } else {
             ServerAgent(ServerClient(agentConfig(), readTimeoutMs = readTimeoutMs), source)
@@ -671,6 +691,8 @@ class Prefs(context: Context) {
         private const val HOSTED_LOCAL_ACTIONS = "hosted_local_actions"
         private const val HOSTED_PHONE_KINDS = "hosted_phone_kinds"
         private const val PHONE_LOCATION = "phone_location"
+        private const val PHONE_DEVICE = "phone_device"
+        private const val PHONE_FIELD = "phone_field"
         private const val HOSTED_DEV_MODE = "hosted_dev_mode"
         private const val HOSTED_SEALED = "hosted_sealed"
         private const val HOSTED_TRUST_TEST_QUOTE = "hosted_trust_test_attestation"

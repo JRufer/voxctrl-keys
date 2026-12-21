@@ -5,6 +5,7 @@ import ai.voxctrl.keys.core.AudioFeed
 import ai.voxctrl.keys.core.Compatibility
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.Failure
+import ai.voxctrl.keys.core.FieldInfo
 import ai.voxctrl.keys.core.FieldText
 import ai.voxctrl.keys.core.HandsFree
 import ai.voxctrl.keys.core.KeyboardLayout
@@ -481,6 +482,18 @@ class VoxKeyboardService : InputMethodService() {
             val text = extracted.text?.toString() ?: return null
             val end = extracted.selectionEnd.coerceAtMost(text.length)
             return text.codePointCount(0, end)
+        }
+
+        override fun info(): FieldInfo? {
+            val editor = currentInputEditorInfo ?: return null
+            val pkg = editor.packageName ?: return null
+            // Android lets a keyboard see the app it is typing into, so its name can be read.
+            val label = try {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            } catch (e: PackageManager.NameNotFoundException) {
+                null
+            }
+            return FieldInfo.of(pkg, label, editor.inputType, editor.imeOptions)
         }
 
         override fun replace(target: String?, text: String): Boolean {

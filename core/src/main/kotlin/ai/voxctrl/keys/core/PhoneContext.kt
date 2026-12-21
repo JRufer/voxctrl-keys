@@ -11,9 +11,10 @@ import java.util.Locale
  */
 object PhoneContext {
     const val LOCATION = "location"
+    const val DEVICE = "device"
 
     /** Every signal this version can give, in the order they are offered. */
-    val KINDS = listOf(LOCATION)
+    val KINDS = listOf(LOCATION, DEVICE)
 
     /**
      * The signals to offer on a turn: switched on here and known to the
@@ -42,6 +43,7 @@ object PhoneContext {
 
     private fun spoken(kind: String) = when (kind) {
         LOCATION -> "location"
+        DEVICE -> "phone's status"
         else -> kind
     }
 
@@ -94,5 +96,33 @@ data class PhoneLocation(
             } else {
                 null
             }
+    }
+}
+
+/**
+ * The phone's state for the `device` signal: battery, network, Do Not
+ * Disturb. Each part is left out when the phone cannot tell.
+ */
+data class PhoneDevice(
+    /** 0 to 100. */
+    val battery: Int? = null,
+    val charging: Boolean? = null,
+    /** `wifi`, `mobile`, `ethernet` or `offline`. */
+    val network: String? = null,
+    /** Do Not Disturb is on. */
+    val dnd: Boolean? = null,
+) {
+    /** `{"battery":42,"charging":true,"network":"wifi","dnd":false}`. */
+    fun answerJson(): String {
+        val parts = mutableListOf<String>()
+        battery?.takeIf { it in 0..100 }?.let { parts.add("\"battery\":$it") }
+        charging?.let { parts.add("\"charging\":$it") }
+        network?.takeIf { it in NETWORKS }?.let { parts.add("\"network\":\"$it\"") }
+        dnd?.let { parts.add("\"dnd\":$it") }
+        return parts.joinToString(",", "{", "}")
+    }
+
+    companion object {
+        val NETWORKS = setOf("wifi", "mobile", "ethernet", "offline")
     }
 }

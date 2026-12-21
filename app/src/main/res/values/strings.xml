@@ -471,6 +471,10 @@
     <string name="phone_info_intro">Things Vox AI may ask this phone for when a question needs them, and only then. Each is off until you turn it on, and a reply that used one says so underneath.</string>
     <string name="phone_location">Location</string>
     <string name="phone_location_note">Lets Vox AI use your approximate location (about 1 km) when you ask about places nearby, such as \"coffee near me\" or \"the weather here\". It is not stored.</string>
+    <string name="phone_device">Phone\'s status</string>
+    <string name="phone_device_note">Lets Vox AI check your battery level, whether you are on Wi-Fi or mobile data, and whether Do Not Disturb is on, when you ask about them. No permission is needed.</string>
+    <string name="phone_field">App and field type</string>
+    <string name="phone_field_note">Tells Vox AI which app you are typing in and what kind of field it is (a search box, a chat message, an email), with each request from the keyboard, so replies fit. Never the field\'s text, and nothing for a password field.</string>
     <string name="phone_location_refused">Location permission was not given, so this stays off. You can allow it in Android\'s settings for VoxCtrl Keys.</string>
     <string name="phone_location_not_offered">This agent does not ask for phone info yet.</string>
     <string name="remote_commands">Run commands on my PC</string>

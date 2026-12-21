@@ -607,6 +607,13 @@ header (a retry never runs a turn twice) and
 - `locale`, the phone's language and region as a BCP 47 tag such as `en-US`
   (0.40.0). voxagent shows it to the model with the current time and gives
   web search its country.
+- With **Phone info → App and field type** on (0.41.0), keyboard turns end
+  `instructions` with one sentence naming the app and the kind of field
+  (`FieldInfo` in `core`): "The user is typing in Gmail
+  (com.google.android.gm), in a long message, such as an email body; its
+  action key is Send. …". It comes from the field's `EditorInfo` (package,
+  input type, action), never its text, and is left out for password fields
+  and for the assistant sheet, which has no field.
 - `phone_context`, the phone signals the agent may ask for on this turn
   (0.40.0; see [Phone signals](#phone-signals)): only those switched on in
   Settings → Vox AI Agent → **Phone info**, allowed by Android, and listed by
@@ -660,10 +667,11 @@ question needs it, such as its approximate location for "coffee near me"
 (voxagent `phone_context`, design doc Section 8.8). The phone decides what it
 gives:
 
-1. The run lists the signals it offers in `phone_context` (above). Today the
-   only one is `location`, offered when **Phone info → Location** is on, the
-   approximate location permission is granted, and the service's capabilities
-   list it (`"phone_context": ["location"]`, saved after each check).
+1. The run lists the signals it offers in `phone_context` (above):
+   `location`, offered when **Phone info → Location** is on and the
+   approximate location permission is granted, and `device` (0.41.0), offered
+   when **Phone's status** is on. Each only when the service's capabilities
+   list it (`"phone_context": ["location", "device"]`, saved after each check).
 2. The service sends `phone_context.request {request_id, kind}`. There is no
    approval: the switch is the consent.
 3. `HostedAgent` reads the signal on the turn's thread and sends
@@ -679,7 +687,14 @@ gives:
    (`ok: false`) says why in a few words ("Location is turned off on this
    phone"), and the agent asks you instead.
 
-The reply then shows **Used your location** under it. The service keeps the
+5. For `device`, `output` is
+   `{"battery":42,"charging":true,"network":"wifi","dnd":false}`: the
+   battery level, whether it is charging, `wifi`, `mobile`, `ethernet` or
+   `offline`, and whether Do Not Disturb is on. A part the phone cannot tell
+   is left out.
+
+The reply then shows **Used your location** (or **Used your phone's
+status**) under it. The service keeps the
 answer for that run only (it biases search and `weather` for "here") and does
 not store it.
 

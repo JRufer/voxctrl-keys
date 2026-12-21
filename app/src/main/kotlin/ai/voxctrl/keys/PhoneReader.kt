@@ -2,8 +2,10 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.PhoneAnswer
 import ai.voxctrl.keys.core.PhoneContext
+import ai.voxctrl.keys.core.PhoneDevice
 import ai.voxctrl.keys.core.PhoneLocation
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Address
@@ -11,6 +13,9 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
 import android.os.Build
 import android.os.CancellationSignal
 import java.util.Locale
@@ -45,13 +50,39 @@ object PhoneReader {
     fun allowed(context: Context, kind: String): Boolean = when (kind) {
         PhoneContext.LOCATION ->
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        PhoneContext.DEVICE -> true
         else -> false
     }
 
     /** One signal's answer; blocks for up to about 11 seconds. */
     fun read(context: Context, kind: String): PhoneAnswer = when (kind) {
         PhoneContext.LOCATION -> location(context)
+        PhoneContext.DEVICE -> device(context)
         else -> PhoneAnswer.off(kind)
+    }
+
+    /** Battery, network and Do Not Disturb: no permission beyond the network state granted at install. */
+    private fun device(context: Context): PhoneAnswer {
+        val battery = context.getSystemService(BatteryManager::class.java)
+        val level = battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        val charging = battery?.isCharging
+        val network = runCatching {
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+            when {
+                caps == null -> "offline"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                else -> null
+            }
+        }.getOrNull()
+        val dnd = context.getSystemService(NotificationManager::class.java)?.let {
+            it.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+                it.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        }
+        val answer = PhoneDevice(level, charging, network, dnd).answerJson()
+        return if (answer == "{}") PhoneAnswer(false, "the phone could not tell") else PhoneAnswer(true, answer)
     }
 
     private fun location(context: Context): PhoneAnswer {

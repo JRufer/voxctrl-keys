@@ -72,6 +72,7 @@ class HostedAgentTest {
         moreTargets: () -> List<LocalTarget> = { emptyList() },
         phoneSignals: () -> List<String> = { emptyList() },
         readPhone: (String) -> PhoneAnswer = { PhoneAnswer.off(it) },
+        field: FieldInfo? = null,
     ): HostedAgent {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         var streams = 0
@@ -204,6 +205,7 @@ class HostedAgentTest {
             moreTargets = moreTargets,
             phoneSignals = phoneSignals,
             readPhone = readPhone,
+            field = field,
         )
     }
 
@@ -724,6 +726,37 @@ class HostedAgentTest {
         assertEquals("en-US", PhoneContext.localeTag(java.util.Locale.US))
         assertNull(PhoneContext.localeTag(java.util.Locale.ROOT))
         assertEquals("en-US", Json.parseObject(RunsApi.runBody("hi", "s", "i", emptyList(), locale = "en-US"))!!["locale"])
+    }
+
+    @Test
+    fun `the app and field type go with the instructions, never for a password`() {
+        val gmail = FieldInfo.of("com.google.android.gm", "Gmail", 0x1 or 0x50 or 0x20000, 0x4)!!
+        assertEquals(
+            "The user is typing in Gmail (com.google.android.gm), in a long message, such as an email body; " +
+                "its action key is Send. When a reply is meant for the field, fit it to that.",
+            gmail.line(),
+        )
+        assertEquals("a search box", FieldInfo.of("com.android.chrome", null, 0x1, 0x3)!!.kind)
+        assertEquals("a chat message", FieldInfo.of("org.thoughtcrime.securesms", "Signal", 0x1 or 0x40, 0x4)!!.kind)
+        assertEquals("a phone number field", FieldInfo.of("com.android.dialer", "Phone", 0x3, 0)!!.kind)
+        assertNull(FieldInfo.of("com.bank.app", "Bank", 0x1 or 0x80, 0x6))
+        assertNull(FieldInfo.of("com.bank.app", "Bank", 0x2 or 0x10, 0x6))
+        assertNull(FieldInfo.of("bad pkg\n", null, 0x1, 0))
+        assertTrue(FieldInfo.of("com.example", "com.example", 0x1, 0)!!.line().startsWith("The user is typing in com.example, in a one-line"))
+
+        val agent = start(field = gmail)
+        agent.turn("make this nicer", false, TurnDelivery.Speak, emptySet(), null) { true }
+        val body = Json.parseObject(seen.first { it.path == "/v1/runs" }.body)!!
+        assertTrue((body["instructions"] as String).endsWith(gmail.line()))
+    }
+
+    @Test
+    fun `the phone's state leaves as known parts only`() {
+        assertEquals("""{"battery":42,"charging":true,"network":"wifi","dnd":false}""", PhoneDevice(42, true, "wifi", false).answerJson())
+        assertEquals("""{"battery":7}""", PhoneDevice(7, null, "bluetooth", null).answerJson())
+        assertEquals("{}", PhoneDevice(140).answerJson())
+        assertEquals("Used your location and phone's status", PhoneContext.usedLine(setOf("device", "location")))
+        assertEquals(listOf("location", "device"), PhoneContext.offered(setOf("device", "location"), setOf("location", "device")))
     }
 
     @Test
