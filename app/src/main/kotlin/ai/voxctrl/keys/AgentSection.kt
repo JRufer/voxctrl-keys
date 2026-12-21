@@ -30,6 +30,12 @@ import java.util.concurrent.ExecutorService
 /** The location permission asked for by Phone info → Location (SettingsActivity uses 1 and 2). */
 private const val REQUEST_LOCATION = 3
 
+/** The calendar permission asked for by Phone info → Calendar. */
+private const val REQUEST_CALENDAR = 4
+
+/** The contacts permission asked for by Phone info → Contacts. */
+private const val REQUEST_CONTACTS = 5
+
 /**
  * Settings → Vox AI Agent: which agent to talk to (the one behind the VoxCtrl
  * server, or a hosted agent reached directly), how its replies are shown and
@@ -82,6 +88,10 @@ class AgentSection(
     private val phoneLocationNote: TextView = activity.findViewById(R.id.phone_location_note)
     private val phoneDevice: Switch = activity.findViewById(R.id.switch_phone_device)
     private val phoneField: Switch = activity.findViewById(R.id.switch_phone_field)
+    private val phoneCalendar: Switch = activity.findViewById(R.id.switch_phone_calendar)
+    private val phoneCalendarNote: TextView = activity.findViewById(R.id.phone_calendar_note)
+    private val phoneContacts: Switch = activity.findViewById(R.id.switch_phone_contacts)
+    private val phoneContactsNote: TextView = activity.findViewById(R.id.phone_contacts_note)
 
     /** Not signed in as a subscriber: these pages show why, and the rest is off. */
     private val locks = listOf(
@@ -201,6 +211,22 @@ class AgentSection(
         phoneDevice.setOnCheckedChangeListener { _, checked -> prefs.phoneDevice = checked }
         phoneField.isChecked = prefs.phoneField
         phoneField.setOnCheckedChangeListener { _, checked -> prefs.phoneField = checked }
+        phoneCalendar.isChecked = prefs.phoneCalendar && PhoneReader.allowed(activity, PhoneContext.CALENDAR)
+        phoneCalendar.setOnCheckedChangeListener { _, checked ->
+            prefs.phoneCalendar = checked
+            if (checked && !PhoneReader.allowed(activity, PhoneContext.CALENDAR)) {
+                activity.requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), REQUEST_CALENDAR)
+            }
+            render()
+        }
+        phoneContacts.isChecked = prefs.phoneContacts && PhoneReader.allowed(activity, PhoneContext.CONTACTS)
+        phoneContacts.setOnCheckedChangeListener { _, checked ->
+            prefs.phoneContacts = checked
+            if (checked && !PhoneReader.allowed(activity, PhoneContext.CONTACTS)) {
+                activity.requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS)
+            }
+            render()
+        }
         remoteCommands.isChecked = prefs.remoteCommands
         remoteCommands.setOnCheckedChangeListener { _, checked ->
             prefs.remoteCommands = checked
@@ -306,15 +332,29 @@ class AgentSection(
         }
     }
 
-    /** Android's answer to the location permission asked for by the Location switch. True when it was ours. */
+    /** Android's answer to a permission asked for by a Phone info switch. True when it was ours. */
     fun onPermissionResult(requestCode: Int, granted: Boolean): Boolean {
-        if (requestCode != REQUEST_LOCATION) return false
-        if (!granted) {
-            prefs.phoneLocation = false
-            phoneLocation.isChecked = false
-            phoneLocationNote.text = activity.getString(R.string.phone_location_refused)
-        } else {
+        if (requestCode !in setOf(REQUEST_LOCATION, REQUEST_CALENDAR, REQUEST_CONTACTS)) return false
+        if (granted) {
             render()
+            return true
+        }
+        when (requestCode) {
+            REQUEST_LOCATION -> {
+                prefs.phoneLocation = false
+                phoneLocation.isChecked = false
+                phoneLocationNote.text = activity.getString(R.string.phone_location_refused)
+            }
+            REQUEST_CALENDAR -> {
+                prefs.phoneCalendar = false
+                phoneCalendar.isChecked = false
+                phoneCalendarNote.text = activity.getString(R.string.phone_permission_refused, activity.getString(R.string.phone_calendar))
+            }
+            REQUEST_CONTACTS -> {
+                prefs.phoneContacts = false
+                phoneContacts.isChecked = false
+                phoneContactsNote.text = activity.getString(R.string.phone_permission_refused, activity.getString(R.string.phone_contacts))
+            }
         }
         return true
     }
@@ -476,6 +516,23 @@ class AgentSection(
             prefs.phoneLocation = false
             phoneLocation.isChecked = false
         }
+        if (prefs.phoneCalendar && !PhoneReader.allowed(activity, PhoneContext.CALENDAR)) {
+            prefs.phoneCalendar = false
+            phoneCalendar.isChecked = false
+        }
+        if (prefs.phoneContacts && !PhoneReader.allowed(activity, PhoneContext.CONTACTS)) {
+            prefs.phoneContacts = false
+            phoneContacts.isChecked = false
+        }
+        // Known to be there, but its phone info list lacks the signal: an older agent.
+        fun signalNote(note: Int, kind: String) = buildString {
+            append(activity.getString(note))
+            if (name.isNotEmpty() && kind !in prefs.hostedPhoneKinds) {
+                append(' ').append(activity.getString(R.string.phone_signal_not_offered))
+            }
+        }
+        phoneCalendarNote.text = signalNote(R.string.phone_calendar_note, PhoneContext.CALENDAR)
+        phoneContactsNote.text = signalNote(R.string.phone_contacts_note, PhoneContext.CONTACTS)
         phoneLocationNote.text = buildString {
             append(activity.getString(R.string.phone_location_note))
             // Known to be there, but it said nothing about phone info: an older agent.

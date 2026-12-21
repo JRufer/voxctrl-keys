@@ -37,7 +37,7 @@ class HostedAgent(
      */
     private val phoneSignals: () -> List<String> = { emptyList() },
     /** Reads one offered signal on the turn's thread (a location fix may take seconds). */
-    private val readPhone: (String) -> PhoneAnswer = { PhoneAnswer.off(it) },
+    private val readPhone: (String, PhoneQuery) -> PhoneAnswer = { kind, _ -> PhoneAnswer.off(kind) },
     /** The app and kind of field being typed into, when "App and field type" is on; told with each turn. */
     private val field: FieldInfo? = null,
 ) : AgentBackend {
@@ -104,7 +104,7 @@ class HostedAgent(
                             false
                         }
                         is AgentEvent.PhoneRequest -> {
-                            val answer = PhoneContext.answer(event.kind, offered, readPhone)
+                            val answer = PhoneContext.answer(event.kind, event.query, offered, readPhone)
                             try {
                                 client.runToolResult(runId, event.requestId, answer.ok, answer.output)
                             } catch (e: ServerException) {
@@ -495,7 +495,7 @@ object RunsApi {
             }
             "phone_context.request" -> {
                 val id = field("request_id").takeIf { it.isNotEmpty() } ?: return null
-                AgentEvent.PhoneRequest(id, field("kind"))
+                AgentEvent.PhoneRequest(id, field("kind"), PhoneQuery.of(event["query"]))
             }
             "usage.updated" -> AgentEvent.Usage(UsageUpdate.parse(event))
             "run.completed" -> AgentEvent.Done(

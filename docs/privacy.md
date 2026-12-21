@@ -163,6 +163,20 @@ chat message, an email body). It is part of the request's instructions, so
 the service keeps it only as long as it keeps the request. The field's text is
 never part of it, and nothing is sent for a password field.
 
+With **Phone info → Calendar** on (0.42.0), Vox AI may ask for the events in
+a range of up to seven days: each event's title, start and end, whether it
+is all day, and its place, at most 30 events. Attendees, notes, reminders and
+which account a calendar belongs to are never read. The service does not
+store the answer, and because event titles can come from other people, a
+request that read the calendar needs your yes before it saves anything to
+memory.
+
+With **Phone info → Contacts** on (0.42.0), Vox AI may ask for the contacts
+matching a name it was given: at most five, each with its name, numbers and
+email addresses and their labels. The phone never sends the address book,
+and the service does not store the answer. The name looked up is sent to the
+service, but its record of the request says only "checking your contacts".
+
 Every turn also carries the phone's language and region (`locale`, such as
 `en-US`), so replies and search results fit where you are; it has no switch,
 and says less than the time zone already sent.
@@ -305,6 +319,8 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (Android 12 only) | So a reminder goes off on time rather than minutes late. Granted at install |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Only while the phone-assistant sheet is listening (0.35.1): without a microphone service Android gives the sheet silence when no keyboard is up. It stops when the sheet stops listening (see [The phone assistant](./assistant.md#the-microphone)). Granted at install |
 | `ACCESS_COARSE_LOCATION` | Only with **Phone info → Location** on (0.40.0): the phone's approximate location, read when Vox AI asks for it to answer a question, while the keyboard or assistant sheet is open. Asked for when you turn the switch on. No precise or background location is requested |
+| `READ_CALENDAR` | Only with **Phone info → Calendar** on (0.42.0): the events in the range Vox AI asks for, read when a question needs them. Asked for when you turn the switch on. Nothing is written |
+| `READ_CONTACTS` | Only with **Phone info → Contacts** on (0.42.0): the contacts matching a name Vox AI asks for. Asked for when you turn the switch on. Nothing is written |
 | `ACCESS_NETWORK_STATE` | Only for **Phone info → Phone's status** (0.41.0): whether the phone is on Wi-Fi, mobile data or offline. Granted at install |
 | `RECEIVE_BOOT_COMPLETED` | Alarms do not survive a restart: after one, the app fetches the agent's reminders and sets their alarms again. Nothing else runs at boot |
 

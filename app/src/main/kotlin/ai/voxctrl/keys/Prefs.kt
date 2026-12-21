@@ -232,10 +232,22 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(PHONE_FIELD, false)
         set(value) = prefs.edit().putBoolean(PHONE_FIELD, value).apply()
 
+    /** Phone info → Calendar: Vox AI may read the events in a range of up to a week. */
+    var phoneCalendar: Boolean
+        get() = prefs.getBoolean(PHONE_CALENDAR, false)
+        set(value) = prefs.edit().putBoolean(PHONE_CALENDAR, value).apply()
+
+    /** Phone info → Contacts: Vox AI may look up a named contact's numbers and email addresses. */
+    var phoneContacts: Boolean
+        get() = prefs.getBoolean(PHONE_CONTACTS, false)
+        set(value) = prefs.edit().putBoolean(PHONE_CONTACTS, value).apply()
+
     /** The phone signals switched on in Settings ([PhoneContext.KINDS]). */
     fun phoneSignalsOn(): Set<String> = buildSet {
         if (phoneLocation) add(PhoneContext.LOCATION)
         if (phoneDevice) add(PhoneContext.DEVICE)
+        if (phoneCalendar) add(PhoneContext.CALENDAR)
+        if (phoneContacts) add(PhoneContext.CONTACTS)
     }
 
     /** Whether the hosted agent last said it is a test service (not end-to-end encrypted). */
@@ -320,7 +332,7 @@ class Prefs(context: Context) {
                 hostedLocalActions,
                 moreTargets = { RemoteCommands.offered(this) },
                 phoneSignals = { PhoneReader.offered(app, this) },
-                readPhone = { kind -> PhoneReader.read(app, kind) },
+                readPhone = { kind, query -> PhoneReader.read(app, kind, query) },
                 field = field?.takeIf { phoneField },
             )
         } else {
@@ -693,6 +705,8 @@ class Prefs(context: Context) {
         private const val PHONE_LOCATION = "phone_location"
         private const val PHONE_DEVICE = "phone_device"
         private const val PHONE_FIELD = "phone_field"
+        private const val PHONE_CALENDAR = "phone_calendar"
+        private const val PHONE_CONTACTS = "phone_contacts"
         private const val HOSTED_DEV_MODE = "hosted_dev_mode"
         private const val HOSTED_SEALED = "hosted_sealed"
         private const val HOSTED_TRUST_TEST_QUOTE = "hosted_trust_test_attestation"

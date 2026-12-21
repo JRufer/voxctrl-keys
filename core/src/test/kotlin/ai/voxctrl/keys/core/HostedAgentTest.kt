@@ -71,7 +71,7 @@ class HostedAgentTest {
         status: String = """{"object":"voxctrl.run","run_id":"r_abc-1","status":"completed","output":"From status."}""",
         moreTargets: () -> List<LocalTarget> = { emptyList() },
         phoneSignals: () -> List<String> = { emptyList() },
-        readPhone: (String) -> PhoneAnswer = { PhoneAnswer.off(it) },
+        readPhone: (String, PhoneQuery) -> PhoneAnswer = { kind, _ -> PhoneAnswer.off(kind) },
         field: FieldInfo? = null,
     ): HostedAgent {
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -669,7 +669,7 @@ class HostedAgentTest {
                 )
             },
             phoneSignals = { listOf(PhoneContext.LOCATION) },
-            readPhone = { PhoneAnswer(true, PhoneLocation(34.73041, -86.58612, "Huntsville", "Alabama", "us").answerJson()) },
+            readPhone = { _, _ -> PhoneAnswer(true, PhoneLocation(34.73041, -86.58612, "Huntsville", "Alabama", "us").answerJson()) },
         )
         val events = mutableListOf<AgentEvent>()
         val done = agent.turn("coffee near me", false, TurnDelivery.Speak, emptySet(), null) { events.add(it); true }
@@ -697,6 +697,101 @@ class HostedAgentTest {
     }
 
     @Test
+    fun `a calendar request carries its range to the reader`() {
+        var asked: PhoneQuery? = null
+        val agent = start(
+            events = { ex, _ ->
+                ex.reply(
+                    200,
+                    sse(
+                        """{"event":"run.started","run_id":"r_abc-1","conversation_new":true}""",
+                        """{"event":"phone_context.request","request_id":"pc_1","kind":"calendar","query":{"date":"2026-12-22","days":30}}""",
+                        """{"event":"phone_context.request","request_id":"pc_2","kind":"contacts","query":{"name":"Sarah"}}""",
+                        """{"event":"run.completed","output":"You have the dentist at 9:30."}""",
+                    ),
+                    "text/event-stream",
+                )
+            },
+            phoneSignals = { listOf(PhoneContext.CALENDAR, PhoneContext.CONTACTS) },
+            readPhone = { kind, query ->
+                if (kind == PhoneContext.CALENDAR) asked = query
+                PhoneAnswer(true, if (kind == PhoneContext.CALENDAR) "{\"events\":[]}" else "{\"contacts\":[]}")
+            },
+        )
+        val events = mutableListOf<AgentEvent>()
+        agent.turn("what's on tomorrow", false, TurnDelivery.Speak, emptySet(), null) { events.add(it); true }
+        assertEquals(PhoneQuery("2026-12-22", 7, null), asked)
+        assertEquals(2, seen.count { it.path.endsWith("/tool_result") })
+        assertEquals(setOf("calendar", "contacts"), events.filterIsInstance<AgentEvent.PhoneUsed>().last().kinds)
+        assertEquals("Used your calendar and contacts", PhoneContext.usedLine(setOf("contacts", "calendar")))
+    }
+
+    @Test
+    fun `a calendar range starts at local midnight and is at most a week`() {
+        val zone = java.time.ZoneId.of("America/Chicago")
+        val today = java.time.LocalDate.of(2026, 12, 21)
+        val (start, end) = PhoneQuery("2026-12-22", 2).range(zone, today)
+        assertEquals(java.time.ZonedDateTime.of(2026, 12, 22, 0, 0, 0, 0, zone).toInstant().toEpochMilli(), start)
+        assertEquals(2 * 24 * 3600_000L, end - start)
+        val (s2, e2) = PhoneQuery("Friday", 99).range(zone, today)
+        assertEquals(java.time.ZonedDateTime.of(2026, 12, 21, 0, 0, 0, 0, zone).toInstant().toEpochMilli(), s2)
+        assertEquals(7 * 24 * 3600_000L, e2 - s2)
+        assertEquals(PhoneQuery(), PhoneQuery.of(null))
+        assertEquals("Sarah", PhoneQuery(name = "  Sarah ").lookupName())
+        assertNull(PhoneQuery(name = " ").lookupName())
+    }
+
+    @Test
+    fun `calendar answers are local times with no attendees and fit the size limit`() {
+        val zone = java.time.ZoneId.of("America/Chicago")
+        fun at(h: Int, m: Int = 0) = java.time.ZonedDateTime.of(2026, 12, 22, h, m, 0, 0, zone).toInstant().toEpochMilli()
+        val dayUtc = java.time.LocalDate.of(2026, 12, 25).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val json = PhoneCalendar.answerJson(
+            listOf(
+                PhoneEvent("Holiday", dayUtc, dayUtc + 24 * 3600_000L, true, null),
+                PhoneEvent(" Dentist ", at(9, 30), at(10, 15), false, "Main St"),
+            ),
+            zone,
+        )
+        assertEquals(
+            """{"events":[{"title":"Dentist","start":"2026-12-22T09:30","end":"2026-12-22T10:15","location":"Main St"},""" +
+                """{"title":"Holiday","start":"2026-12-25","end":"2026-12-25","all_day":true}]}""",
+            json,
+        )
+        val many = (0 until 40).map { PhoneEvent("x".repeat(200), at(8), at(9), false, "y".repeat(200)) }
+        val big = PhoneCalendar.answerJson(many, zone)
+        assertTrue("${big.length}", big.toByteArray().size <= PhoneContext.MAX_ANSWER_BYTES)
+        val parsed = Json.parseObject(big)!!
+        assertEquals(true, parsed["more"])
+        assertTrue((parsed["events"] as List<*>).size < PhoneCalendar.MAX_EVENTS)
+    }
+
+    @Test
+    fun `contacts answers hold at most five matches with labelled values`() {
+        val json = PhoneContacts.answerJson(
+            listOf(
+                PhoneContact(
+                    "Sarah Lee",
+                    phones = listOf(Labelled("Mobile", "+1 256 555 0100"), Labelled(null, "+1 256 555 0100"), Labelled("Work", " ")),
+                    emails = listOf(Labelled(null, "sarah@example.com")),
+                ),
+                PhoneContact(" "),
+            ) + (1..10).map { PhoneContact("Sarah $it") },
+        )
+        val contacts = Json.parseObject(json)!!["contacts"] as List<*>
+        assertEquals(PhoneContacts.MAX_CONTACTS, contacts.size)
+        assertEquals(
+            mapOf(
+                "name" to "Sarah Lee",
+                "phones" to listOf(mapOf("label" to "Mobile", "value" to "+1 256 555 0100")),
+                "emails" to listOf(mapOf("value" to "sarah@example.com")),
+            ),
+            contacts[0],
+        )
+        assertEquals("Sarah 1", (contacts[1] as Map<*, *>)["name"])
+    }
+
+    @Test
     fun `phone signals are offered only when switched on and known to the service`() {
         assertEquals(listOf("location"), PhoneContext.offered(setOf("location", "calendar"), setOf("location")))
         assertEquals(emptyList<String>(), PhoneContext.offered(setOf("location"), emptySet()))
@@ -720,7 +815,7 @@ class HostedAgentTest {
             java.util.Locale.setDefault(before)
         }
         assertNull(PhoneLocation.of(91.0, 0.0, null, null, null))
-        assertEquals(PhoneAnswer(false, "could not read it on this phone"), PhoneContext.answer("location", listOf("location")) { error("no fix") })
+        assertEquals(PhoneAnswer(false, "could not read it on this phone"), PhoneContext.answer("location", PhoneQuery(), listOf("location")) { _, _ -> error("no fix") })
         assertEquals("Used your location", PhoneContext.usedLine(setOf("location")))
         assertEquals("", PhoneContext.usedLine(emptySet()))
         assertEquals("en-US", PhoneContext.localeTag(java.util.Locale.US))
