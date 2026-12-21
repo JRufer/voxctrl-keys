@@ -377,6 +377,9 @@ Settings → **Vox AI Agent** (locked unless you are signed in as a subscriber, 
 | Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
 | Reply window (seconds) | 15 | 0 turns the reply window off |
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
+| Phone info → App and field type | Off | Shown for a hosted agent. On, each keyboard request says which app and kind of field you are typing in: see [Phone info](#phone-info) |
+| Phone info → Phone's status | Off | Shown for a hosted agent. On, Vox AI may check battery, network and Do Not Disturb: see [Phone info](#phone-info) |
+| Phone info → Location | Off | Shown for a hosted agent. On, Vox AI may ask for the phone's approximate location when you ask about places nearby: see [Phone info](#phone-info) |
 | Devices | — | A hosted agent's end-to-end data key on this phone and your others: see [Devices](#devices). Shown for a hosted agent with end-to-end encryption |
 | soul.md | The agent's own | How the agent sounds: see [soul.md](#soulmd). Shown once the agent answers |
 | Skills | The agent's own | What you have taught the agent: see [Skills](#skills). Shown once the agent answers |
@@ -385,6 +388,37 @@ Settings → **Vox AI Agent** (locked unless you are signed in as a subscriber, 
 
 The status line above them says whether there is an agent and what it is
 called.
+
+## Phone info
+
+Settings → **Vox AI Agent** → **Phone info** lists things Vox AI may ask this
+phone for when a question needs them, and only then (0.40.0, hosted agents).
+Each is off until you turn it on.
+
+- **Location**: your approximate location, about 1 km, for questions such as
+  "coffee near me", "what's open around here" or "what's the weather here".
+  Turning it on asks for Android's approximate location permission; refusing
+  it leaves the switch off, and revoking it later in Android's settings turns
+  it off here too. The phone reads it only while the agent waits for it, with
+  the keyboard or the assistant sheet open.
+
+- **Phone's status** (0.41.0): your battery level and whether it is
+  charging, whether you are on Wi-Fi, mobile data or offline, and whether Do
+  Not Disturb is on, for questions such as "how much battery do I have?". No
+  permission is needed.
+- **App and field type** (0.41.0): with each request from the keyboard, which
+  app you are typing in and what kind of field it is (a search box, a chat
+  message, an email body), so a reply meant for the field fits it. Never the
+  field's text, and nothing for a password field. Unlike the others it goes
+  with every keyboard request while on, because the agent cannot know to ask
+  for it. The assistant sheet has no field, so it sends nothing.
+
+A reply that used Location or Phone's status says so underneath (**Used your location**). The agent
+asks only when the question needs it, and a saved home in your memory is
+still where you live: the phone's location answers "here" and "near me".
+What is sent, and where it goes, is in [Privacy](./privacy.md#phone-signals)
+and [protocol.md](./protocol.md#phone-signals). An agent that does not ask
+for phone info yet says so under the switch.
 
 ## Commands on your PC
 
@@ -451,7 +485,10 @@ service stores the data key only wrapped to each device's key.
   is made again when the agent is opened.
 - **Recovery code.** **Make a recovery code** shows a 26-character code once.
   On a new phone with no other device at hand, **Use recovery code** there
-  gives it the key. Making a new one replaces the old one.
+  gives it the key, and the soul.md, memory and skills on this page are read
+  again with it. Making a new one replaces the old one. Only what the agent
+  keeps comes back this way; the keyboard's own switches and preferences
+  are kept on each phone and are not stored with the agent.
 
 Lose every device and the recovery code, and the data can't be opened again.
 Clearing the app's data or the Keystore losing its key counts as a new device.

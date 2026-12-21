@@ -31,6 +31,15 @@ class HostedAgent(
      * account's PC's ([RemotePc]) while "Run commands on my PC" is on.
      */
     private val moreTargets: () -> List<LocalTarget> = { emptyList() },
+    /**
+     * Phone signals to offer on each turn ([PhoneContext.offered]): the ones
+     * switched on here that the service said it understands.
+     */
+    private val phoneSignals: () -> List<String> = { emptyList() },
+    /** Reads one offered signal on the turn's thread (a location fix may take seconds). */
+    private val readPhone: (String) -> PhoneAnswer = { PhoneAnswer.off(it) },
+    /** The app and kind of field being typed into, when "App and field type" is on; told with each turn. */
+    private val field: FieldInfo? = null,
 ) : AgentBackend {
 
     override fun status(): AgentStatus {
@@ -62,10 +71,12 @@ class HostedAgent(
     ): AgentEvent.Done {
         val (sessionId, fresh) = sessions.forTurn(newConversation)
         val (composed, plain) = HostedPrompt.compose(input, delivery, fieldAccess, context)
-        val instructions = HostedPrompt.named(name, plain)
+        val instructions = HostedPrompt.named(name, plain).let { base -> field?.let { "$base\n\n${it.line()}" } ?: base }
         val targets = if (localActions) (localTargets + moreTargets()).distinctBy { it.name }.take(MAX_TARGETS) else emptyList()
+        val offered = phoneSignals()
+        val body = RunsApi.runBody(composed, sessionId, instructions, targets, phoneContext = offered)
         val runId = try {
-            client.runCreate(RunsApi.runBody(composed, sessionId, instructions, targets), RunsApi.newIdempotencyKey())
+            client.runCreate(body, RunsApi.newIdempotencyKey())
         } catch (e: ServerException) {
             if (e.failure == Failure.UNAUTHORIZED) throw keyRefused(e)
             throw e
@@ -73,6 +84,7 @@ class HostedAgent(
         if (!onEvent(AgentEvent.Started(runId, fresh))) return finish(stopped())
 
         val text = StringBuilder()
+        val used = linkedSetOf<String>()
         var lastSeq: Long? = null
         var done: AgentEvent.Done? = null
         var listening = true
@@ -90,6 +102,19 @@ class HostedAgent(
                         is AgentEvent.Done -> {
                             done = event
                             false
+                        }
+                        is AgentEvent.PhoneRequest -> {
+                            val answer = PhoneContext.answer(event.kind, offered, readPhone)
+                            try {
+                                client.runToolResult(runId, event.requestId, answer.ok, answer.output)
+                            } catch (e: ServerException) {
+                                // The run gives up waiting and the agent asks instead.
+                            }
+                            if (answer.ok && used.add(event.kind)) {
+                                onEvent(AgentEvent.PhoneUsed(used.toSet())).also { listening = it }
+                            } else {
+                                true
+                            }
                         }
                         else -> onEvent(event).also { listening = it }
                     }
@@ -248,6 +273,8 @@ data class HostedCapabilities(
     /** It offers end-to-end encrypted sessions (`/v2`). */
     val sealedTransport: Boolean,
     val localActions: Boolean,
+    /** Phone signals it can ask for (`features.phone_context`, such as `location`). */
+    val phoneContext: Set<String> = emptySet(),
     /** This phone's calls to it go through an encrypted session ([SealedSession]). */
     val sealed: Boolean = false,
     /** Its hardware attestation was checked. False until voxagent M7: test quotes prove the session, not the machine. */
@@ -266,6 +293,7 @@ data class HostedCapabilities(
                 privacyMode = fields["privacy_mode"] as? String,
                 sealedTransport = on("sealed_transport"),
                 localActions = on("local_actions"),
+                phoneContext = (features["phone_context"] as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
             )
         }
     }
@@ -381,12 +409,22 @@ object RunsApi {
         targets: List<LocalTarget>,
         /** The phone's time zone, so the agent is told the time where the person is. */
         clock: Clock = Clock.local(),
+        /** The phone's language and region (`en-US`): reply language, units, search country. */
+        locale: String? = PhoneContext.localeTag(),
+        /** Phone signals the agent may ask for on this turn ([PhoneContext.offered]). */
+        phoneContext: List<String> = emptyList(),
     ): String {
         val body = StringBuilder()
         body.append("{\"input\":").append(Json.quote(input))
         body.append(",\"session_id\":").append(Json.quote(sessionId))
         body.append(",\"instructions\":").append(Json.quote(instructions))
         body.append(clock.jsonFields())
+        if (locale != null) body.append(",\"locale\":").append(Json.quote(locale))
+        if (phoneContext.isNotEmpty()) {
+            body.append(",\"phone_context\":[")
+            body.append(phoneContext.joinToString(",") { Json.quote(it) })
+            body.append(']')
+        }
         if (targets.isNotEmpty()) {
             body.append(",\"local_targets\":[")
             targets.forEachIndexed { i, t ->
@@ -454,6 +492,10 @@ object RunsApi {
             "local_action.request" -> {
                 val id = field("request_id").takeIf { it.isNotEmpty() } ?: return null
                 AgentEvent.LocalAction(id, field("target"), field("text"))
+            }
+            "phone_context.request" -> {
+                val id = field("request_id").takeIf { it.isNotEmpty() } ?: return null
+                AgentEvent.PhoneRequest(id, field("kind"))
             }
             "usage.updated" -> AgentEvent.Usage(UsageUpdate.parse(event))
             "run.completed" -> AgentEvent.Done(

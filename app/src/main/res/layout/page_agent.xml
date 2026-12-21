@@ -132,6 +132,26 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Phone info: signals Vox AI may ask this phone for when a question needs them, each off by
+         default (docs/agent.md, "Phone info"). Shown only for a hosted agent. -->
+    <LinearLayout
+        android:id="@+id/phone_info_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <TextView style="@style/SettingsHeading" android:text="@string/phone_info_heading" />
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+            <TextView style="@style/SettingsBody" android:text="@string/phone_info_intro" />
+            <Switch android:id="@+id/switch_phone_location" style="@style/SettingsSwitch" android:text="@string/phone_location" />
+            <TextView android:id="@+id/phone_location_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+            <Switch android:id="@+id/switch_phone_device" style="@style/SettingsSwitch" android:text="@string/phone_device" />
+            <TextView style="@style/SettingsBody" android:text="@string/phone_device_note" />
+            <Switch android:id="@+id/switch_phone_field" style="@style/SettingsSwitch" android:text="@string/phone_field" />
+            <TextView style="@style/SettingsBody" android:text="@string/phone_field_note" />
+        </LinearLayout>
+    </LinearLayout>
+
     <!-- Devices: the hosted agent's end-to-end data key on each device (recovery code, approving a
          new device). Shown only for a hosted agent that keeps a data key on this phone. -->
     <LinearLayout

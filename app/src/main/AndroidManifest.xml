@@ -34,7 +34,18 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
+    <!--
+      Only when the user turns on Settings → Vox AI Agent → Phone info → Location:
+      the phone's approximate location (about 1 km), read only when Vox AI asks
+      for it to answer a question such as "coffee near me", and only while the
+      keyboard or the assistant sheet is open (docs/privacy.md, "Phone signals").
+    -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Only for Phone info → Phone's status: whether the phone is on Wi-Fi, mobile data or offline. Granted at install. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
 
     <!--
       allowBackup=false and the extraction rules keep the server address and

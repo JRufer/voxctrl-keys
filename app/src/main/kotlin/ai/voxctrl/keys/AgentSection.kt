@@ -4,9 +4,11 @@ import ai.voxctrl.keys.core.AgentBackend
 import ai.voxctrl.keys.core.AgentStatus
 import ai.voxctrl.keys.core.Endpoint
 import ai.voxctrl.keys.core.HostedCheck
+import ai.voxctrl.keys.core.PhoneContext
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.SetupLink
 import ai.voxctrl.keys.core.UsageMeter
+import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
@@ -24,6 +26,9 @@ import android.widget.Switch
 import android.widget.TextView
 import java.text.NumberFormat
 import java.util.concurrent.ExecutorService
+
+/** The location permission asked for by Phone info → Location (SettingsActivity uses 1 and 2). */
+private const val REQUEST_LOCATION = 3
 
 /**
  * Settings → Vox AI Agent: which agent to talk to (the one behind the VoxCtrl
@@ -72,6 +77,11 @@ class AgentSection(
     private val remoteCommands: Switch = activity.findViewById(R.id.switch_remote_commands)
     private val hostedConnection: View = activity.findViewById(R.id.hosted_connection)
     private val hostedOwnChecks: View = activity.findViewById(R.id.hosted_own_checks)
+    private val phoneCard: View = activity.findViewById(R.id.phone_info_card)
+    private val phoneLocation: Switch = activity.findViewById(R.id.switch_phone_location)
+    private val phoneLocationNote: TextView = activity.findViewById(R.id.phone_location_note)
+    private val phoneDevice: Switch = activity.findViewById(R.id.switch_phone_device)
+    private val phoneField: Switch = activity.findViewById(R.id.switch_phone_field)
 
     /** Not signed in as a subscriber: these pages show why, and the rest is off. */
     private val locks = listOf(
@@ -96,7 +106,7 @@ class AgentSection(
     private val soul = SoulSection(activity, prefs, network)
 
     /** Devices: the hosted agent's data key on this phone and the user's others. */
-    private val devices = DevicesSection(activity, network)
+    private val devices = DevicesSection(activity, network) { refresh() }
 
     /** The skills list and editor, filled from the agent once it answers. */
     private val skills = SkillsSection(activity, prefs, network)
@@ -178,6 +188,19 @@ class AgentSection(
             }
             saveAndTest()
         }
+        // On only with Android's permission: revoking it there turns it off here.
+        phoneLocation.isChecked = prefs.phoneLocation && PhoneReader.allowed(activity, PhoneContext.LOCATION)
+        phoneLocation.setOnCheckedChangeListener { _, checked ->
+            prefs.phoneLocation = checked
+            if (checked && !PhoneReader.allowed(activity, PhoneContext.LOCATION)) {
+                activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQUEST_LOCATION)
+            }
+            render()
+        }
+        phoneDevice.isChecked = prefs.phoneDevice
+        phoneDevice.setOnCheckedChangeListener { _, checked -> prefs.phoneDevice = checked }
+        phoneField.isChecked = prefs.phoneField
+        phoneField.setOnCheckedChangeListener { _, checked -> prefs.phoneField = checked }
         remoteCommands.isChecked = prefs.remoteCommands
         remoteCommands.setOnCheckedChangeListener { _, checked ->
             prefs.remoteCommands = checked
@@ -281,6 +304,19 @@ class AgentSection(
         } catch (_: Exception) {
             // The screen is closing.
         }
+    }
+
+    /** Android's answer to the location permission asked for by the Location switch. True when it was ours. */
+    fun onPermissionResult(requestCode: Int, granted: Boolean): Boolean {
+        if (requestCode != REQUEST_LOCATION) return false
+        if (!granted) {
+            prefs.phoneLocation = false
+            phoneLocation.isChecked = false
+            phoneLocationNote.text = activity.getString(R.string.phone_location_refused)
+        } else {
+            render()
+        }
+        return true
     }
 
     /** A file chosen for the soul.md or a backup (the platform's activity results). True when it was ours. */
@@ -435,6 +471,18 @@ class AgentSection(
         hostedOwnChecks.visibility = if (managed) View.GONE else View.VISIBLE
         accountNote.visibility = if (managed) View.VISIBLE else View.GONE
         remoteGroup.visibility = if (managed && prefs.signedIn) View.VISIBLE else View.GONE
+        phoneCard.visibility = if (hosted) View.VISIBLE else View.GONE
+        if (prefs.phoneLocation && !PhoneReader.allowed(activity, PhoneContext.LOCATION)) {
+            prefs.phoneLocation = false
+            phoneLocation.isChecked = false
+        }
+        phoneLocationNote.text = buildString {
+            append(activity.getString(R.string.phone_location_note))
+            // Known to be there, but it said nothing about phone info: an older agent.
+            if (name.isNotEmpty() && PhoneContext.LOCATION !in prefs.hostedPhoneKinds) {
+                append(' ').append(activity.getString(R.string.phone_location_not_offered))
+            }
+        }
         if (managed) {
             accountNote.text = activity.getString(R.string.account_managed_agent, Endpoint.displayName(prefs.accountServer))
         }

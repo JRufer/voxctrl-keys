@@ -133,6 +133,40 @@ requests go sealed.
 No content keys leave the phone: the session releases none, because the phone
 does not hold any yet.
 
+### Phone signals
+
+With **Phone info → Location** on (0.40.0, off by default), Vox AI may ask
+the phone where it is when a question needs it. The phone then sends the
+hosted agent, and nothing else:
+
+- the latitude and longitude rounded to two decimals (about 1 km);
+- the city, region and two-letter country, when Android's geocoder can name
+  them. On most phones that geocoder is a Google service, which is asked with
+  the same rounded coordinates, never the exact fix.
+
+The agent's service uses the answer for that one request: it passes the
+rounded coordinates, city and country to its web search provider and the
+coordinates to its weather provider, with no account or user id, and does not
+store it. The model reads it, as it reads everything you ask. What the reply
+says ("the café on Main Street") is kept with the conversation like any reply.
+A reply that used your location says **Used your location** underneath.
+
+With **Phone info → Phone's status** on (0.41.0), Vox AI may ask for the
+battery level, whether it is charging, the kind of network (Wi-Fi, mobile,
+wired or offline) and whether Do Not Disturb is on. Nothing else about the
+phone, such as its name, carrier or network name, is sent.
+
+With **Phone info → App and field type** on (0.41.0), every request from the
+keyboard names the app you are typing in (its package, such as
+`com.google.android.gm`, and its name) and the kind of field (a search box, a
+chat message, an email body). It is part of the request's instructions, so
+the service keeps it only as long as it keeps the request. The field's text is
+never part of it, and nothing is sent for a password field.
+
+Every turn also carries the phone's language and region (`locale`, such as
+`en-US`), so replies and search results fit where you are; it has no switch,
+and says less than the time zone already sent.
+
 **GitHub** hears from the app only for updates: one request to
 `api.github.com` per check, and the download when you press Install. See
 [Updates](./updates.md#what-github-sees).
@@ -270,10 +304,12 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | `POST_NOTIFICATIONS` | Reminders and timers you asked the agent to set (0.21.0). Asked for once, on Android 13 and later, the first time the settings open with the agent on |
 | `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (Android 12 only) | So a reminder goes off on time rather than minutes late. Granted at install |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Only while the phone-assistant sheet is listening (0.35.1): without a microphone service Android gives the sheet silence when no keyboard is up. It stops when the sheet stops listening (see [The phone assistant](./assistant.md#the-microphone)). Granted at install |
+| `ACCESS_COARSE_LOCATION` | Only with **Phone info → Location** on (0.40.0): the phone's approximate location, read when Vox AI asks for it to answer a question, while the keyboard or assistant sheet is open. Asked for when you turn the switch on. No precise or background location is requested |
+| `ACCESS_NETWORK_STATE` | Only for **Phone info → Phone's status** (0.41.0): whether the phone is on Wi-Fi, mobile data or offline. Granted at install |
 | `RECEIVE_BOOT_COMPLETED` | Alarms do not survive a restart: after one, the app fetches the agent's reminders and sets their alarms again. Nothing else runs at boot |
 
-That is the whole list. There is no storage, contacts or location
-permission. Besides the keyboard itself, which Android runs only while
+That is the whole list. There is no storage or contacts permission, and
+location is approximate and only with its switch on. Besides the keyboard itself, which Android runs only while
 it is the selected keyboard, the app has the phone-assistant services, which
 are switched off until you turn on **Use as phone assistant** and run only
 while its sheet is open.

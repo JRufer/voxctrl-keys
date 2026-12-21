@@ -4,9 +4,11 @@ import ai.voxctrl.keys.core.AccountRules
 import ai.voxctrl.keys.core.AgentCommand
 import ai.voxctrl.keys.core.AgentEvent
 import ai.voxctrl.keys.core.FieldContext
+import ai.voxctrl.keys.core.FieldInfo
 import ai.voxctrl.keys.core.FieldCommand
 import ai.voxctrl.keys.core.FieldMarker
 import ai.voxctrl.keys.core.FieldText
+import ai.voxctrl.keys.core.PhoneContext
 import ai.voxctrl.keys.core.RemotePc
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.Speakable
@@ -74,6 +76,9 @@ interface FieldAccess {
 
     /** Puts [text] in place of the last [target] in the field, or of all of it when [target] is null. */
     fun replace(target: String?, text: String): Boolean
+
+    /** The app and kind of field, never its text; null for a password field or when unknown. */
+    fun info(): FieldInfo? = null
 }
 
 /**
@@ -175,7 +180,10 @@ class AgentConversation(
     private var usageNote = ""
 
     /** Under a reply: why it is not heard, or else how much of the allowance is left. */
-    private fun note() = speechProblem.ifBlank { usageNote }
+    /** "Used your location" when the turn used phone signals (docs/agent.md, "Phone info"). */
+    private var phoneNote = ""
+
+    private fun note() = speechProblem.ifBlank { listOf(phoneNote, usageNote).filter { it.isNotBlank() }.joinToString(" · ") }
 
     private fun show(next: AgentUi) {
         // A closed panel stays closed while its turn finishes; an approval
@@ -405,6 +413,7 @@ class AgentConversation(
         }
         var markedReply = false
         speechProblem = ""
+        phoneNote = ""
         runId = null
         approval = null
         pendingRewrite = null
@@ -413,7 +422,8 @@ class AgentConversation(
         replyOpen = false
         show(AgentUi.Sent(name))
         localAction = null
-        val backend = prefs.agentBackend(source, TURN_READ_TIMEOUT_MS)
+        val fieldInfo = textField?.info()
+        val backend = prefs.agentBackend(source, TURN_READ_TIMEOUT_MS, fieldInfo)
         val sentences = Speakable.Sentences()
         val shown = StringBuilder()
         turns.execute {
@@ -439,6 +449,8 @@ class AgentConversation(
                         }
                         is AgentEvent.LocalAction -> localAction = event
                         is AgentEvent.Usage -> usageNote = describeUsage(event.update)
+                        is AgentEvent.PhoneUsed -> phoneNote = PhoneContext.usedLine(event.kinds)
+                        is AgentEvent.PhoneRequest -> Unit // answered by the hosted agent client itself
                         is AgentEvent.Tool -> {
                             val detail = if (event.preview.isEmpty()) event.tool else "${event.tool}: ${event.preview}"
                             show(AgentUi.Working(name, detail, shown.toString()))
@@ -500,7 +512,7 @@ class AgentConversation(
                     if (AccountRules.renewOnRefusal(e.failure, prefs.accountManagesAgent, started) &&
                         Accounts.renewAfterRefusal(app)
                     ) {
-                        prefs.agentBackend(source, TURN_READ_TIMEOUT_MS)
+                        prefs.agentBackend(source, TURN_READ_TIMEOUT_MS, fieldInfo)
                             .turn(text, newConversation, delivery, access, context, handler)
                     } else {
                         throw e
@@ -809,6 +821,7 @@ class AgentConversation(
         replyOpen = false
         localAction = null
         usageNote = ""
+        phoneNote = ""
         show(AgentUi.Hidden)
         val backend = prefs.agentBackend(source)
         controls.execute {

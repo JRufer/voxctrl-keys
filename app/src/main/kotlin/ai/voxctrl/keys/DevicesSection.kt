@@ -17,11 +17,14 @@ import java.util.concurrent.ExecutorService
  * and approve a new device by the code it shows. On a phone that has no copy
  * yet: the code to enter elsewhere, or the recovery code. The logic is
  * [ai.voxctrl.keys.core.AccountKeys]; see docs/protocol.md "Device codes".
- * Hidden for an agent that keeps no data key on this phone.
+ * Hidden for an agent that keeps no data key on this phone. [onKeyArrived]
+ * runs once this phone has been given the data key (recovery code), so the
+ * rest of the page (soul.md, memory, skills) is read again with it.
  */
 class DevicesSection(
     private val activity: Activity,
     private val network: ExecutorService,
+    private val onKeyArrived: () -> Unit = {},
 ) {
     private val card: View = activity.findViewById(R.id.devices_card)
     private val status: TextView = activity.findViewById(R.id.devices_status)
@@ -61,6 +64,7 @@ class DevicesSection(
             val code = recoveryInput.text.toString()
             act({ it.useRecoveryCode(code) }) {
                 recoveryInput.setText("")
+                onKeyArrived()
                 activity.getString(R.string.devices_recovered)
             }
         }
