@@ -27,6 +27,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # The Rust JNI libraries and the on-device engine's C++ are compiled for
+      # two ABIs on every run, which was most of the build's time (Phonon
+      # alone about 4 minutes). sccache keeps the compiled objects in GitHub
+      # Actions' cache, so a run recompiles only what changed. Gradle passes
+      # its environment to cargo and to CMake, which reads the launcher
+      # variables (CMake 3.17 and later).
+      - uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Compile through sccache
+        run: |
+          {
+            echo "SCCACHE_GHA_ENABLED=true"
+            echo "RUSTC_WRAPPER=sccache"
+            echo "CMAKE_C_COMPILER_LAUNCHER=sccache"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=sccache"
+          } >> "$GITHUB_ENV"
+
       # The server client, pairing codes and layout rules: plain JVM tests,
       # including the bar's layout on every Galaxy Z Fold 8 screen and posture.
       - name: Core tests
@@ -69,3 +86,7 @@ jobs:
           name: lint-report
           path: app/build/reports/lint-results-debug.*
           if-no-files-found: ignore
+
+      - name: Compiler cache statistics
+        if: always()
+        run: sccache --show-stats
