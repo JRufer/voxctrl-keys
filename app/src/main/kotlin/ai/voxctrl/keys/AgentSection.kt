@@ -80,6 +80,8 @@ class AgentSection(
     private val phoneCard: View = activity.findViewById(R.id.phone_info_card)
     private val phoneLocation: Switch = activity.findViewById(R.id.switch_phone_location)
     private val phoneLocationNote: TextView = activity.findViewById(R.id.phone_location_note)
+    private val phoneDevice: Switch = activity.findViewById(R.id.switch_phone_device)
+    private val phoneField: Switch = activity.findViewById(R.id.switch_phone_field)
 
     /** Not signed in as a subscriber: these pages show why, and the rest is off. */
     private val locks = listOf(
@@ -195,6 +197,10 @@ class AgentSection(
             }
             render()
         }
+        phoneDevice.isChecked = prefs.phoneDevice
+        phoneDevice.setOnCheckedChangeListener { _, checked -> prefs.phoneDevice = checked }
+        phoneField.isChecked = prefs.phoneField
+        phoneField.setOnCheckedChangeListener { _, checked -> prefs.phoneField = checked }
         remoteCommands.isChecked = prefs.remoteCommands
         remoteCommands.setOnCheckedChangeListener { _, checked ->
             prefs.remoteCommands = checked

@@ -4,6 +4,7 @@ import ai.voxctrl.keys.core.AccountRules
 import ai.voxctrl.keys.core.AgentCommand
 import ai.voxctrl.keys.core.AgentEvent
 import ai.voxctrl.keys.core.FieldContext
+import ai.voxctrl.keys.core.FieldInfo
 import ai.voxctrl.keys.core.FieldCommand
 import ai.voxctrl.keys.core.FieldMarker
 import ai.voxctrl.keys.core.FieldText
@@ -75,6 +76,9 @@ interface FieldAccess {
 
     /** Puts [text] in place of the last [target] in the field, or of all of it when [target] is null. */
     fun replace(target: String?, text: String): Boolean
+
+    /** The app and kind of field, never its text; null for a password field or when unknown. */
+    fun info(): FieldInfo? = null
 }
 
 /**
@@ -418,7 +422,8 @@ class AgentConversation(
         replyOpen = false
         show(AgentUi.Sent(name))
         localAction = null
-        val backend = prefs.agentBackend(source, TURN_READ_TIMEOUT_MS)
+        val fieldInfo = textField?.info()
+        val backend = prefs.agentBackend(source, TURN_READ_TIMEOUT_MS, fieldInfo)
         val sentences = Speakable.Sentences()
         val shown = StringBuilder()
         turns.execute {
@@ -507,7 +512,7 @@ class AgentConversation(
                     if (AccountRules.renewOnRefusal(e.failure, prefs.accountManagesAgent, started) &&
                         Accounts.renewAfterRefusal(app)
                     ) {
-                        prefs.agentBackend(source, TURN_READ_TIMEOUT_MS)
+                        prefs.agentBackend(source, TURN_READ_TIMEOUT_MS, fieldInfo)
                             .turn(text, newConversation, delivery, access, context, handler)
                     } else {
                         throw e

@@ -151,6 +151,18 @@ store it. The model reads it, as it reads everything you ask. What the reply
 says ("the café on Main Street") is kept with the conversation like any reply.
 A reply that used your location says **Used your location** underneath.
 
+With **Phone info → Phone's status** on (0.41.0), Vox AI may ask for the
+battery level, whether it is charging, the kind of network (Wi-Fi, mobile,
+wired or offline) and whether Do Not Disturb is on. Nothing else about the
+phone, such as its name, carrier or network name, is sent.
+
+With **Phone info → App and field type** on (0.41.0), every request from the
+keyboard names the app you are typing in (its package, such as
+`com.google.android.gm`, and its name) and the kind of field (a search box, a
+chat message, an email body). It is part of the request's instructions, so
+the service keeps it only as long as it keeps the request. The field's text is
+never part of it, and nothing is sent for a password field.
+
 Every turn also carries the phone's language and region (`locale`, such as
 `en-US`), so replies and search results fit where you are; it has no switch,
 and says less than the time zone already sent.
@@ -293,6 +305,7 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (Android 12 only) | So a reminder goes off on time rather than minutes late. Granted at install |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Only while the phone-assistant sheet is listening (0.35.1): without a microphone service Android gives the sheet silence when no keyboard is up. It stops when the sheet stops listening (see [The phone assistant](./assistant.md#the-microphone)). Granted at install |
 | `ACCESS_COARSE_LOCATION` | Only with **Phone info → Location** on (0.40.0): the phone's approximate location, read when Vox AI asks for it to answer a question, while the keyboard or assistant sheet is open. Asked for when you turn the switch on. No precise or background location is requested |
+| `ACCESS_NETWORK_STATE` | Only for **Phone info → Phone's status** (0.41.0): whether the phone is on Wi-Fi, mobile data or offline. Granted at install |
 | `RECEIVE_BOOT_COMPLETED` | Alarms do not survive a restart: after one, the app fetches the agent's reminders and sets their alarms again. Nothing else runs at boot |
 
 That is the whole list. There is no storage or contacts permission, and

@@ -38,6 +38,8 @@ class HostedAgent(
     private val phoneSignals: () -> List<String> = { emptyList() },
     /** Reads one offered signal on the turn's thread (a location fix may take seconds). */
     private val readPhone: (String) -> PhoneAnswer = { PhoneAnswer.off(it) },
+    /** The app and kind of field being typed into, when "App and field type" is on; told with each turn. */
+    private val field: FieldInfo? = null,
 ) : AgentBackend {
 
     override fun status(): AgentStatus {
@@ -69,7 +71,7 @@ class HostedAgent(
     ): AgentEvent.Done {
         val (sessionId, fresh) = sessions.forTurn(newConversation)
         val (composed, plain) = HostedPrompt.compose(input, delivery, fieldAccess, context)
-        val instructions = HostedPrompt.named(name, plain)
+        val instructions = HostedPrompt.named(name, plain).let { base -> field?.let { "$base\n\n${it.line()}" } ?: base }
         val targets = if (localActions) (localTargets + moreTargets()).distinctBy { it.name }.take(MAX_TARGETS) else emptyList()
         val offered = phoneSignals()
         val body = RunsApi.runBody(composed, sessionId, instructions, targets, phoneContext = offered)
