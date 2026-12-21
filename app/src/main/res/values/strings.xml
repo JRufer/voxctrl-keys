@@ -91,6 +91,7 @@
     <string name="agent_not_spoken_empty">Not spoken: the server\'s speech engine made no sound in this voice. If it is an uploaded voice, try another clip, and see the server log</string>
     <string name="agent_close">Close</string>
     <string name="agent_dismiss">Close and stop talking</string>
+    <string name="agent_asks_to">%1$s asks: %2$s Say yes to go ahead, or no.</string>
     <string name="agent_approved">Approved</string>
     <string name="agent_denied">Denied</string>
     <string name="agent_working_on_it">Working on it.</string>
@@ -483,6 +484,18 @@
     <string name="phone_contacts_note">Lets Vox AI look up the numbers and email addresses of up to five contacts matching a name you say, such as \"what\'s Sarah\'s number?\". Your address book is never sent whole, and nothing is stored.</string>
     <string name="phone_permission_refused">%1$s permission was not given, so this stays off. You can allow it in Android\'s settings for VoxCtrl Keys.</string>
     <string name="phone_signal_not_offered">This agent does not ask for it yet.</string>
+    <string name="phone_actions_heading">Phone actions</string>
+    <string name="phone_actions_intro">Things Vox AI may do on this phone when you ask. Each is off until you turn it on. Calls, texts and calendar events are read out and shown first, and happen only when you say yes.</string>
+    <string name="action_calls">Calls</string>
+    <string name="action_calls_note">Lets Vox AI start a call when you ask, such as \"call Sarah\" (with Contacts on, it can find the number). With the phone permission the call starts when you say yes; without it, the dialer opens with the number and you press call.</string>
+    <string name="action_calls_refused">Phone permission was not given, so Vox AI opens the dialer with the number and you press call. You can allow it in Android\'s settings for VoxCtrl Keys.</string>
+    <string name="action_texts">Texts</string>
+    <string name="action_texts_note">Lets Vox AI start a text message when you ask, such as \"text Sarah I\'m running late\". When you say yes, your messaging app opens with the message ready, and you send it there. No permission is needed.</string>
+    <string name="action_events">Calendar events</string>
+    <string name="action_events_note">Lets Vox AI add an event to your calendar when you ask, such as \"add lunch with Sarah Friday at noon\". With calendar permission it is added when you say yes; without it, your calendar app opens with the event filled in and you save it.</string>
+    <string name="action_events_refused">Calendar permission was not given, so Vox AI opens your calendar app with the event filled in and you save it. You can allow it in Android\'s settings for VoxCtrl Keys.</string>
+    <string name="action_directions">Directions</string>
+    <string name="action_directions_note">Lets Vox AI open directions in your maps app when you ask, such as \"directions to the hospital\". It opens straight away, without asking first, because nothing happens until you start the trip. No permission is needed.</string>
     <string name="remote_commands">Run commands on my PC</string>
     <string name="remote_commands_note">Lets the agent use the commands of the PC signed in to this account, such as "add that to my journal", as if you had asked at the PC. Turn on Remote agent commands in VoxCtrl on the PC too (Settings → AI Agent → Connection); only the commands ticked there are offered. You approve each one here, and only the commands go to the PC: dictation stays on this phone.</string>
     <string name="account_managed_agent">Set up by your VoxCtrl account (%1$s). Its name is saved to your account, so the VoxCtrl app answers to it too.</string>

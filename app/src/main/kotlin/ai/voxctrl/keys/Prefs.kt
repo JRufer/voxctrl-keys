@@ -10,6 +10,7 @@ import ai.voxctrl.keys.core.HostedAgent
 import ai.voxctrl.keys.core.HostedSettings
 import ai.voxctrl.keys.core.LocalTarget
 import ai.voxctrl.keys.core.PauseSend
+import ai.voxctrl.keys.core.PhoneActions
 import ai.voxctrl.keys.core.PhoneContext
 import ai.voxctrl.keys.core.PhoneEngine
 import ai.voxctrl.keys.core.ServerAgent
@@ -242,6 +243,42 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(PHONE_CONTACTS, false)
         set(value) = prefs.edit().putBoolean(PHONE_CONTACTS, value).apply()
 
+    /** Phone actions the hosted agent last said it can ask for (`features.phone_actions`). */
+    var hostedPhoneActions: Set<String>
+        get() = prefs.getStringSet(HOSTED_PHONE_ACTIONS, null)?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet(HOSTED_PHONE_ACTIONS, value).apply()
+
+    /** Settings → Vox AI Agent → Phone actions → Calls: Vox AI may start a call, after you say yes. */
+    var actionCalls: Boolean
+        get() = prefs.getBoolean(ACTION_CALLS, false)
+        set(value) = prefs.edit().putBoolean(ACTION_CALLS, value).apply()
+
+    /** Phone actions → Texts: Vox AI may start a text in your messaging app, after you say yes. */
+    var actionTexts: Boolean
+        get() = prefs.getBoolean(ACTION_TEXTS, false)
+        set(value) = prefs.edit().putBoolean(ACTION_TEXTS, value).apply()
+
+    /** Phone actions → Calendar events: Vox AI may add an event, after you say yes. */
+    var actionEvents: Boolean
+        get() = prefs.getBoolean(ACTION_EVENTS, false)
+        set(value) = prefs.edit().putBoolean(ACTION_EVENTS, value).apply()
+
+    /** Phone actions → Directions: Vox AI may open directions in your maps app. */
+    var actionDirections: Boolean
+        get() = prefs.getBoolean(ACTION_DIRECTIONS, false)
+        set(value) = prefs.edit().putBoolean(ACTION_DIRECTIONS, value).apply()
+
+    /** The phone actions switched on in Settings ([PhoneActions.KINDS]). */
+    fun phoneActionsOn(): Set<String> = buildSet {
+        if (actionCalls) add(PhoneActions.CALL)
+        if (actionTexts) add(PhoneActions.TEXT)
+        if (actionEvents) add(PhoneActions.EVENT)
+        if (actionDirections) add(PhoneActions.DIRECTIONS)
+    }
+
+    /** The phone actions to offer on a turn: switched on and known to the hosted agent. */
+    fun phoneActionsOffered(): List<String> = PhoneActions.offered(phoneActionsOn(), hostedPhoneActions)
+
     /** The phone signals switched on in Settings ([PhoneContext.KINDS]). */
     fun phoneSignalsOn(): Set<String> = buildSet {
         if (phoneLocation) add(PhoneContext.LOCATION)
@@ -333,6 +370,8 @@ class Prefs(context: Context) {
                 moreTargets = { RemoteCommands.offered(this) },
                 phoneSignals = { PhoneReader.offered(app, this) },
                 readPhone = { kind, query -> PhoneReader.read(app, kind, query) },
+                phoneActions = { phoneActionsOffered() },
+                openDirections = { PhoneActionRunner.run(app, it) },
                 field = field?.takeIf { phoneField },
             )
         } else {
@@ -352,6 +391,7 @@ class Prefs(context: Context) {
         status.hosted?.let {
             hostedLocalActions = it.localActions
             hostedPhoneKinds = it.phoneContext
+            hostedPhoneActions = it.phoneActions
             hostedDevMode = it.devMode
             hostedSealed = it.sealed
         }
@@ -707,6 +747,11 @@ class Prefs(context: Context) {
         private const val PHONE_FIELD = "phone_field"
         private const val PHONE_CALENDAR = "phone_calendar"
         private const val PHONE_CONTACTS = "phone_contacts"
+        private const val HOSTED_PHONE_ACTIONS = "hosted_phone_actions"
+        private const val ACTION_CALLS = "action_calls"
+        private const val ACTION_TEXTS = "action_texts"
+        private const val ACTION_EVENTS = "action_events"
+        private const val ACTION_DIRECTIONS = "action_directions"
         private const val HOSTED_DEV_MODE = "hosted_dev_mode"
         private const val HOSTED_SEALED = "hosted_sealed"
         private const val HOSTED_TRUST_TEST_QUOTE = "hosted_trust_test_attestation"

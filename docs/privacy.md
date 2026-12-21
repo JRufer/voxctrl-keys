@@ -177,6 +177,24 @@ email addresses and their labels. The phone never sends the address book,
 and the service does not store the answer. The name looked up is sent to the
 service, but its record of the request says only "checking your contacts".
 
+### Phone actions
+
+With a **Phone actions** switch on (0.43.0, each off by default), Vox AI may
+ask the phone to start a call, start a text, add a calendar event or open
+directions. What it asks is written by the service, so the phone checks it
+and, for calls, texts and events, shows and reads out exactly what will
+happen and does nothing without your yes. The number, the message, the
+event and the destination are in the request from the service, because the
+model wrote them; the service's record of the request names only the kind
+("a phone call (asking you first)"), never the person, number, message or
+place. What the phone sends back is a fixed note ("Calling now.").
+
+The actions go to your phone's own apps: the call to the phone app, the text
+to your messaging app (which you send it from; Keys never sends a text
+itself), the event to your calendar, and directions to your maps app, which
+then talks to its own service as it always does. Keys opens no connection
+for any of them.
+
 Every turn also carries the phone's language and region (`locale`, such as
 `en-US`), so replies and search results fit where you are; it has no switch,
 and says less than the time zone already sent.
@@ -321,6 +339,8 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | `ACCESS_COARSE_LOCATION` | Only with **Phone info → Location** on (0.40.0): the phone's approximate location, read when Vox AI asks for it to answer a question, while the keyboard or assistant sheet is open. Asked for when you turn the switch on. No precise or background location is requested |
 | `READ_CALENDAR` | Only with **Phone info → Calendar** on (0.42.0): the events in the range Vox AI asks for, read when a question needs them. Asked for when you turn the switch on. Nothing is written |
 | `READ_CONTACTS` | Only with **Phone info → Contacts** on (0.42.0): the contacts matching a name Vox AI asks for. Asked for when you turn the switch on. Nothing is written |
+| `CALL_PHONE` | Only with **Phone actions → Calls** on (0.43.0): to start a call Vox AI asked for, after you say yes. Asked for when you turn the switch on; without it the dialer opens with the number instead |
+| `WRITE_CALENDAR` (with `READ_CALENDAR`) | Only with **Phone actions → Calendar events** on (0.43.0): to add an event Vox AI asked for to your main calendar, after you say yes, and to find which calendar that is. Asked for when you turn the switch on; without it the calendar app opens with the event filled in instead |
 | `ACCESS_NETWORK_STATE` | Only for **Phone info → Phone's status** (0.41.0): whether the phone is on Wi-Fi, mobile data or offline. Granted at install |
 | `RECEIVE_BOOT_COMPLETED` | Alarms do not survive a restart: after one, the app fetches the agent's reminders and sets their alarms again. Nothing else runs at boot |
 

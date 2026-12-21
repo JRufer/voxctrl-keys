@@ -50,9 +50,30 @@
     -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!--
+      Only for Phone actions → Calls and → Calendar events, asked when the switch is turned on, and
+      used only after the user says yes to a call or an event Vox AI asked for (docs/privacy.md,
+      "Phone actions"). Without them the dialer or the calendar app opens, filled in, instead.
+    -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="true" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+    <!--
+      Phone actions → Directions: which app opens places on this phone, so directions go to the
+      user's own maps app (Google Maps and Waze get their navigation links).
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.waze" />
+    </queries>
 
     <!--
       allowBackup=false and the extraction rules keep the server address and
