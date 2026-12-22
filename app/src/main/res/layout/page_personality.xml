@@ -27,14 +27,14 @@
             android:fontFamily="monospace"
             android:textSize="14sp" />
         <TextView android:id="@+id/agent_soul_count" style="@style/SettingsBody" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_soul_reload" style="@style/SettingsButton" android:text="@string/soul_reload" android:visibility="gone" />
             <Button android:id="@+id/btn_soul_discard" style="@style/SettingsButton" android:text="@string/soul_discard" android:visibility="gone" />
-        </LinearLayout>
-        <LinearLayout style="@style/SettingsButtonRow">
+        </ai.voxctrl.keys.ButtonRow>
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_soul_file" style="@style/SettingsButton" android:text="@string/soul_open_file" />
             <Button android:id="@+id/btn_soul_default" style="@style/SettingsButton" android:text="@string/soul_use_default" android:visibility="gone" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
         <TextView
             android:id="@+id/agent_soul_result"
             style="@style/SettingsBody"

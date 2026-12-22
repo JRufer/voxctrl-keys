@@ -4,7 +4,7 @@
     style="@style/SettingsPageCard">
 
     <TextView android:id="@+id/missing_text" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
-    <LinearLayout style="@style/SettingsButtonRow">
+    <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
         <Button android:id="@+id/missing_open" style="@style/SettingsButton" android:text="@string/agent_missing_open" />
-    </LinearLayout>
+    </ai.voxctrl.keys.ButtonRow>
 </LinearLayout>

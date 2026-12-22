@@ -84,10 +84,10 @@
                     android:hint="@string/server_box_hint"
                     android:importantForAutofill="no"
                     android:inputType="textUri" />
-                <LinearLayout style="@style/SettingsButtonRow">
+                <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
                     <Button android:id="@+id/btn_test" style="@style/SettingsButton" android:text="@string/server_connect" />
                     <Button android:id="@+id/btn_advanced" style="@style/SettingsButton" android:text="@string/server_advanced" />
-                </LinearLayout>
+                </ai.voxctrl.keys.ButtonRow>
                 <TextView style="@style/SettingsBody" android:text="@string/server_intro" />
 
                 <LinearLayout

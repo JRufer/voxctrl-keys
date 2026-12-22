@@ -18,10 +18,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="48dp" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_test_phone_voice" style="@style/SettingsButton" android:text="@string/reply_voice_test" />
             <Button android:id="@+id/btn_remove_own_voice" style="@style/SettingsButton" android:text="@string/reply_voice_remove" android:visibility="gone" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
         <TextView android:id="@+id/phone_voice_result" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
         <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_phone_engine" android:text="@string/phone_engine" />
         <Spinner
@@ -38,10 +38,10 @@
             android:layout_height="wrap_content"
             android:max="1000"
             android:visibility="gone" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_phone_model" style="@style/SettingsButton" android:text="@string/model_download" />
             <Button android:id="@+id/btn_phone_model_delete" style="@style/SettingsButton" android:text="@string/model_delete" android:visibility="gone" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
     </LinearLayout>
 
     <LinearLayout
@@ -66,10 +66,10 @@
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
                 android:text="@string/own_voice_consent" />
-            <LinearLayout style="@style/SettingsButtonRow">
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
                 <Button android:id="@+id/btn_record_own_voice" style="@style/SettingsButton" android:text="@string/reply_voice_record" />
                 <Button android:id="@+id/btn_own_voice_file" style="@style/SettingsButton" android:text="@string/reply_voice_file" />
-            </LinearLayout>
+            </ai.voxctrl.keys.ButtonRow>
             <ProgressBar
                 android:id="@+id/own_voice_progress"
                 style="?android:attr/progressBarStyleHorizontal"
@@ -89,9 +89,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="48dp" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_test_reply_voice" style="@style/SettingsButton" android:text="@string/reply_voice_test" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
     </LinearLayout>
     <LinearLayout android:id="@+id/server_voice_add_card" style="@style/SettingsPageCard">
         <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/reply_voice_add_note_short" app:more="@string/reply_voice_add_note" />
@@ -102,17 +102,17 @@
             android:importantForAutofill="no"
             android:inputType="textCapSentences"
             android:maxLength="64" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_record_reply_voice" style="@style/SettingsButton" android:text="@string/reply_voice_record" />
             <Button android:id="@+id/btn_reply_voice_file" style="@style/SettingsButton" android:text="@string/reply_voice_file" />
-        </LinearLayout>
-        <LinearLayout style="@style/SettingsButtonRow">
+        </ai.voxctrl.keys.ButtonRow>
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button
                 android:id="@+id/btn_remove_reply_voice"
                 style="@style/SettingsButton"
                 android:text="@string/reply_voice_remove"
                 android:visibility="gone" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
         <ProgressBar
             android:id="@+id/reply_voice_progress"
             style="?android:attr/progressBarStyleHorizontal"

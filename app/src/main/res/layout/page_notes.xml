@@ -18,10 +18,10 @@
             android:textColor="@color/settings_text_0"
             android:textSize="16sp"
             android:visibility="gone" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_notes_record" style="@style/SettingsButton" android:text="@string/notes_record" />
             <Button android:id="@+id/btn_notes_stop" style="@style/SettingsButton" android:text="@string/notes_stop" android:visibility="gone" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
         <TextView
             android:id="@+id/notes_message"
             style="@style/SettingsBody"
@@ -83,13 +83,13 @@
             </LinearLayout>
         </LinearLayout>
 
-        <Button android:id="@+id/btn_note_transcript" style="@style/SettingsButton" android:layout_marginTop="12dp" />
+        <Button android:id="@+id/btn_note_transcript" style="@style/SettingsButton" />
         <TextView android:id="@+id/note_transcript" style="@style/SettingsBody" android:textIsSelectable="true" android:visibility="gone" />
 
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_note_copy" style="@style/SettingsButton" android:text="@string/notes_copy" />
             <Button android:id="@+id/btn_note_share" style="@style/SettingsButton" android:text="@string/notes_share" />
             <Button android:id="@+id/btn_note_delete" style="@style/SettingsButton" android:text="@string/notes_delete" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
     </LinearLayout>
 </LinearLayout>

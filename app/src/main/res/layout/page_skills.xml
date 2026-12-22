@@ -40,22 +40,22 @@
                 android:fontFamily="monospace"
                 android:textSize="14sp" />
             <TextView android:id="@+id/skill_count" style="@style/SettingsBody" />
-            <LinearLayout style="@style/SettingsButtonRow">
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
                 <Button android:id="@+id/btn_skill_save" style="@style/SettingsButton" android:text="@string/skills_save" android:visibility="gone" />
                 <Button android:id="@+id/btn_skill_discard" style="@style/SettingsButton" android:text="@string/skills_discard" android:visibility="gone" />
                 <Button android:id="@+id/btn_skill_delete" style="@style/SettingsButton" android:text="@string/skills_delete" android:visibility="gone" />
-            </LinearLayout>
+            </ai.voxctrl.keys.ButtonRow>
         </LinearLayout>
         <TextView
             android:id="@+id/skills_result"
             style="@style/SettingsBody"
             android:accessibilityLiveRegion="polite"
             android:visibility="gone" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_skill_new" style="@style/SettingsButton" android:text="@string/skills_new" />
             <Button android:id="@+id/btn_skills_browse" style="@style/SettingsButton" android:text="@string/skills_browse" android:visibility="gone" />
-        </LinearLayout>
-        <Button android:id="@+id/btn_skills_fetch" style="@style/SettingsButton" android:text="@string/skills_fetch" />
+            <Button android:id="@+id/btn_skills_fetch" style="@style/SettingsButton" android:text="@string/skills_fetch" />
+        </ai.voxctrl.keys.ButtonRow>
     </LinearLayout>
 
     <!-- Ready-made skills, opened by Browse skills. -->
