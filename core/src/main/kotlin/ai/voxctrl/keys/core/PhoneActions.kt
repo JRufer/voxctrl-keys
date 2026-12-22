@@ -12,7 +12,7 @@ import java.util.Locale
  * Things Vox AI may do on this phone when asked (docs/protocol.md, "Phone
  * actions"): start a call, start a text, add a calendar event, or open
  * directions in the phone's maps app. Each has its own switch in Settings →
- * Vox AI Agent → Phone actions, off by default, and the phone refuses any
+ * Vox AI Agent → What it can use, off by default, and the phone refuses any
  * action whose switch is off, whatever the server asks.
  *
  * Calls, texts and events are confirmed first: the phone builds the question

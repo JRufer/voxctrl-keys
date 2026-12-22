@@ -149,7 +149,7 @@ class VoxKeyboardService : InputMethodService() {
      */
     private var heldDictation = false
 
-    /** Ends a dictation to the agent after a pause (Settings → AI agent, "Send after a pause"); null when off. */
+    /** Ends a dictation to the agent after a pause (Settings → Vox AI Agent → Conversation, "Send after a pause"); null when off. */
     private var pauseSend: PauseSend? = null
 
     /**
@@ -663,7 +663,7 @@ class VoxKeyboardService : InputMethodService() {
             handsFree = HandsFree.start(prefs.handsFreeIdleSecs, prefs.handsFreePhrases)
             // For the whole recording: a pause also ends the turn that starts
             // a conversation ("Hey Carl, …"); in dictation it is carried.
-            handsFree?.setPauseEnd(if (prefs.handsFreePauseEnd) prefs.handsFreePauseMs else 0)
+            handsFree?.setPauseEnd(if (prefs.agentPauseSend) prefs.agentPauseMs else 0)
             if (handsFree != null) {
                 islandModel = hearing
                 if (hearing != onPhone) preload(hearing)

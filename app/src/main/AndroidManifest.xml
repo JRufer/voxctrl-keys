@@ -35,23 +35,23 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!--
-      Only when the user turns on Settings → Vox AI Agent → Phone info → Location:
+      Only when the user turns on Settings → Vox AI Agent → What it can use → Location:
       the phone's approximate location (about 1 km), read only when Vox AI asks
       for it to answer a question such as "coffee near me", and only while the
       keyboard or the assistant sheet is open (docs/privacy.md, "Phone signals").
     -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Only for Phone info → Phone's status: whether the phone is on Wi-Fi, mobile data or offline. Granted at install. -->
+    <!-- Only for What it can use → Phone's status: whether the phone is on Wi-Fi, mobile data or offline. Granted at install. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!--
-      Only for Phone info → Calendar and → Contacts, asked when the switch is turned on: Vox AI
+      Only for What it can use → Calendar and → Contacts, asked when the switch is turned on: Vox AI
       reads a week of events, or the contacts matching a name, only when a question needs it
       (docs/privacy.md, "Phone signals"). Read only: nothing is written.
     -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!--
-      Only for Phone actions → Calls and → Calendar events, asked when the switch is turned on, and
+      Only for What it can use → Calls and → Calendar events, asked when the switch is turned on, and
       used only after the user says yes to a call or an event Vox AI asked for (docs/privacy.md,
       "Phone actions"). Without them the dialer or the calendar app opens, filled in, instead.
     -->
@@ -63,7 +63,7 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!--
-      Phone actions → Directions: which app opens places on this phone, so directions go to the
+      What it can use → Directions: which app opens places on this phone, so directions go to the
       user's own maps app (Google Maps and Waze get their navigation links).
     -->
     <queries>

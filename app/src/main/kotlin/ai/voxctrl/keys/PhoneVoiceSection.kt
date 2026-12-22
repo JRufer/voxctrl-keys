@@ -27,7 +27,7 @@ import java.util.concurrent.ExecutorService
 import kotlin.math.roundToInt
 
 /**
- * Settings → Voice → Reply voice on this phone: replies made into speech on
+ * Settings → Vox AI Agent → Reply voice, on this phone: replies made into speech on
  * the phone with Phonon ([PhoneVoice]), so no reply audio crosses the
  * network. See docs/on-device.md.
  *
@@ -48,7 +48,7 @@ class PhoneVoiceSection(
 ) {
     private val status: TextView = activity.findViewById(R.id.phone_voice_status)
     private val switch: Switch = activity.findViewById(R.id.switch_phone_voice)
-    private val note: TextView = activity.findViewById(R.id.phone_voice_note)
+    private val note: HelpText = activity.findViewById(R.id.phone_voice_note)
     private val modelState: TextView = activity.findViewById(R.id.phone_model_state)
     private val modelProgress: ProgressBar = activity.findViewById(R.id.phone_model_progress)
     private val modelButton: Button = activity.findViewById(R.id.btn_phone_model)
@@ -59,7 +59,7 @@ class PhoneVoiceSection(
     private val removeOwn: Button = activity.findViewById(R.id.btn_remove_own_voice)
     private val result: TextView = activity.findViewById(R.id.phone_voice_result)
     private val ownCard: View = activity.findViewById(R.id.own_voice_card)
-    private val ownNote: TextView = activity.findViewById(R.id.own_voice_note)
+    private val ownNote: HelpText = activity.findViewById(R.id.own_voice_note)
     private val ownName: EditText = activity.findViewById(R.id.edit_own_voice_name)
     private val consent: CheckBox = activity.findViewById(R.id.check_own_voice_consent)
     private val record: Button = activity.findViewById(R.id.btn_record_own_voice)
@@ -192,8 +192,14 @@ class PhoneVoiceSection(
      * Kyutai's.
      */
     private fun fill() {
-        note.text = if (pocket) activity.getString(R.string.phone_voice_note_pocket, PocketTts.sizeLabel) else activity.getString(R.string.phone_voice_note, Phonon.sizeLabel)
-        ownNote.setText(if (pocket) R.string.own_voice_note_pocket else R.string.own_voice_note)
+        note.set(
+            activity.getString(R.string.phone_voice_note_short),
+            if (pocket) activity.getString(R.string.phone_voice_note_pocket, PocketTts.sizeLabel) else activity.getString(R.string.phone_voice_note, Phonon.sizeLabel),
+        )
+        ownNote.set(
+            activity.getString(if (pocket) R.string.own_voice_note_pocket_short else R.string.own_voice_note_short),
+            activity.getString(if (pocket) R.string.own_voice_note_pocket else R.string.own_voice_note),
+        )
         val list = mutableListOf<Choice>()
         if (pocket) {
             ownHere = PhoneVoice.ownVoices(activity)

@@ -61,11 +61,11 @@ this page (and probably the code) has a bug. See
 | `DELETE /v1/voices/{name}` | Yes, plus client id | Removing one | 200; 404 is not an error |
 | `GET /v1/agent/voice` | Yes | Which reply voice is set | `shared` (boolean), `engine`, `voice` (strings or null) |
 | `PUT` / `DELETE /v1/agent/voice` | Yes (plus client id for an uploaded voice) | Picking a reply voice, or going back to the default | 200. With a per-user key, 403 from a server before 1.0.16 |
-| `GET` / `PUT /v1/agent/memory` | Yes | The Memory card in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.38) | `memory` (string, Markdown, empty when nothing is saved), `updated_at` (null until saved), `max_chars`. `PUT` sends `{"memory"}` (blank empties it). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
-| `GET` / `PUT /v1/agent/soul` | Yes | The soul.md editor in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.23) | `soul` (string), `default` (boolean), `updated_at`, `max_chars`. `PUT` sends `{"soul"}` (blank: the default). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
+| `GET` / `PUT /v1/agent/memory` | Yes | The Memory page in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.38) | `memory` (string, Markdown, empty when nothing is saved), `updated_at` (null until saved), `max_chars`. `PUT` sends `{"memory"}` (blank empties it). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
+| `GET` / `PUT /v1/agent/soul` | Yes | The Personality (soul.md) page in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.23) | `soul` (string), `default` (boolean), `updated_at`, `max_chars`. `PUT` sends `{"soul"}` (blank: the default). 404 or 405: "too old"; a Hermes agent's `502` and a per-user key's `403` show their `error.message` |
 | `DELETE /v1/agent/skills/{id}` | Yes | Delete skill (0.26.0) | 2xx. Not served by VoxCtrl 1.0.28: 404 or 405 shows "can't delete skills yet. Update it"; the agent's refusals come as `502` as above |
-| `GET` / `POST /v1/agent/skills`, `GET` / `PUT /v1/agent/skills/{id}` | Yes | The Skills card in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.28) | The same shapes as the hosted agent's `/v1/skills` (below). 404 or 405: "too old"; the agent's refusals come as `502` with its `error.message`, shown as it is; a per-user key's `403` likewise |
-| `POST /v1/agent/export`, `POST /v1/agent/import` | Yes | Back up your agent in Settings → **Vox AI Agent** (0.30.0), for the hosted agent behind the server (VoxCtrl 1.0.37) | The same shapes as the hosted agent's `/v1/me/export` and `/v1/me/import` (below). 404 or 405: "too old"; a body that is not an export is refused on the phone; the agent's refusals come as `502` with its `error.message` |
+| `GET` / `POST /v1/agent/skills`, `GET` / `PUT /v1/agent/skills/{id}` | Yes | The Skills page in Settings → **Vox AI Agent**, for the hosted agent behind the server (VoxCtrl 1.0.28) | The same shapes as the hosted agent's `/v1/skills` (below). 404 or 405: "too old"; the agent's refusals come as `502` with its `error.message`, shown as it is; a per-user key's `403` likewise |
+| `POST /v1/agent/export`, `POST /v1/agent/import` | Yes | Backup in Settings → **Vox AI Agent** → **Devices and backup** (0.30.0), for the hosted agent behind the server (VoxCtrl 1.0.37) | The same shapes as the hosted agent's `/v1/me/export` and `/v1/me/import` (below). 404 or 405: "too old"; a body that is not an export is refused on the phone; the agent's refusals come as `502` with its `error.message` |
 
 With a hosted agent chosen, agent turns go to that service instead, and the
 `/v1/agent/*` routes are not used; see [Hosted agents](#hosted-agents).
@@ -475,7 +475,7 @@ protocol revision stays 1.
 Replies spoken on the phone (0.18.0, docs/on-device.md) make no speech
 request to the server. What follows is for replies the server speaks.
 
-From 0.11.0, Settings → **Vox AI Agent** → **Reply voice** (Settings → Voice from 0.12.0) picks the voice agent
+From 0.11.0, Settings → **Vox AI Agent** → **Reply voice** (under Settings → Voice from 0.12.0 to 0.44.0) picks the voice agent
 replies are spoken in, and adds new voices, without the VoxCtrl desktop app.
 It is for hosted subscribers above all, who have a per-user key (`vxu_…`) and
 no VoxCtrl server of their own to set a voice on. Everything is kept on the
@@ -527,7 +527,7 @@ the server-wide one the desktop app also sets, and the last to set it wins.
 
 ## Hosted agents
 
-From 0.8.0, Settings → **Vox AI Agent** can send agent turns straight to a hosted
+From 0.8.0, Settings → **Vox AI Agent** → **Connection** can send agent turns straight to a hosted
 agent service instead of the agent behind the VoxCtrl server: VoxCtrl's hosted
 agent (voxagent, in the private `JRufer/voxctrl-cloud` repository, design doc
 Sections 6.2, 8.7 and 10), or any service that speaks the same **Runs API**
@@ -553,7 +553,7 @@ when there is no path.
 | `POST /v1/runs/{run}/tool_result` | Reporting a local action | 2xx |
 | `GET /v1/me/usage` | The usage meter in the settings | Any of `plan`, `period_start`, `period_end`, `turns`/`searches`/`fetches` as `{used, limit, remaining}`, `skills_max`; missing parts are left out |
 | `GET /v1/me/soul` | Filling the soul.md editor (0.19.0) | `soul` (string, the service's default while `default` is true), `updated_at`, `max_chars` (4,000 if missing). 404 or 405: "too old to keep a soul.md" |
-| `PUT /v1/me/soul` | Reload soul.md | Body `{"soul": "…"}` (Windows line ends sent as `\n`; blank goes back to the default); answers the same shape. Longer than `max_chars` (trimmed, in code points) is refused on the phone, before sending |
+| `PUT /v1/me/soul` | Save on Personality | Body `{"soul": "…"}` (Windows line ends sent as `\n`; blank goes back to the default); answers the same shape. Longer than `max_chars` (trimmed, in code points) is refused on the phone, before sending |
 | `GET /v1/me/memory` | Filling the Memory card (0.31.0) | `memory` (string, empty when nothing is saved), `updated_at` (null until saved), `max_chars` (6,000 if missing). 404 or 405: "too old to keep a memory file" |
 | `PUT /v1/me/memory` | Save memory | Body `{"memory": "…"}` (Windows line ends sent as `\n`; blank empties it); answers the same shape. Longer than `max_chars` (trimmed, in code points) is refused on the phone, before sending |
 | `GET /v1/skills` | The Skills list in Settings (0.23.0) | `skills` (array of `id`, `name`, `description`, `enabled`, `version`, `gallery_slug`), `limit` (the plan's `skills_max`, or null). 404 or 405: "too old to keep your skills" |
@@ -607,7 +607,7 @@ header (a retry never runs a turn twice) and
 - `locale`, the phone's language and region as a BCP 47 tag such as `en-US`
   (0.40.0). voxagent shows it to the model with the current time and gives
   web search its country.
-- With **Phone info → App and field type** on (0.41.0), keyboard turns end
+- With **What it can use → App and field type** on (0.41.0), keyboard turns end
   `instructions` with one sentence naming the app and the kind of field
   (`FieldInfo` in `core`): "The user is typing in Gmail
   (com.google.android.gm), in a long message, such as an email body; its
@@ -616,11 +616,11 @@ header (a retry never runs a turn twice) and
   and for the assistant sheet, which has no field.
 - `phone_context`, the phone signals the agent may ask for on this turn
   (0.40.0; see [Phone signals](#phone-signals)): only those switched on in
-  Settings → Vox AI Agent → **Phone info**, allowed by Android, and listed by
+  Settings → Vox AI Agent → **What it can use**, allowed by Android, and listed by
   the service in `features.phone_context`. Left out when there are none.
 - `phone_actions`, the phone actions the agent may ask for on this turn
   (0.43.0; see [Phone actions](#phone-actions)): only those switched on in
-  Settings → Vox AI Agent → **Phone actions** and listed by the service in
+  Settings → Vox AI Agent → **What it can use** and listed by the service in
   `features.phone_actions`. Left out when there are none.
 
 **Events.** Each `data:` line is a JSON object with `event` and `seq`. The
@@ -673,7 +673,7 @@ question needs it, such as its approximate location for "coffee near me"
 gives:
 
 1. The run lists the signals it offers in `phone_context` (above):
-   `location`, offered when **Phone info → Location** is on and the
+   `location`, offered when **What it can use → Location** is on and the
    approximate location permission is granted, `device` (0.41.0), offered
    when **Phone's status** is on, and `calendar` and `contacts` (0.42.0),
    offered when their switches are on and Android's calendar or contacts
@@ -728,7 +728,7 @@ not store it.
 From 0.43.0 a hosted agent can ask the phone to start a call, start a text,
 add a calendar event, or open directions in the phone's maps app (voxagent
 `phone_action`, design doc Section 8.9). Each has its own switch under
-Settings → Vox AI Agent → **Phone actions**, off by default, and the phone
+Settings → Vox AI Agent → **What it can use**, off by default, and the phone
 refuses an action whose switch is off whatever the service asks.
 
 1. The run lists the actions it offers in `phone_actions` (above): `call`,
@@ -825,7 +825,7 @@ session first, so a service that offers one never sees the key outside it:
    - `type: "test"`: the development quote, the bytes
      `VOXAGENT-TEST-QUOTE-V1` followed by the report data and 32 zero bytes.
      Anyone in the middle could make one, so it is refused, before the key is
-     sent, unless Settings → Vox AI Agent → **Trust test attestation** is on
+     sent, unless Settings → Vox AI Agent → Connection → **Trust a test server** is on
      (off by default, as in the desktop app). The service's own `dev`/`prod`
      claim is not used to decide this: whoever faked the quote could fake
      that too.
@@ -930,7 +930,7 @@ preview that fetches the page never sends it to a web server.
 | `v` | number | Format version, `1`. A higher version asks the user to update the app |
 | `agent` | object, optional | `{"url", "token", "name"?}`: the hosted agent's address, its key, and the name to call it |
 | `server` | object or string, optional | The VoxCtrl server for dictation and speech (the object form from 0.10.1; 0.10.0 reads only a pairing code): `{"url", "key"?, "fingerprint"?}`, or its [pairing code](#pairing-codes) with an address (`h`). `url` is read like the Endpoint URL setting (`https://` when a fingerprint is given); without a fingerprint an `https://` address is checked against the phone's trusted certificates, as behind Tailscale or Caddy |
-| `trust_test_attestation` | boolean, optional | Turns on "Trust test attestation" ([Sealed transport](#sealed-transport)), for a test service. Default false |
+| `trust_test_attestation` | boolean, optional | Turns on "Trust a test server" ([Sealed transport](#sealed-transport)), for a test service. Default false |
 | `label` | string, optional | What the link is for, shown when asking (at most 80 characters are shown) |
 
 At least one of `agent` and `server` is present. Unknown keys are ignored. The
@@ -1023,7 +1023,7 @@ seconds, and sends the turn once more with the fresh token; a session that has
 ended signs out as a renewal does.
 
 **The reply voice.** Signed in, replies are spoken on the phone (Phonon), in
-the account's `reply_voice`; Settings → Voice picks it with `PUT
+the account's `reply_voice`; Settings → Vox AI Agent → Reply voice picks it with `PUT
 /me/reply-voice`, so the desktop app speaks in it too, and the server's reply
 voice cards are hidden. Making a voice sends the recording with
 `consent=true` only after the user ticks that it is their voice or the

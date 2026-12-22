@@ -85,7 +85,7 @@ play.
 
 ## Hosted agents
 
-With **A hosted agent** chosen in Settings → **Vox AI Agent**, agent turns go to the
+With a hosted agent (**Another agent**, or your account's) in Settings → **Vox AI Agent** → **Connection**, agent turns go to the
 address entered there instead of to your server. The requests are listed in
 [Server Protocol](./protocol.md#hosted-agents). A setup link
 ([Setup links](./protocol.md#setup-links)) only fills in these settings, after
@@ -101,7 +101,7 @@ What goes to the service:
   phone offers (copy to clipboard), by name;
 - your yes or no to its approvals, and whether a local action you approved
   worked;
-- your soul.md, only when you tap **Reload soul.md** (from 0.19.0). The
+- your description of its personality (soul.md), only when you tap **Save** (from 0.19.0). The
   service keeps it with your account; the phone keeps no copy.
 - your memory file, only when you tap **Save memory** (from 0.31.0). The
   service keeps it with your account (the agent also adds the facts you tell
@@ -121,8 +121,8 @@ carries or terminates the connection sees only ciphertext and the size and
 timing of requests. Until the service's hardware attestation can be checked
 (its next milestone), the phone cannot prove that the enclave is what it
 claims. A service that proves itself only with a test attestation is not
-sent anything, not even the key, unless you turn on **Trust test
-attestation** (off by default); then it is shown as **encrypted, not
+sent anything, not even the key, unless you turn on **Trust a test
+server** (off by default); then it is shown as **encrypted, not
 attested**. A service
 that offers no session gets plain requests protected only by HTTPS, and is
 shown as **not end-to-end encrypted** when it says it is a test service; one
@@ -135,7 +135,7 @@ does not hold any yet.
 
 ### Phone signals
 
-With **Phone info → Location** on (0.40.0, off by default), Vox AI may ask
+With **What it can use → Location** on (0.40.0, off by default), Vox AI may ask
 the phone where it is when a question needs it. The phone then sends the
 hosted agent, and nothing else:
 
@@ -151,19 +151,19 @@ store it. The model reads it, as it reads everything you ask. What the reply
 says ("the café on Main Street") is kept with the conversation like any reply.
 A reply that used your location says **Used your location** underneath.
 
-With **Phone info → Phone's status** on (0.41.0), Vox AI may ask for the
+With **What it can use → Phone's status** on (0.41.0), Vox AI may ask for the
 battery level, whether it is charging, the kind of network (Wi-Fi, mobile,
 wired or offline) and whether Do Not Disturb is on. Nothing else about the
 phone, such as its name, carrier or network name, is sent.
 
-With **Phone info → App and field type** on (0.41.0), every request from the
+With **What it can use → App and field type** on (0.41.0), every request from the
 keyboard names the app you are typing in (its package, such as
 `com.google.android.gm`, and its name) and the kind of field (a search box, a
 chat message, an email body). It is part of the request's instructions, so
 the service keeps it only as long as it keeps the request. The field's text is
 never part of it, and nothing is sent for a password field.
 
-With **Phone info → Calendar** on (0.42.0), Vox AI may ask for the events in
+With **What it can use → Calendar** on (0.42.0), Vox AI may ask for the events in
 a range of up to seven days: each event's title, start and end, whether it
 is all day, and its place, at most 30 events. Attendees, notes, reminders and
 which account a calendar belongs to are never read. The service does not
@@ -171,7 +171,7 @@ store the answer, and because event titles can come from other people, a
 request that read the calendar needs your yes before it saves anything to
 memory.
 
-With **Phone info → Contacts** on (0.42.0), Vox AI may ask for the contacts
+With **What it can use → Contacts** on (0.42.0), Vox AI may ask for the contacts
 matching a name it was given: at most five, each with its name, numbers and
 email addresses and their labels. The phone never sends the address book,
 and the service does not store the answer. The name looked up is sent to the
@@ -245,12 +245,12 @@ Signing in under Settings → Account is optional. The requests are listed in
   encrypted like agent turns; the account server keeps it only until the PC
   answers and does not log it;
 - a recording of a voice, **only** when you make a voice of your own under
-  Settings → Voice and tick that it is your voice or the speaker agreed. The
+  Settings → Vox AI Agent → Reply voice and tick that it is your voice or the speaker agreed. The
   account sends it to Gradium, which makes it into a voice file; the account
   keeps the file (about 256 KB) and not the recording, and the phone downloads
   the file to speak in it.
 
-With **Pocket TTS** picked as the voice model (Settings → Voice), a voice of
+With **Pocket TTS** picked as the voice model (Settings → Vox AI Agent → Reply voice), a voice of
 your own is made on the phone instead: the recording or chosen file is not
 sent anywhere, signed in or not. The first 10 seconds of it are kept on the
 phone (`models/pocket-tts-en/own/`, not backed up) to speak in that voice,
@@ -336,12 +336,12 @@ tap the X, when the keyboard is hidden, or when the app's process ends.
 | `POST_NOTIFICATIONS` | Reminders and timers you asked the agent to set (0.21.0). Asked for once, on Android 13 and later, the first time the settings open with the agent on |
 | `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (Android 12 only) | So a reminder goes off on time rather than minutes late. Granted at install |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Only while the phone-assistant sheet is listening (0.35.1): without a microphone service Android gives the sheet silence when no keyboard is up. It stops when the sheet stops listening (see [The phone assistant](./assistant.md#the-microphone)). Granted at install |
-| `ACCESS_COARSE_LOCATION` | Only with **Phone info → Location** on (0.40.0): the phone's approximate location, read when Vox AI asks for it to answer a question, while the keyboard or assistant sheet is open. Asked for when you turn the switch on. No precise or background location is requested |
-| `READ_CALENDAR` | Only with **Phone info → Calendar** on (0.42.0): the events in the range Vox AI asks for, read when a question needs them. Asked for when you turn the switch on. Nothing is written |
-| `READ_CONTACTS` | Only with **Phone info → Contacts** on (0.42.0): the contacts matching a name Vox AI asks for. Asked for when you turn the switch on. Nothing is written |
+| `ACCESS_COARSE_LOCATION` | Only with **What it can use → Location** on (0.40.0): the phone's approximate location, read when Vox AI asks for it to answer a question, while the keyboard or assistant sheet is open. Asked for when you turn the switch on. No precise or background location is requested |
+| `READ_CALENDAR` | Only with **What it can use → Calendar** on (0.42.0): the events in the range Vox AI asks for, read when a question needs them. Asked for when you turn the switch on. Nothing is written |
+| `READ_CONTACTS` | Only with **What it can use → Contacts** on (0.42.0): the contacts matching a name Vox AI asks for. Asked for when you turn the switch on. Nothing is written |
 | `CALL_PHONE` | Only with **Phone actions → Calls** on (0.43.0): to start a call Vox AI asked for, after you say yes. Asked for when you turn the switch on; without it the dialer opens with the number instead |
 | `WRITE_CALENDAR` (with `READ_CALENDAR`) | Only with **Phone actions → Calendar events** on (0.43.0): to add an event Vox AI asked for to your main calendar, after you say yes, and to find which calendar that is. Asked for when you turn the switch on; without it the calendar app opens with the event filled in instead |
-| `ACCESS_NETWORK_STATE` | Only for **Phone info → Phone's status** (0.41.0): whether the phone is on Wi-Fi, mobile data or offline. Granted at install |
+| `ACCESS_NETWORK_STATE` | Only for **What it can use → Phone's status** (0.41.0): whether the phone is on Wi-Fi, mobile data or offline. Granted at install |
 | `RECEIVE_BOOT_COMPLETED` | Alarms do not survive a restart: after one, the app fetches the agent's reminders and sets their alarms again. Nothing else runs at boot |
 
 That is the whole list. There is no storage or contacts permission, and

@@ -352,7 +352,7 @@ class ServerClientTest {
         val export = agent.exportAll()
         assertTrue(AgentBackup.isExport(export))
         val report = agent.importAll(export)
-        assertEquals("Imported soul.md, memory, 2 memories and 1 new skill.", AgentBackup.summary(report))
+        assertEquals("Imported personality, memory, 2 memories and 1 new skill.", AgentBackup.summary(report))
         val sent = Json.parseObject(serverImport!!)!!
         assertEquals("Be brief.", sent["soul"])
         assertEquals(null, sent["conversations"])
@@ -370,7 +370,7 @@ class ServerClientTest {
         try {
             val none = ServerClient(ServerConfig("http://127.0.0.1:${http.address.port}/v1", key, null))
             assertEquals(AgentStatus(false, ""), none.agentStatus())
-            assertTrue(failureOf { none.agentSoul() }.message!!.contains("too old to keep a soul.md"))
+            assertTrue(failureOf { none.agentSoul() }.message!!.contains("too old to keep a personality"))
             assertTrue(failureOf { none.agentMemory() }.message!!.contains("too old to keep a memory file"))
             assertTrue(failureOf { none.agentSkills() }.message!!.contains("too old to keep your skills"))
             assertTrue(failureOf { none.agentExport() }.message!!.contains("too old to export"))

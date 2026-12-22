@@ -22,37 +22,39 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import java.text.NumberFormat
 import java.util.concurrent.ExecutorService
 
-/** The location permission asked for by Phone info → Location (SettingsActivity uses 1 and 2). */
+/** The location permission asked for by What it can use → Location (SettingsActivity uses 1 and 2). */
 private const val REQUEST_LOCATION = 3
 
-/** The calendar permission asked for by Phone info → Calendar. */
+/** The calendar permission asked for by What it can use → Calendar. */
 private const val REQUEST_CALENDAR = 4
 
-/** The contacts permission asked for by Phone info → Contacts. */
+/** The contacts permission asked for by What it can use → Contacts. */
 private const val REQUEST_CONTACTS = 5
 
-/** The phone permission asked for by Phone actions → Calls (optional: without it the dialer opens). */
+/** The phone permission asked for by What it can use → Calls (optional: without it the dialer opens). */
 private const val REQUEST_CALLS = 12
 
-/** The calendar permissions asked for by Phone actions → Calendar events (optional: without them the calendar app opens). */
+/** The calendar permissions asked for by What it can use → Calendar events (optional: without them the calendar app opens). */
 private const val REQUEST_EVENTS = 13
 
 /**
- * Settings → Vox AI Agent: which agent to talk to (the one behind the VoxCtrl
- * server, or a hosted agent reached directly), how its replies are shown and
- * spoken, and whether this app is offered to Android as the phone's assistant.
+ * Settings → Vox AI Agent and the pages under it: turning the agent on, its
+ * name, how its replies are shown and spoken, what it may use, which agent it
+ * is (the one behind the VoxCtrl server, or a hosted agent reached directly),
+ * and whether this app is offered to Android as the phone's assistant.
  *
  * The server's agent keeps its address and key on the server. A hosted
- * agent's address and key are entered here (the key encrypted, see [Prefs]),
- * with its usage meter. Either way, the agent's soul.md, skills and memory can
- * be edited here ([SoulSection], [SkillsSection], [MemorySection]). See
- * docs/agent.md and docs/assistant.md.
+ * agent's address and key are entered on Connection (the key encrypted, see
+ * [Prefs]), with its usage meter. Either way, the agent's personality
+ * (soul.md), skills and memory can be edited here ([SoulSection],
+ * [SkillsSection], [MemorySection]). See docs/agent.md and docs/assistant.md.
  */
 class AgentSection(
     private val activity: Activity,
@@ -60,63 +62,76 @@ class AgentSection(
     private val network: ExecutorService,
     /** A setup link pasted where an address goes: the activity asks and applies it. */
     private val onSetupLink: (String) -> Unit,
-    /** Opens Settings → Account, from the note on a locked agent. */
-    private val onOpenAccount: () -> Unit,
+    /** Opens another settings page. */
+    private val onOpenPage: (SettingsActivity.Page) -> Unit,
+    /** What [devicesSummary] says has changed. */
+    private val onSummaryChange: () -> Unit,
 ) {
     /**
-     * The Phone info permission Android is asking for right now, if any. The
-     * dialog answers later, so until then [render] must not take the switch
-     * back off for lacking a permission it is still asking for.
+     * The permission Android is asking for right now for a switch on What it
+     * can use, if any. The dialog answers later, so until then [render] must
+     * not take the switch back off for lacking a permission it is still
+     * asking for.
      */
     private var asking: Int? = null
 
     private val status: TextView = activity.findViewById(R.id.agent_status)
+    private val help: HelpText = activity.findViewById(R.id.agent_help)
     private val enabled: Switch = activity.findViewById(R.id.switch_agent)
     private val pauseSend: Switch = activity.findViewById(R.id.switch_agent_pause_send)
     private val pause: EditText = activity.findViewById(R.id.edit_agent_pause)
     private val speak: Switch = activity.findViewById(R.id.switch_agent_speak)
     private val window: EditText = activity.findViewById(R.id.edit_reply_window)
     private val bubble: Switch = activity.findViewById(R.id.switch_agent_bubble)
-    private val bubbleNote: TextView = activity.findViewById(R.id.agent_bubble_note)
+    private val bubbleNote: HelpText = activity.findViewById(R.id.agent_bubble_note)
     private val assistant: Switch = activity.findViewById(R.id.switch_assistant)
     private val assistantNote: TextView = activity.findViewById(R.id.assistant_note)
     private val assistantButton: Button = activity.findViewById(R.id.btn_assistant_settings)
     private val provider: RadioGroup = activity.findViewById(R.id.agent_provider)
+    private val connectionStatus: TextView = activity.findViewById(R.id.connection_status)
+    private val connectionManaged: View = activity.findViewById(R.id.connection_managed)
+    private val accountRow: View = activity.findViewById(R.id.row_connection_account)
+    private val signIn: View = activity.findViewById(R.id.connection_sign_in)
     private val hostedGroup: View = activity.findViewById(R.id.hosted_group)
     private val hostedAddress: EditText = activity.findViewById(R.id.edit_hosted_address)
     private val hostedKey: EditText = activity.findViewById(R.id.edit_hosted_key)
     private val hostedName: EditText = activity.findViewById(R.id.edit_hosted_name)
+    private val nameGroup: View = activity.findViewById(R.id.hosted_name_group)
+    private val nameResult: TextView = activity.findViewById(R.id.hosted_name_result)
     private val hostedCheck: Button = activity.findViewById(R.id.btn_hosted_check)
     private val hostedUsage: TextView = activity.findViewById(R.id.hosted_usage)
+    private val usageGroup: View = activity.findViewById(R.id.hosted_usage_group)
     private val hostedResult: TextView = activity.findViewById(R.id.hosted_result)
     private val hostedTrustTest: Switch = activity.findViewById(R.id.switch_hosted_trust_test)
+    private val hostedAdvanced: View = activity.findViewById(R.id.hosted_advanced)
+    private val hostedAdvancedButton: Button = activity.findViewById(R.id.btn_hosted_advanced)
     private val alsoHeard: EditText = activity.findViewById(R.id.edit_agent_also_heard)
-    private val alsoHeardNote: TextView = activity.findViewById(R.id.agent_also_heard_note)
-    private val accountNote: TextView = activity.findViewById(R.id.agent_account_note)
+    private val alsoHeardNote: HelpText = activity.findViewById(R.id.agent_also_heard_note)
+    private val accountNote: HelpText = activity.findViewById(R.id.agent_account_note)
     private val remoteGroup: View = activity.findViewById(R.id.remote_commands_group)
     private val remoteCommands: Switch = activity.findViewById(R.id.switch_remote_commands)
-    private val hostedConnection: View = activity.findViewById(R.id.hosted_connection)
-    private val hostedOwnChecks: View = activity.findViewById(R.id.hosted_own_checks)
-    private val phoneCard: View = activity.findViewById(R.id.phone_info_card)
     private val phoneLocation: Switch = activity.findViewById(R.id.switch_phone_location)
-    private val phoneLocationNote: TextView = activity.findViewById(R.id.phone_location_note)
+    private val phoneLocationNote: HelpText = activity.findViewById(R.id.phone_location_note)
     private val phoneDevice: Switch = activity.findViewById(R.id.switch_phone_device)
     private val phoneField: Switch = activity.findViewById(R.id.switch_phone_field)
     private val phoneCalendar: Switch = activity.findViewById(R.id.switch_phone_calendar)
-    private val phoneCalendarNote: TextView = activity.findViewById(R.id.phone_calendar_note)
+    private val phoneCalendarNote: HelpText = activity.findViewById(R.id.phone_calendar_note)
     private val phoneContacts: Switch = activity.findViewById(R.id.switch_phone_contacts)
-    private val phoneContactsNote: TextView = activity.findViewById(R.id.phone_contacts_note)
-    private val actionsCard: View = activity.findViewById(R.id.phone_actions_card)
+    private val phoneContactsNote: HelpText = activity.findViewById(R.id.phone_contacts_note)
     private val actionCalls: Switch = activity.findViewById(R.id.switch_action_calls)
-    private val actionCallsNote: TextView = activity.findViewById(R.id.action_calls_note)
+    private val actionCallsNote: HelpText = activity.findViewById(R.id.action_calls_note)
     private val actionTexts: Switch = activity.findViewById(R.id.switch_action_texts)
-    private val actionTextsNote: TextView = activity.findViewById(R.id.action_texts_note)
+    private val actionTextsNote: HelpText = activity.findViewById(R.id.action_texts_note)
     private val actionEvents: Switch = activity.findViewById(R.id.switch_action_events)
-    private val actionEventsNote: TextView = activity.findViewById(R.id.action_events_note)
+    private val actionEventsNote: HelpText = activity.findViewById(R.id.action_events_note)
     private val actionDirections: Switch = activity.findViewById(R.id.switch_action_directions)
-    private val actionDirectionsNote: TextView = activity.findViewById(R.id.action_directions_note)
+    private val actionDirectionsNote: HelpText = activity.findViewById(R.id.action_directions_note)
 
-    /** Not signed in as a subscriber: these pages show why, and the rest is off. */
+    /**
+     * Not signed in as a subscriber: these pages show why, and the rest is
+     * off, the rows to the pages under them included (SettingsActivity closes
+     * one that is open).
+     */
     private val locks = listOf(
         Lock(R.id.agent_locked, R.id.agent_locked_text, R.id.agent_btn_account, R.id.agent_body),
         Lock(R.id.assistant_locked, R.id.assistant_locked_text, R.id.assistant_btn_account, R.id.assistant_body),
@@ -128,9 +143,39 @@ class AgentSection(
         val body: ViewGroup = activity.findViewById(body)
 
         init {
-            activity.findViewById<Button>(button).setOnClickListener { onOpenAccount() }
+            activity.findViewById<Button>(button).setOnClickListener { onOpenPage(SettingsActivity.Page.ACCOUNT) }
         }
     }
+
+    /** True while the agent is being asked whether it is there. */
+    private var checking = false
+
+    /** What a page filled from the agent says while it is not. */
+    private var whyMissing = ""
+
+    /** A page filled from the agent, and the card that says why while it is not. */
+    private inner class Filled(missing: Int, vararg cards: Int) {
+        private val missing: View = activity.findViewById(missing)
+        private val text: TextView = this.missing.findViewById(R.id.missing_text)
+        private val cards: List<View> = cards.map { activity.findViewById(it) }
+
+        init {
+            this.missing.findViewById<Button>(R.id.missing_open)
+                .setOnClickListener { onOpenPage(SettingsActivity.Page.CONNECTION) }
+        }
+
+        fun render(why: String) {
+            missing.visibility = if (cards.any { it.visibility == View.VISIBLE }) View.GONE else View.VISIBLE
+            text.text = why
+        }
+    }
+
+    private val filled = listOf(
+        Filled(R.id.memory_missing, R.id.memory_card),
+        Filled(R.id.soul_missing, R.id.soul_card),
+        Filled(R.id.skills_missing, R.id.skills_card),
+        Filled(R.id.devices_missing, R.id.devices_card, R.id.backup_card),
+    )
 
     /** What the last check found: why the agent can't be used, when it can't. */
     private var lastProblem: String? = null
@@ -139,7 +184,10 @@ class AgentSection(
     private val soul = SoulSection(activity, prefs, network)
 
     /** Devices: the hosted agent's data key on this phone and the user's others. */
-    private val devices = DevicesSection(activity, network) { refresh() }
+    private val devices = DevicesSection(activity, network, onChange = {
+        showFilled()
+        onSummaryChange()
+    }) { refresh() }
 
     /** The skills list and editor, filled from the agent once it answers. */
     private val skills = SkillsSection(activity, prefs, network)
@@ -177,7 +225,7 @@ class AgentSection(
             memory.load(null)
             backup.load(null)
             backupAgent = null
-            hostedUsage.visibility = View.GONE
+            usageGroup.visibility = View.GONE
             hostedResult.visibility = View.GONE
             refresh()
         }
@@ -205,6 +253,13 @@ class AgentSection(
         })
         // Signed in, the name is the account's too: sent when the field is left (and when the screen is).
         hostedName.setOnFocusChangeListener { _, focused -> if (!focused) sendNameToAccount() }
+        showAdvanced(prefs.hostedTrustTestQuote)
+        hostedAdvancedButton.setOnClickListener { showAdvanced(hostedAdvanced.visibility != View.VISIBLE) }
+        accountRow.findViewById<ImageView>(R.id.row_icon).setImageResource(R.drawable.ic_account)
+        accountRow.findViewById<TextView>(R.id.row_title).setText(R.string.page_account)
+        accountRow.setPadding(0, 0, 0, 0)
+        accountRow.setOnClickListener { onOpenPage(SettingsActivity.Page.ACCOUNT) }
+        activity.findViewById<Button>(R.id.btn_connection_sign_in).setOnClickListener { onOpenPage(SettingsActivity.Page.ACCOUNT) }
         hostedTrustTest.isChecked = prefs.hostedTrustTestQuote
         hostedTrustTest.setOnCheckedChangeListener { _, checked ->
             if (checked == prefs.hostedTrustTestQuote) return@setOnCheckedChangeListener
@@ -329,6 +384,7 @@ class AgentSection(
      * usage). Called when the screen is shown and after the server changes.
      */
     fun refresh(test: Boolean = false) {
+        checking = prefs.agentUnlocked && prefs.agentConfigured
         render()
         // Locked (not a subscriber): nothing is asked of any agent.
         if (!prefs.agentUnlocked || !prefs.agentConfigured) {
@@ -338,6 +394,7 @@ class AgentSection(
             memory.load(null)
             backup.load(null)
             backupAgent = null
+            showFilled()
             return
         }
         val backend = prefs.agentBackend(AgentConversation.SOURCE_KEYS, readTimeoutMs = 6_000)
@@ -371,6 +428,7 @@ class AgentSection(
                 }
                 activity.runOnUiThread {
                     if (hosted != prefs.agentHosted) return@runOnUiThread
+                    checking = false
                     if (agent != null) prefs.rememberAgent(agent)
                     lastProblem = agent?.problem ?: problem
                     showUsage(usage)
@@ -389,7 +447,7 @@ class AgentSection(
         }
     }
 
-    /** Android's answer to a permission asked for by a Phone info switch. True when it was ours. */
+    /** Android's answer to a permission asked for by a What it can use switch. True when it was ours. */
     fun onPermissionResult(requestCode: Int, granted: Boolean): Boolean {
         if (requestCode == REQUEST_CALLS || requestCode == REQUEST_EVENTS) {
             // The switch stays on either way; the note says what happens without it.
@@ -421,17 +479,17 @@ class AgentSection(
             REQUEST_LOCATION -> {
                 prefs.phoneLocation = false
                 phoneLocation.isChecked = false
-                phoneLocationNote.text = activity.getString(R.string.phone_location_refused)
+                phoneLocationNote.warning = activity.getString(R.string.phone_location_refused)
             }
             REQUEST_CALENDAR -> {
                 prefs.phoneCalendar = false
                 phoneCalendar.isChecked = false
-                phoneCalendarNote.text = activity.getString(R.string.phone_permission_refused, activity.getString(R.string.phone_calendar))
+                phoneCalendarNote.warning = activity.getString(R.string.phone_permission_refused, activity.getString(R.string.phone_calendar))
             }
             REQUEST_CONTACTS -> {
                 prefs.phoneContacts = false
                 phoneContacts.isChecked = false
-                phoneContactsNote.text = activity.getString(R.string.phone_permission_refused, activity.getString(R.string.phone_contacts))
+                phoneContactsNote.warning = activity.getString(R.string.phone_permission_refused, activity.getString(R.string.phone_contacts))
             }
         }
         return true
@@ -459,7 +517,7 @@ class AgentSection(
         hostedName.setText(prefs.hostedName)
         hostedTrustTest.isChecked = prefs.hostedTrustTestQuote
         enabled.isChecked = prefs.agentEnabled
-        hostedUsage.visibility = View.GONE
+        usageGroup.visibility = View.GONE
         hostedResult.visibility = View.GONE
         lastProblem = null
         devices.load(null)
@@ -476,9 +534,12 @@ class AgentSection(
         if (!prefs.signedIn || !prefs.accountManagesAgent) return
         val name = prefs.hostedName
         if (name == prefs.accountInfo?.agentName) return
+        nameResult.visibility = View.GONE
         Accounts.setAgentName(activity, name) { error ->
             if (error != null && !activity.isDestroyed) {
-                showResult(HostedCheck(false, activity.getString(R.string.account_name_not_saved, error)))
+                nameResult.text = activity.getString(R.string.account_name_not_saved, error)
+                nameResult.setTextColor(activity.getColor(R.color.bad_on_surface))
+                nameResult.visibility = View.VISIBLE
             }
         }
     }
@@ -524,12 +585,21 @@ class AgentSection(
         agent.name?.let { hostedName.setText(it) }
         prefs.hostedTrustTestQuote = trustTestAttestation
         hostedTrustTest.isChecked = trustTestAttestation
+        showAdvanced(trustTestAttestation)
         // A link that sets up an agent means the user wants the agent on.
         enabled.isChecked = true
         // Switching the provider refreshes once; the test below is the one that counts.
         provider.check(R.id.agent_provider_hosted)
         saveAndTest()
     }
+
+    private fun showAdvanced(open: Boolean) {
+        hostedAdvanced.visibility = if (open) View.VISIBLE else View.GONE
+        hostedAdvancedButton.setText(if (open) R.string.server_advanced_hide else R.string.server_advanced)
+    }
+
+    /** The devices row's second line, once the agent has said; null before, and for an agent without devices. */
+    fun devicesSummary(): String? = devices.summary
 
     /** Save and test's answer: a green tick or a red cross, and one plain reason. */
     private fun showResult(check: HostedCheck) {
@@ -540,7 +610,7 @@ class AgentSection(
 
     private fun showUsage(usage: UsageMeter?) {
         if (usage == null) {
-            hostedUsage.visibility = View.GONE
+            usageGroup.visibility = View.GONE
             return
         }
         val numbers = NumberFormat.getIntegerInstance()
@@ -563,7 +633,7 @@ class AgentSection(
         }
         usage.periodEnd?.let { lines.add(activity.getString(R.string.hosted_renews, it)) }
         hostedUsage.text = lines.joinToString("\n")
-        hostedUsage.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
+        usageGroup.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun savePause() {
@@ -581,29 +651,40 @@ class AgentSection(
         val name = prefs.agentName
         val hosted = prefs.agentHosted
         val wakeName = name.ifEmpty { if (hosted) prefs.hostedName else Prefs.DEFAULT_AGENT_NAME }
-        alsoHeardNote.text = activity.getString(R.string.agent_also_heard_note, wakeName)
-        hostedGroup.visibility = if (hosted) View.VISIBLE else View.GONE
+        help.set(activity.getString(R.string.agent_help, wakeName), activity.getString(R.string.agent_help_more))
+        alsoHeardNote.set(
+            activity.getString(R.string.agent_also_heard_note_short),
+            activity.getString(R.string.agent_also_heard_note, wakeName),
+        )
         val managed = prefs.accountManagesAgent
+        // The server names its own agent; a hosted one is called what the user calls it.
+        nameGroup.visibility = if (hosted) View.VISIBLE else View.GONE
+        // The account's address and key are not the user's to change.
+        hostedGroup.visibility = if (hosted && !managed) View.VISIBLE else View.GONE
         provider.visibility = if (managed) View.GONE else View.VISIBLE
-        hostedConnection.visibility = if (managed) View.GONE else View.VISIBLE
-        hostedOwnChecks.visibility = if (managed) View.GONE else View.VISIBLE
-        accountNote.visibility = if (managed) View.VISIBLE else View.GONE
+        connectionManaged.visibility = if (managed) View.VISIBLE else View.GONE
+        signIn.visibility = if (prefs.signedIn) View.GONE else View.VISIBLE
         remoteGroup.visibility = if (managed && prefs.signedIn) View.VISIBLE else View.GONE
-        phoneCard.visibility = if (hosted) View.VISIBLE else View.GONE
-        actionsCard.visibility = if (hosted) View.VISIBLE else View.GONE
         // Known to be there, but its phone actions list lacks this one: an older agent.
-        fun actionNote(note: Int, kind: String, refused: Int? = null) = buildString {
-            val withoutPermission = refused != null && prefs.phoneActionsOn().contains(kind) &&
-                !PhoneActionRunner.allowed(activity, kind)
-            append(activity.getString(if (withoutPermission) refused!! else note))
-            if (name.isNotEmpty() && kind !in prefs.hostedPhoneActions) {
-                append(' ').append(activity.getString(R.string.phone_signal_not_offered))
-            }
-        }
-        actionCallsNote.text = actionNote(R.string.action_calls_note, PhoneActions.CALL, R.string.action_calls_refused)
-        actionTextsNote.text = actionNote(R.string.action_texts_note, PhoneActions.TEXT)
-        actionEventsNote.text = actionNote(R.string.action_events_note, PhoneActions.EVENT, R.string.action_events_refused)
-        actionDirectionsNote.text = actionNote(R.string.action_directions_note, PhoneActions.DIRECTIONS)
+        fun HelpText.show(short: Int, more: Int, vararg warnings: String?) = set(
+            activity.getString(short),
+            activity.getString(more),
+            warnings.filterNotNull().joinToString(" ").ifEmpty { null },
+        )
+        fun notOffered(kind: String) = R.string.phone_signal_not_offered.takeIf { name.isNotEmpty() && kind !in prefs.hostedPhoneActions }
+            ?.let { activity.getString(it) }
+        fun refused(kind: String, note: Int) = note.takeIf { prefs.phoneActionsOn().contains(kind) && !PhoneActionRunner.allowed(activity, kind) }
+            ?.let { activity.getString(it) }
+        actionCallsNote.show(
+            R.string.action_calls_note_short, R.string.action_calls_note,
+            refused(PhoneActions.CALL, R.string.action_calls_refused), notOffered(PhoneActions.CALL),
+        )
+        actionTextsNote.show(R.string.action_texts_note_short, R.string.action_texts_note, notOffered(PhoneActions.TEXT))
+        actionEventsNote.show(
+            R.string.action_events_note_short, R.string.action_events_note,
+            refused(PhoneActions.EVENT, R.string.action_events_refused), notOffered(PhoneActions.EVENT),
+        )
+        actionDirectionsNote.show(R.string.action_directions_note_short, R.string.action_directions_note, notOffered(PhoneActions.DIRECTIONS))
         if (prefs.phoneLocation && asking != REQUEST_LOCATION && !PhoneReader.allowed(activity, PhoneContext.LOCATION)) {
             prefs.phoneLocation = false
             phoneLocation.isChecked = false
@@ -617,34 +698,43 @@ class AgentSection(
             phoneContacts.isChecked = false
         }
         // Known to be there, but its phone info list lacks the signal: an older agent.
-        fun signalNote(note: Int, kind: String) = buildString {
-            append(activity.getString(note))
-            if (name.isNotEmpty() && kind !in prefs.hostedPhoneKinds) {
-                append(' ').append(activity.getString(R.string.phone_signal_not_offered))
-            }
-        }
-        phoneCalendarNote.text = signalNote(R.string.phone_calendar_note, PhoneContext.CALENDAR)
-        phoneContactsNote.text = signalNote(R.string.phone_contacts_note, PhoneContext.CONTACTS)
-        phoneLocationNote.text = buildString {
-            append(activity.getString(R.string.phone_location_note))
-            // Known to be there, but it said nothing about phone info: an older agent.
-            if (name.isNotEmpty() && PhoneContext.LOCATION !in prefs.hostedPhoneKinds) {
-                append(' ').append(activity.getString(R.string.phone_location_not_offered))
-            }
-        }
+        fun notKnown(kind: String, note: Int) = note.takeIf { name.isNotEmpty() && kind !in prefs.hostedPhoneKinds }?.let { activity.getString(it) }
+        phoneCalendarNote.show(
+            R.string.phone_calendar_note_short, R.string.phone_calendar_note,
+            notKnown(PhoneContext.CALENDAR, R.string.phone_signal_not_offered),
+        )
+        phoneContactsNote.show(
+            R.string.phone_contacts_note_short, R.string.phone_contacts_note,
+            notKnown(PhoneContext.CONTACTS, R.string.phone_signal_not_offered),
+        )
+        phoneLocationNote.show(
+            R.string.phone_location_note_short, R.string.phone_location_note,
+            notKnown(PhoneContext.LOCATION, R.string.phone_location_not_offered),
+        )
         if (managed) {
-            accountNote.text = activity.getString(R.string.account_managed_agent, Endpoint.displayName(prefs.accountServer))
-        }
-        status.text = if (hosted) {
-            val notes = mutableListOf(
-                when {
-                    !prefs.agentConfigured -> activity.getString(R.string.hosted_needs_setup)
-                    !reached -> activity.getString(R.string.hosted_unreachable, lastProblem.orEmpty())
-                    name.isEmpty() -> activity.getString(R.string.hosted_not_usable, prefs.hostedName, lastProblem.orEmpty())
-                    !prefs.agentEnabled -> activity.getString(R.string.hosted_off, name)
-                    else -> activity.getString(R.string.agent_ready, name)
-                },
+            accountNote.set(
+                activity.getString(R.string.account_managed_agent),
+                activity.getString(R.string.account_managed_agent_more, Endpoint.displayName(prefs.accountServer)),
             )
+            accountRow.findViewById<TextView>(R.id.row_summary).text =
+                activity.getString(R.string.sum_account_signed_in, prefs.accountInfo?.username.orEmpty())
+        }
+        // Why it can't be used; null when it can.
+        val problem = when {
+            hosted && !prefs.agentConfigured -> activity.getString(R.string.hosted_needs_setup)
+            hosted && !reached -> activity.getString(R.string.hosted_unreachable, lastProblem.orEmpty())
+            hosted && name.isEmpty() && checking -> activity.getString(R.string.agent_missing_checking)
+            hosted && name.isEmpty() -> activity.getString(R.string.hosted_not_usable, prefs.hostedName, lastProblem.orEmpty())
+            hosted -> null
+            !prefs.agentConfig().configured -> activity.getString(R.string.agent_needs_server)
+            !reached -> activity.getString(R.string.agent_server_unreachable)
+            name.isEmpty() && checking -> activity.getString(R.string.agent_missing_checking)
+            name.isEmpty() -> activity.getString(R.string.agent_not_on_server)
+            else -> null
+        }
+        // What to know about how a hosted agent is reached.
+        val notes = mutableListOf<String>()
+        if (hosted) {
             val sealed = name.isNotEmpty() && prefs.hostedSealed
             // Sealed requests are encrypted end to end whatever the address.
             if (prefs.agentConfigured && !sealed && Endpoint.sendsInTheClear(prefs.hostedEndpoint)) {
@@ -653,22 +743,33 @@ class AgentSection(
             if (name.isNotEmpty() && prefs.hostedDevMode) {
                 notes.add(activity.getString(if (sealed) R.string.hosted_dev_mode_sealed else R.string.hosted_dev_mode))
             }
-            notes.joinToString("\n\n")
-        } else {
-            when {
-                !prefs.agentConfig().configured -> activity.getString(R.string.agent_needs_server)
-                !reached -> activity.getString(R.string.agent_server_unreachable)
-                name.isEmpty() -> activity.getString(R.string.agent_not_on_server)
-                !prefs.agentEnabled -> activity.getString(R.string.agent_off, name)
-                else -> activity.getString(R.string.agent_ready, name)
-            }
         }
-        val wantsBubble = prefs.replyBubble
-        bubbleNote.setText(
-            when {
-                wantsBubble && !Settings.canDrawOverlays(activity) -> R.string.agent_bubble_needs_permission
-                wantsBubble -> R.string.agent_bubble_on
-                else -> R.string.agent_bubble_off
+        val ready = when {
+            prefs.agentEnabled -> activity.getString(R.string.agent_ready)
+            hosted -> activity.getString(R.string.hosted_off, name)
+            else -> activity.getString(R.string.agent_off, name)
+        }
+        // Connection is where a missing address is filled in, so there it is not sent there.
+        val here = if (hosted && !prefs.agentConfigured) activity.getString(R.string.hosted_needs_setup_here) else problem
+        val connected = activity.getString(R.string.connection_ok, if (managed) activity.getString(R.string.vox_ai) else name)
+        status.text = (listOf(problem ?: ready) + notes).joinToString("\n\n")
+        connectionStatus.text = (listOf(here ?: connected) + notes).joinToString("\n\n")
+        val good = activity.getColor(R.color.good_on_surface)
+        val plain = activity.getColor(R.color.settings_text_0)
+        status.setTextColor(if (problem == null && notes.isEmpty() && prefs.agentEnabled) good else plain)
+        connectionStatus.setTextColor(if (problem == null && notes.isEmpty()) good else plain)
+        whyMissing = when {
+            checking -> activity.getString(R.string.agent_missing_checking)
+            problem == null -> activity.getString(R.string.agent_missing)
+            else -> activity.getString(R.string.agent_missing) + "\n\n" + problem
+        }
+        showFilled()
+        bubbleNote.set(
+            activity.getString(R.string.agent_bubble_note),
+            warning = if (prefs.replyBubble && !Settings.canDrawOverlays(activity)) {
+                activity.getString(R.string.agent_bubble_needs_permission)
+            } else {
+                null
             },
         )
         val chosen = isChosenAssistant()
@@ -698,9 +799,9 @@ class AgentSection(
             lock.body.alpha = if (locked) 0.45f else 1f
             setEnabledDeep(lock.body, !locked)
         }
-        // The pause field is greyed out while "Send after a pause" is off.
-        if (!locked) pause.isEnabled = pauseSend.isChecked
     }
+
+    private fun showFilled() = filled.forEach { it.render(whyMissing) }
 
     private fun setEnabledDeep(view: View, on: Boolean) {
         view.isEnabled = on

@@ -44,7 +44,7 @@ data class AgentSoul(
         fun body(text: String, maxChars: Int): String {
             val n = length(text)
             if (n > maxChars) {
-                throw ServerException(Failure.SERVER_ERROR, "Your soul.md is $n characters; the most is $maxChars.")
+                throw ServerException(Failure.SERVER_ERROR, "Your description is $n characters; the most is $maxChars.")
             }
             return "{\"soul\":${Json.quote(text.replace("\r\n", "\n"))}}"
         }

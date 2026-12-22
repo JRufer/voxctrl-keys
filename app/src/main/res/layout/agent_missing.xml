@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On a page filled from the agent, while the agent has not answered: why, and where to fix it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/SettingsPageCard">
+
+    <TextView android:id="@+id/missing_text" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
+    <LinearLayout style="@style/SettingsButtonRow">
+        <Button android:id="@+id/missing_open" style="@style/SettingsButton" android:text="@string/agent_missing_open" />
+    </LinearLayout>
+</LinearLayout>

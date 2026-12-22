@@ -54,7 +54,7 @@ class InnerResponse(val status: Int, val body: String)
  * The development `test` quote proves the session is bound to the enclave key
  * the service sent, not what hardware runs it: anyone between the phone and
  * the service could make one. So it is refused unless the user turned on
- * "Trust test attestation" ([trustTestQuote], off by default, as in the
+ * "Trust a test server" ([trustTestQuote], off by default, as in the
  * desktop app). The service's own dev/prod claim is not trusted for this,
  * since whoever made the quote could make that too.
  */
@@ -62,7 +62,7 @@ class SealedSession(
     private val accessToken: String,
     /** A measurement to insist on, when the user pinned one; null takes any. */
     private val measurement: String? = null,
-    /** The user's "Trust test attestation": accept the development quote. Off by default. */
+    /** The user's "Trust a test server": accept the development quote. Off by default. */
     private val trustTestQuote: Boolean = false,
     /** How TDX quotes are judged: the published images, an up-to-date platform. */
     private val tdxPolicy: Tdx.Policy = Tdx.Policy(),
@@ -402,7 +402,7 @@ class SealedSession(
         const val TDX_QUOTE = "tdx"
         const val TEST_QUOTE_UNTRUSTED =
             "This service proves itself only with a test attestation, which anyone between your phone and it " +
-                "could fake. Nothing was sent. To use it anyway, turn on Trust test attestation."
+                "could fake. Nothing was sent. To use it anyway, turn on Trust a test server, under Connection."
         private val TEST_QUOTE_PREFIX = "VOXAGENT-TEST-QUOTE-V1".toByteArray()
         private const val IDLE_DEFAULT_MS = 15 * 60 * 1000L
 

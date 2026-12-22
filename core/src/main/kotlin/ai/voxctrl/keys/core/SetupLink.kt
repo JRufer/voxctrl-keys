@@ -23,7 +23,7 @@ class SetupException(message: String) : Exception(message)
  * | `v` | Format version, `1` |
  * | `agent` | `{url, token, name?}`: the hosted agent. Optional |
  * | `server` | `{url, key?, fingerprint?}`: a VoxCtrl server for dictation and speech, or its pairing code (`vxpair_…`, with an address). Optional |
- * | `trust_test_attestation` | Turn on "Trust test attestation", for a test service. Optional, default false |
+ * | `trust_test_attestation` | Turn on "Trust a test server", for a test service. Optional, default false |
  * | `label` | What the link is for, shown when asking ("VoxCtrl cloud preview"). Optional |
  *
  * At least one of `agent` and `server` is present. Unknown keys are ignored,

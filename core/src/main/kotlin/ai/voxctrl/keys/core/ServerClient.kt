@@ -1054,11 +1054,11 @@ class ServerClient(
 
     private fun soulFrom(response: Response, who: String): AgentSoul {
         if (response.status == 404 || response.status == 405) {
-            throw ServerException(Failure.SERVER_ERROR, "$who is too old to keep a soul.md. Update it.")
+            throw ServerException(Failure.SERVER_ERROR, "$who is too old to keep a personality (soul.md). Update it.")
         }
         if (response.status != 200) throw errorFor(response)
         return AgentSoul.parse(response.body)
-            ?: throw ServerException(Failure.SERVER_ERROR, "$who's answer about the soul.md could not be read.")
+            ?: throw ServerException(Failure.SERVER_ERROR, "$who's answer about the personality could not be read.")
     }
 
     /**

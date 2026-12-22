@@ -1,9 +1,10 @@
 package ai.voxctrl.keys.core
 
 /**
- * "Send after a pause" (Settings → AI agent, off by default): a recording
- * for the agent ends by itself once the user has said something and then
- * been quiet for [pauseMs]. Used by the keyboard (a held pill, the reply
+ * "Send after a pause" (Settings → Vox AI Agent → Conversation, off by
+ * default): a recording for the agent ends by itself once the user has said
+ * something and then been quiet for [pauseMs]. A hands-free recording times
+ * the same pause itself (`HandsFree.setPauseEnd`). Used by the keyboard (a held pill, the reply
  * window, an approval) and the phone-assistant sheet.
  *
  * The recorder hands over its loudness about ten times a second
@@ -40,7 +41,26 @@ class PauseSend(pauseMs: Int) {
         return true
     }
 
+    /** The setting: whether a pause sends, and how long it is. */
+    data class Setting(val on: Boolean, val ms: Int)
+
     companion object {
+        /**
+         * One setting from the two there were before 0.45.0, [agent] ("Send
+         * after a pause") and [handsFree] ("End my turn after a pause", for
+         * hands-free conversations only). On if either was; the length is
+         * that of the one that was on, or the longer of two, so nobody is
+         * cut off sooner than before.
+         */
+        fun merge(agent: Setting, handsFree: Setting): Setting {
+            val ms = when {
+                agent.on && handsFree.on -> maxOf(agent.ms, handsFree.ms)
+                handsFree.on -> handsFree.ms
+                else -> agent.ms
+            }
+            return Setting(agent.on || handsFree.on, ms.coerceIn(MIN_PAUSE_MS, MAX_PAUSE_MS))
+        }
+
         /** On the recorder's 0–1 loudness scale, what counts as someone speaking. */
         const val SPEECH_LEVEL = 0.25f
 
