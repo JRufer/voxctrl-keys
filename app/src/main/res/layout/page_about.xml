@@ -55,6 +55,10 @@
         </LinearLayout>
     </LinearLayout>
 
+    <TextView style="@style/SettingsGroupLabel" android:text="@string/about_vox" />
+    <LinearLayout android:id="@+id/about_vox_facts" style="@style/SettingsCard" android:background="@drawable/bg_about_hero" android:divider="@drawable/divider_settings" android:showDividers="middle" />
+    <TextView style="@style/SettingsBody" android:layout_marginStart="4dp" android:layout_marginTop="8dp" android:text="@string/about_vox_note" />
+
     <TextView style="@style/SettingsGroupLabel" android:text="@string/about_privacy" />
     <LinearLayout style="@style/SettingsCard">
         <LinearLayout android:id="@+id/about_facts" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:divider="@drawable/divider_settings" android:showDividers="middle" />

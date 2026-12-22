@@ -34,14 +34,8 @@ class AboutSection(private val activity: Activity, version: String) {
         opens(activity.findViewById(R.id.btn_about_notes), "$REPO/releases")
         opens(activity.findViewById(R.id.btn_about_privacy), "$REPO/blob/main/docs/privacy.md")
 
-        val facts = activity.findViewById<ViewGroup>(R.id.about_facts)
-        FACTS.forEach { fact ->
-            val row = activity.layoutInflater.inflate(R.layout.about_fact, facts, false)
-            row.findViewById<ImageView>(R.id.fact_icon).setImageResource(fact.icon)
-            row.findViewById<TextView>(R.id.fact_title).setText(fact.title)
-            row.findViewById<TextView>(R.id.fact_text).setText(fact.text)
-            facts.addView(row)
-        }
+        facts(R.id.about_vox_facts, VOX_AI)
+        facts(R.id.about_facts, FACTS)
 
         val connections = activity.findViewById<ViewGroup>(R.id.about_connections)
         CONNECTIONS.forEach { (name, why) -> line(connections, activity.getString(name), activity.getString(why)) }
@@ -59,6 +53,17 @@ class AboutSection(private val activity: Activity, version: String) {
                 }
                 opens(row, credit.url)
             }
+        }
+    }
+
+    private fun facts(group: Int, list: List<Fact>) {
+        val card = activity.findViewById<ViewGroup>(group)
+        list.forEach { fact ->
+            val row = activity.layoutInflater.inflate(R.layout.about_fact, card, false)
+            row.findViewById<ImageView>(R.id.fact_icon).setImageResource(fact.icon)
+            row.findViewById<TextView>(R.id.fact_title).setText(fact.title)
+            row.findViewById<TextView>(R.id.fact_text).setText(fact.text)
+            card.addView(row)
         }
     }
 
@@ -80,6 +85,14 @@ class AboutSection(private val activity: Activity, version: String) {
 
     private companion object {
         const val REPO = "https://github.com/JRufer/voxctrl-keys"
+
+        /** Only what holds for the Vox AI service in production; see docs/privacy.md, "Vox AI". */
+        val VOX_AI = listOf(
+            Fact(R.drawable.ic_lock, R.string.about_vox_sealed, R.string.about_vox_sealed_text),
+            Fact(R.drawable.ic_enclave, R.string.about_vox_enclave, R.string.about_vox_enclave_text),
+            Fact(R.drawable.ic_unseen, R.string.about_vox_unread, R.string.about_vox_unread_text),
+            Fact(R.drawable.ic_link, R.string.about_vox_outside, R.string.about_vox_outside_text),
+        )
 
         val FACTS = listOf(
             Fact(R.drawable.ic_mic, R.string.about_voice, R.string.about_voice_text),

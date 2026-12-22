@@ -119,9 +119,8 @@ When the service offers an end-to-end encrypted session (from 0.9.0; see
 [Server Protocol](./protocol.md#sealed-transport)), the requests above, the
 key included, are sealed on the phone for the service's enclave: whoever
 carries or terminates the connection sees only ciphertext and the size and
-timing of requests. Until the service's hardware attestation can be checked
-(its next milestone), the phone cannot prove that the enclave is what it
-claims. A service that proves itself only with a test attestation is not
+timing of requests. Before it sends anything the phone checks the service's
+Intel TDX proof (0.39.0) against the published server builds. A service that proves itself only with a test attestation is not
 sent anything, not even the key, unless you turn on **Trust a test
 server** (off by default); then it is shown as **encrypted, not
 attested**. A service
@@ -131,8 +130,26 @@ in production mode that offers none is not sent anything. An address without
 `https://` on the public internet is warned about in the settings unless the
 requests go sealed.
 
-No content keys leave the phone: the session releases none, because the phone
-does not hold any yet.
+From 0.38.0 the phone holds the account's data key, encrypted under the
+Android Keystore, and releases it to the enclave inside the sealed session only,
+after that check. The enclave needs it to open what you have stored.
+
+### Vox AI
+
+What Settings → Privacy and about says about the Vox AI service, and its limits:
+
+- **Encrypted end to end, in an enclave.** Agent requests are sealed on the
+  phone and opened inside an Intel TDX machine whose memory its host and its
+  operator cannot read.
+- **Stored encrypted.** Conversations, memory and skills are encrypted with a
+  key only your devices keep.
+- **What goes further.** The enclave sends the request to a language model run
+  by another provider (Chutes), on a server listed as a secure enclave; Vox AI
+  does not yet verify that enclave itself. Web searches go to a search provider.
+  Neither gets your account details, but each gets the words themselves.
+- **Not covered.** Your account's name, email, plan and usage counts, commands
+  for your PC ([below](#voxctrl-account)), and dictation sent to a speech server,
+  which is outside the enclave. Dictation on the phone leaves nothing to cover.
 
 ### Phone signals
 
