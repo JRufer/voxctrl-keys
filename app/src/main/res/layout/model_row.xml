@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One downloadable model on the On this phone page: pick it, its facts, its download. -->
+<!-- One downloadable model on the Where dictation runs page: pick it, its facts, its download. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"

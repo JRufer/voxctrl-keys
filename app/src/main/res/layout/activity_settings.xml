@@ -92,9 +92,8 @@
                 android:paddingBottom="32dp">
 
                 <include layout="@layout/page_account" />
-                <include layout="@layout/page_server" />
+                <include layout="@layout/page_place" />
                 <include layout="@layout/page_dictation" />
-                <include layout="@layout/page_on_device" />
                 <include layout="@layout/page_voice" />
                 <include layout="@layout/page_keyboard" />
                 <include layout="@layout/page_agent" />

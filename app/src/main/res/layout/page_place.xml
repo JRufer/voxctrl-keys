@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where dictation runs: on this phone, on the user's own server, or on the account's (which takes the server's card). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_place"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <RadioButton android:id="@+id/pick_phone" style="@style/SettingsSwitch" android:text="@string/place_phone" />
+        <TextView style="@style/SettingsBody" android:text="@string/place_phone_note" />
+        <TextView
+            android:id="@+id/on_device_status"
+            style="@style/SettingsBody"
+            android:layout_marginTop="10dp"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/settings_text_0" />
+        <Button android:id="@+id/btn_phone_more" style="@style/SettingsButton" android:text="@string/place_more" />
+
+        <LinearLayout
+            android:id="@+id/phone_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <!-- The chosen model's download. -->
+            <ProgressBar
+                android:id="@+id/chosen_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:max="1000" />
+            <Button android:id="@+id/btn_chosen_download" style="@style/SettingsButton" android:text="@string/model_download" />
+            <Button android:id="@+id/btn_other_models" style="@style/SettingsButton" android:text="@string/models_show" />
+
+            <LinearLayout
+                android:id="@+id/models_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <!-- One row per model, added by OnDeviceSection. -->
+                <LinearLayout
+                    android:id="@+id/model_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+                <TextView android:id="@+id/models_used" style="@style/SettingsBody" android:layout_marginTop="12dp" />
+            </LinearLayout>
+            <TextView style="@style/SettingsBody" android:text="@string/on_device_source" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <RadioButton android:id="@+id/pick_server" style="@style/SettingsSwitch" android:text="@string/place_server" />
+        <TextView android:id="@+id/server_note" style="@style/SettingsBody" android:text="@string/place_server_note" />
+        <Button android:id="@+id/btn_server_more" style="@style/SettingsButton" android:text="@string/place_more" />
+
+        <LinearLayout
+            android:id="@+id/server_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/server_status"
+                style="@style/SettingsBody"
+                android:layout_marginTop="10dp"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/settings_text_0"
+                android:textSize="15sp" />
+            <TextView android:id="@+id/network_note" style="@style/SettingsBody" />
+
+            <!-- The user's own server: hidden while an account runs speech. -->
+            <LinearLayout
+                android:id="@+id/server_own"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_address" android:text="@string/server_box" />
+                <EditText
+                    android:id="@+id/edit_address"
+                    style="@style/SettingsField"
+                    android:hint="@string/server_box_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri" />
+                <LinearLayout style="@style/SettingsButtonRow">
+                    <Button android:id="@+id/btn_test" style="@style/SettingsButton" android:text="@string/server_connect" />
+                    <Button android:id="@+id/btn_advanced" style="@style/SettingsButton" android:text="@string/server_advanced" />
+                </LinearLayout>
+                <TextView style="@style/SettingsBody" android:text="@string/server_intro" />
+
+                <LinearLayout
+                    android:id="@+id/server_advanced"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_key" android:text="@string/api_key" />
+                    <EditText
+                        android:id="@+id/edit_key"
+                        style="@style/SettingsField"
+                        android:hint="@string/api_key_hint"
+                        android:importantForAutofill="no"
+                        android:inputType="textPassword" />
+                    <Button android:id="@+id/btn_unpair" style="@style/SettingsButton" android:text="@string/remove_pairing" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

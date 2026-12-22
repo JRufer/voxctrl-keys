@@ -429,9 +429,13 @@ class Prefs(context: Context) {
      * Dictation is transcribed on the phone, by [localModel], instead of by
      * the server. Only takes effect once that model is downloaded; see
      * [localReady]. The AI agent still goes where it is set up to go.
+     *
+     * Until the user chooses, a phone with no server set up is one that
+     * dictates by itself; with a server (their own or their account's),
+     * dictation goes there.
      */
     var onDevice: Boolean
-        get() = prefs.getBoolean(ON_DEVICE, false)
+        get() = prefs.getBoolean(ON_DEVICE, endpoint.isEmpty())
         set(value) = prefs.edit().putBoolean(ON_DEVICE, value).apply()
 
     /** The [ai.voxctrl.keys.core.LocalModel] id used on the phone. */
@@ -576,7 +580,7 @@ class Prefs(context: Context) {
         get() = prefs.getString(ACCOUNT_BACKUP, null)?.let { decrypt(it) }?.let { HostedSettings.fromJson(it) }
         set(value) = prefs.edit().putString(ACCOUNT_BACKUP, value?.let { encrypt(it.toJson()) }).apply()
 
-    /** Dictation and voices go to the account's speech server: Settings → Server is the account's. */
+    /** Dictation and voices go to the account's speech server: the server on Settings → Where dictation runs is the account's. */
     var accountManagesSpeech: Boolean
         get() = prefs.getBoolean(ACCOUNT_SPEECH, false)
         set(value) = prefs.edit().putBoolean(ACCOUNT_SPEECH, value).apply()

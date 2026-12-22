@@ -75,7 +75,7 @@ class VoxKeyboardService : InputMethodService() {
     private val liveNetwork: ExecutorService = Executors.newSingleThreadExecutor()
 
     /**
-     * On-device transcription (Settings → On this phone): loading the model
+     * On-device transcription (Settings → Where dictation runs): loading the model
      * and the final transcription, one at a time. Live clips run on
      * [liveNetwork] and are skipped while the engine is busy; the final
      * transcription stops a live clip in progress rather than wait for it.

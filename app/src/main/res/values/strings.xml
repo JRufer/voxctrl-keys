@@ -9,7 +9,7 @@
     <!-- Under "Tap to speak" when an agent is set up: holding the mic sends that one dictation to it. -->
     <string name="hold_for">Hold for %1$s</string>
     <string name="hold_for_described">Hold to talk to %1$s</string>
-    <string name="set_up_server">Set up your server</string>
+    <string name="set_up_server">Set up dictation</string>
     <string name="allow_microphone">Allow microphone</string>
     <string name="finishing_up">Finishing up</string>
     <string name="cant_reach">Can\'t reach %1$s</string>
@@ -143,12 +143,7 @@
     <string name="allow">Allow</string>
     <string name="app_settings">App settings</string>
 
-    <string name="server_intro">Dictation is transcribed by your own VoxCtrl server. On the server, run voxctrl-server --pairing-code and paste the code here. To reach the server over Tailscale, enter its tailnet name or 100.x address first: an address you enter is kept, and the code fills in the rest.</string>
-    <string name="address">Address</string>
-    <string name="address_hint">homeserver or 100.x.y.z</string>
-    <string name="pairing_code">Pairing code</string>
-    <string name="pairing_hint">vxpair_…</string>
-    <string name="pair">Pair</string>
+    <string name="server_intro">On the server, run voxctrl-server --pairing-code and paste the code here. Reaching it over Tailscale? After pasting the code, change the address to the server\'s tailnet name or 100.x address and connect again: the rest of the pairing is kept.</string>
     <string name="api_key">API key</string>
     <string name="api_key_hint">vx_… (filled in by pairing)</string>
     <string name="save_and_test">Save and test</string>
@@ -174,7 +169,7 @@
     <string name="live_text">Show words as I speak</string>
     <string name="hands_free">Keep listening after “send” (beta)</string>
     <string name="hands_free_note">Tap the mic once and talk. Pause, say “send”, and pause again: what you said so far is typed and the mic stays on. Keep talking right after “send” to cancel it. The word is heard on this phone and nothing extra leaves it. Tap the mic to stop; what is left is typed without saying “send”. Not used when holding the mic or replying to the agent.</string>
-    <string name="hands_free_needs_model">Needs a model on this phone, to hear “send”: download one under On this phone.</string>
+    <string name="hands_free_needs_model">Needs a model on this phone, to hear “send”: download one under Where dictation runs, This phone.</string>
     <string name="hands_free_sending">Sending…</string>
     <string name="hands_free_conversation_note">Talking with the agent: once something you say goes to it (“Hey Carl, …”), the rest of the recording is a conversation. You hear each reply with the mic still on, and what you say next goes to the agent without its name. Say “we’re done” or “goodbye” to end it and stop the mic.</string>
     <string name="hands_free_pause">End my turn after a pause</string>
@@ -216,7 +211,7 @@
     <string name="voice_record_again">Record again</string>
     <string name="voice_stop">Stop</string>
     <string name="voice_recording">Recording… keep talking. %1$d s left</string>
-    <string name="voice_needs_server">Set up your speech server first.</string>
+    <string name="voice_needs_server">Voice isolation runs on a VoxCtrl server. Add yours under Where dictation runs.</string>
     <string name="voice_needs_mic">Allow the microphone first.</string>
     <string name="voice_checking">Checking your server…</string>
     <string name="voice_cant_check">Could not ask your server about voice isolation: %1$s</string>
@@ -253,7 +248,7 @@
     <string name="setup_agent">Hosted agent: %1$s at %2$s</string>
     <string name="setup_server">VoxCtrl server: %1$s</string>
     <string name="setup_trust_test">Turns on Trust test attestation: this is a test service, and whoever runs it can read what you say to it.</string>
-    <string name="setup_no_server">Dictation still needs a VoxCtrl server, which this link does not set up.</string>
+    <string name="setup_no_server">This link does not set up dictation. Choose where it runs under Where dictation runs.</string>
     <string name="setup_warning">This replaces those settings, including their keys. Only continue if this link came from someone you trust.</string>
     <string name="setup_apply">Set up</string>
     <string name="hosted_testing">Testing…</string>
@@ -369,11 +364,14 @@
     <string name="check_mic_ok">Allowed while you dictate</string>
     <string name="check_mic_missing">Needed to dictate</string>
     <string name="check_mic_denied">Refused; allow it in the app\'s system settings</string>
-    <string name="check_server">Speech server</string>
+    <string name="check_dictation">Dictation</string>
     <string name="check_server_none">Not set up yet</string>
     <string name="check_server_checking">Checking %1$s…</string>
     <string name="check_server_ok">%1$s · %2$s</string>
     <string name="check_server_problem">Can\'t reach %1$s</string>
+    <string name="check_phone_ready">On this phone · %1$s</string>
+    <string name="check_phone_missing">Download the speech model, or connect a server</string>
+    <string name="check_phone_downloading">Downloading the speech model…</string>
     <string name="action_turn_on">Turn on</string>
     <string name="action_choose">Choose</string>
     <string name="action_set_up">Set up</string>
@@ -385,7 +383,7 @@
     <string name="group_app">App</string>
 
     <string name="page_account">Account</string>
-    <string name="page_server">Speech server</string>
+    <string name="page_place">Where dictation runs</string>
     <string name="page_dictation">Dictation</string>
     <string name="page_voice">Voice</string>
     <string name="page_keyboard">Keyboard</string>
@@ -395,7 +393,6 @@
     <string name="page_about">Privacy and about</string>
 
     <string name="sum_account">Not signed in</string>
-    <string name="sum_server_none">Not set up</string>
     <string name="sum_net_encrypted">encrypted</string>
     <string name="sum_net_https">HTTPS</string>
     <string name="sum_net_tailnet">Tailscale</string>
@@ -426,7 +423,7 @@
     <string name="sum_updates_available">Version %1$s is available</string>
     <string name="sum_about">What leaves the phone, and where</string>
 
-    <string name="account_intro">Sign in to your VoxCtrl account to use the VoxCtrl service: dictation, reply voices and your AI agent run for you, with nothing to set up. Your own server and agent settings are kept, and come back when you sign out.</string>
+    <string name="account_intro">Sign in to your VoxCtrl account to use Vox AI, your agent, with nothing to set up. If your account includes dictation, that moves to Vox Services too; otherwise it keeps running where you chose. Your own server and agent settings are kept, and come back when you sign out.</string>
     <string name="account_sign_in_heading">Sign in</string>
     <string name="account_server">Account server</string>
     <string name="account_server_hint">vox.example.com</string>
@@ -443,11 +440,11 @@
     <string name="account_subscriber_no_plan">Subscriber · %1$s</string>
     <string name="account_paused">Access paused · %1$s. The keyboard uses your own settings.</string>
     <string name="account_not_subscriber">Not a subscriber · %1$s. The keyboard uses your own settings.</string>
-    <string name="account_hosted_all">Dictation, reply voices and your agent use the VoxCtrl service. Settings → Server and the agent\'s address are your account\'s while you are signed in.</string>
-    <string name="account_hosted_agent_only">Your agent uses the VoxCtrl service. Dictation uses your own server for now.</string>
+    <string name="account_hosted_all">Dictation, reply voices and your agent use Vox Services. The server and the agent\'s address are your account\'s while you are signed in.</string>
+    <string name="account_hosted_agent_only">Your agent uses Vox Services. Your account doesn\'t include dictation, so that runs where you chose under Where dictation runs.</string>
     <string name="account_hosted_speech_only">Dictation and reply voices use the VoxCtrl service. Your agent is set up as before.</string>
     <string name="account_hosted_none">The service isn\'t offering hosted speech or an agent to this account right now.</string>
-    <string name="account_on_device_note">On this phone is on, so dictation stays on the phone; the service runs your agent and reply voices.</string>
+    <string name="account_on_device_note">Dictation is set to run on this phone, so it stays here; the service runs your agent and reply voices.</string>
     <string name="account_refresh">Check now</string>
     <string name="account_checking">Checking…</string>
     <string name="account_sign_out">Sign out</string>
@@ -467,7 +464,7 @@
     <string name="account_ended_paused">Your access is paused, so the keyboard is back on your own settings.</string>
     <string name="account_ended_not_offered">The account no longer offers the VoxCtrl service, so the keyboard is back on your own settings.</string>
     <string name="account_name_not_saved">The new name was not saved to your account: %1$s</string>
-    <string name="account_managed_server">Dictation and reply voices come from the VoxCtrl service through your account (%1$s). To use your own server, sign out under Account.</string>
+    <string name="account_managed_server">Dictation on the VoxCtrl service, through your account (%1$s). To use your own server, sign out under Account.</string>
     <string name="phone_info_heading">Phone info</string>
     <string name="phone_info_intro">Things Vox AI may ask this phone for when a question needs them, and only then. Each is off until you turn it on, and a reply that used one says so underneath.</string>
     <string name="phone_location">Location</string>
@@ -502,8 +499,6 @@
     <string name="account_setup_link_refused">You are signed in to a VoxCtrl account, which sets up the server and agent. Sign out under Settings → Account to use a setup link.</string>
     <string name="sum_account_signed_in">Signed in as %1$s</string>
     <string name="sum_account_paused">%1$s · access paused</string>
-    <string name="server_pair_heading">Pair with a code</string>
-    <string name="server_manual_heading">Address and key</string>
     <string name="voice_your_voice">Only your voice</string>
     <string name="keyboard_layout_heading">On wide screens</string>
     <string name="keyboard_feel_heading">Touch feedback</string>
@@ -597,21 +592,35 @@
     <string name="backup_left_out">Left out: %1$s</string>
     <string name="agent_replies_heading">Replies</string>
 
-    <!-- On this phone: transcription by a downloaded model (docs/on-device.md). -->
-    <string name="page_on_device">On this phone</string>
+    <!-- Where dictation runs, and transcription by a downloaded model (docs/on-device.md). -->
     <string name="page_model_test">Model test</string>
-    <string name="sum_on_device_off">Off · dictation goes to your server</string>
-    <string name="sum_on_device_on">%1$s · transcribed on this phone</string>
-    <string name="sum_on_device_waiting">%1$s · not downloaded yet</string>
-    <string name="sum_on_device_unsupported">This phone can\'t run on-device models</string>
     <string name="sum_model_test">Speed, CPU, memory and accuracy of each model</string>
-    <string name="on_device_switch">Transcribe on this phone</string>
-    <string name="on_device_note">Dictation is turned into text here, with the model picked below, and never leaves the phone. No server is needed for it. The AI agent still goes to your server or hosted agent.</string>
     <string name="on_device_using">Dictation uses %1$s on this phone.</string>
-    <string name="on_device_needs_model">Download %1$s below first; until then dictation goes to your server.</string>
-    <string name="on_device_off">Dictation goes to your server.</string>
-    <string name="on_device_unsupported">This phone\'s processor lacks the instructions the on-device models need (ARMv8.2 with dot product). Dictation goes to your server.</string>
-    <string name="on_device_models">Models</string>
+    <string name="on_device_needs_model">Download %1$s to dictate on this phone; until then dictation goes to your server.</string>
+    <string name="on_device_needs_model_alone">Download %1$s once and you can dictate.</string>
+    <string name="chosen_download">Download %1$s (%2$s)</string>
+    <string name="models_show">Other models</string>
+    <string name="models_hide">Hide models</string>
+    <string name="place_phone">This phone (recommended)</string>
+    <string name="place_phone_note">Private and free, and works offline. Your voice never leaves the phone.</string>
+    <string name="place_server">My own server</string>
+    <string name="place_server_note">A computer of yours running VoxCtrl. It can also run your agent, reply voices and voice isolation, wherever dictation runs.</string>
+    <string name="place_service">Vox Services</string>
+    <string name="place_more">Settings</string>
+    <string name="place_less">Hide settings</string>
+    <string name="sum_place_phone">On this phone · %1$s</string>
+    <string name="sum_place_phone_waiting">On this phone · model not downloaded</string>
+    <string name="sum_place_server">My server · %1$s · %2$s</string>
+    <string name="sum_place_server_none">My server · not set up</string>
+    <string name="server_box">Pairing code or address</string>
+    <string name="server_box_hint">vxpair_… or homeserver</string>
+    <string name="server_connect">Connect</string>
+    <string name="server_advanced">Advanced</string>
+    <string name="server_advanced_hide">Hide advanced</string>
+    <string name="pair_which_title">Which address?</string>
+    <string name="pair_which">You already use the address %1$s, and this code is for %2$s. Keep yours if it is the same server under another name, such as its Tailscale name.</string>
+    <string name="pair_use">Use %1$s</string>
+    <string name="on_device_unsupported">This phone\'s processor lacks the instructions the on-device models need (ARMv8.2 with dot product), so dictation needs a server.</string>
     <string name="on_device_source">Models are downloaded from Hugging Face (huggingface.co, files published by the transcribe.cpp project), only when you press Download. Each is checked against its size and checksum before it is used.</string>
     <string name="models_used">Downloaded models use %1$s.</string>
     <string name="model_facts">%1$s download · %2$dM parameters · %3$s · %4$s licence</string>
@@ -646,7 +655,7 @@
     <string name="test_listening">Listening… read the sentence, then press Stop and test.</string>
     <string name="test_done">%1$s on %2$s</string>
     <string name="test_failed">Test failed: %1$s</string>
-    <string name="test_needs_download">Download %1$s on the On this phone page first.</string>
+    <string name="test_needs_download">Download %1$s first, under Where dictation runs.</string>
     <string name="test_needs_mic">Allow the microphone first (on the home page).</string>
     <string name="test_copy">Copy</string>
     <string name="test_copied">Copied</string>

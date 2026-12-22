@@ -1,6 +1,6 @@
 # On-device transcription and reply voice
 
-With **Settings → On this phone** turned on, dictation is turned into text on
+With **This phone** chosen under **Settings → Where dictation runs**, dictation is turned into text on
 the phone itself, by a speech model downloaded once, and never leaves the
 phone. No VoxCtrl server is needed for it. The AI agent is unaffected: its
 turns still go to your server or hosted agent.
@@ -46,7 +46,7 @@ The model list, file sizes and published accuracy are `LocalModels` in
 
 ## Downloading
 
-A model is downloaded only when **Download** is pressed on its row, from
+A model is downloaded only when **Download** is pressed, from
 `https://huggingface.co/handy-computer/<model>-gguf/resolve/main/<file>`,
 which redirects to Hugging Face's file storage (`*.hf.co`). `ModelDownload`
 (in `core`, with tests against a stand-in server):
@@ -87,11 +87,11 @@ Android stops the app; pressing **Resume** continues from the part saved.
   the NDK, as a static library inside `libvoxkeys_local.so` with a small JNI
   layer (`voxkeys_local.cpp`). `LocalEngine` loads one model into one session
   and keeps it loaded for the next dictation; picking another model or
-  turning the page off frees it. Weights are memory-mapped.
+  choosing a server for dictation frees it. Weights are memory-mapped.
 - **CPU only.** ggml's CPU backend, with ARMv8.2 dot-product and half-float
   instructions (`-march=armv8.2-a+dotprod+fp16`): every phone core since
   about 2018, including every Galaxy Z Fold. A phone without them is told so
-  on the page and the switch stays off: `LocalEngine.supported` reads
+  on the page and can't choose it: `LocalEngine.supported` reads
   `/proc/cpuinfo` before the library is loaded. No GPU (Vulkan) yet.
 - **Threads.** Four by default. The Model test page's thread choice is saved
   and used by the keyboard.

@@ -6,7 +6,7 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
 ## The short version
 
 - Your voice goes to **one place: the VoxCtrl server whose address you
-  entered**, or, with **On this phone** turned on, nowhere: it is
+  entered**, or, with **This phone** chosen for dictation, nowhere: it is
   transcribed on the phone ([On-device transcription](./on-device.md)). No
   analytics, no crash reporting, and no account unless you sign in to one
   ([VoxCtrl account](#voxctrl-account)); then that server is the VoxCtrl
@@ -204,7 +204,7 @@ and says less than the time zone already sent.
 [Updates](./updates.md#what-github-sees).
 
 **Hugging Face** hears from the app only when it downloads a model: when you
-press **Download** on the On this phone page or for the reply voice, turn on
+press **Download** on the Where dictation runs page or for the reply voice, turn on
 **Speak replies on this phone**, sign in to an account (which speaks replies
 on the phone), pick Pocket TTS as the voice model, or a reply first uses a
 catalog voice (256 to 660 KB). Each file is
@@ -263,8 +263,8 @@ downloaded.
 
 The account answers with your name, email and plan, and the hosted speech
 server's address and key and the hosted agent's address and token. From then
-on dictation goes to that speech server (or stays on the phone, with On this
-phone on), replies are spoken on the phone, and agent turns go to that agent, exactly as described
+on dictation goes to that speech server (or stays on the phone, with This
+phone chosen), replies are spoken on the phone, and agent turns go to that agent, exactly as described
 above and under [Hosted agents](#hosted-agents). The session token and the
 copy of your own settings kept for signing out are encrypted like the API key
 and not backed up. Signing out tells the account server to end the session and
@@ -308,7 +308,7 @@ In the app's private preferences (`voxctrl_keys`), readable by this app only:
 | Account session token, and the copy of your own settings kept while signed in | **Encrypted**, the same way |
 | Who is signed in (username, name, email, plan) | Plain text, while signed in |
 | Live text on/off, language, names and jargon, microphone position | Plain text |
-| On this phone on/off, the chosen model, its thread count | Plain text |
+| Where dictation runs, the chosen model, its thread count | Plain text |
 | Reminders' alarms: the agent's task ids and due times, and which were shown | Plain text, in `reminder_alarms`. The reminder's words are held only by Android's alarm until it goes off |
 
 Downloaded speech models are files in the app's no-backup folder; they hold

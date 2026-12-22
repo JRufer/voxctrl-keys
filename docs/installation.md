@@ -1,7 +1,8 @@
 # Installation & Setup
 
-Four things, in order: a VoxCtrl server, a private way for the phone to reach
-it, the app, and pairing the two.
+To dictate with a model on the phone, you need only steps 3, 4 and 5. To use
+your own VoxCtrl server, do them all: the server, a private way for the phone
+to reach it, the app, and pairing the two.
 
 **Contents**
 
@@ -9,7 +10,7 @@ it, the app, and pairing the two.
 2. [Reaching the server: Tailscale](#2-reaching-the-server-tailscale)
 3. [Install the app](#3-install-the-app)
 4. [Turn the keyboard on](#4-turn-the-keyboard-on)
-5. [Pair with the server](#5-pair-with-the-server)
+5. [Choose where dictation runs](#5-choose-where-dictation-runs)
 6. [Dictate](#6-dictate)
 7. [Troubleshooting](#troubleshooting)
 
@@ -102,7 +103,11 @@ the default and switch to VoxCtrl when you want to speak (step 6). VoxCtrl
 also has a basic typing keyboard with swipe typing, behind the keyboard button
 at the left of its bar, for a few words between dictations.
 
-## 5. Pair with the server
+## 5. Choose where dictation runs
+
+The simplest is **This phone**, already chosen on a new install: open **Where
+dictation runs**, tap **Download**, and skip to step 6. You need a server only
+to dictate through it, or for its agent, voices or voice isolation:
 
 1. On the server, print its pairing code:
 
@@ -117,18 +122,18 @@ at the left of its bar, for a few words between dictations.
    password.
 2. Get the code onto the phone. Any private route works: a note-syncing app, a
    message to yourself, or typing it.
-3. In the app, under **Your VoxCtrl server**:
-   - **Address:** enter the server's tailnet name or `100.x.y.z` address.
-   - **Pairing code:** paste the code and tap **Pair**.
-
-   The address you entered is kept; the code supplies the port, the API key
-   and, if the server has encryption on, its certificate. If you leave
-   **Address** empty, the address inside the code is used, which is normally
-   the server's LAN address and will not work away from home.
+3. In the app, open **Where dictation runs**, choose **My own server**, paste
+   the code into **Pairing code or address** and tap **Connect**. The code
+   supplies the address, the port, the API key and, if the server has
+   encryption on, its certificate.
+   The address in the code is normally the server's LAN address, which will not
+   work away from home: replace it in the same box with the server's tailnet
+   name or `100.x.y.z` address and tap **Connect** again. The rest of the
+   pairing is kept.
 4. The status line reads **Connected to …** with the model and server version.
 
-**By hand, without a code:** enter the address and the API key (from the
-server's log or `server.toml`) and tap **Save and test**. This does not work
+**By hand, without a code:** enter the address, and the API key (from the
+server's log or `server.toml`) under **Advanced**, and tap **Connect**. This does not work
 for a server with encryption on, which needs the code for its certificate.
 
 ## 6. Dictate
@@ -154,7 +159,7 @@ The server did not answer within four seconds.
 
 - Is Tailscale connected on the phone? Open its app and check.
 - Is the server running? `curl http://localhost:8787/health` on the server.
-- Is the address right? In the app, **Save and test** shows the reason.
+- Is the address right? In the app, **Connect** shows the reason.
 - Did the server's firewall let the tailnet in on port 8787?
 
 If you had just finished speaking, your recording is still held: fix the
@@ -164,7 +169,7 @@ connection and tap **Retry**. The X on the right discards it.
 
 The server answered but refused the keyboard: a wrong API key, or a
 certificate that is not the paired one. Open the app (tap the bar) and tap
-**Save and test** to see which, then pair again with a fresh code.
+**Connect** to see which, then pair again with a fresh code.
 
 ### "This server was paired with encryption on, so its address must start with https://"
 

@@ -43,6 +43,7 @@ voxctrl-keys/
 │       ├── AgentSoul.kt        # The agent's soul.md as the service answers it; the length it counts; the body of a save
 │       ├── SealedSession.kt    # A hosted agent's end-to-end encrypted session: handshake, sealed requests and events
 │       ├── SetupLink.kt        # voxkeys://setup#vxsetup_…: a hosted agent (and server) in one link, read and checked
+│       ├── DictationPlace.kt   # Where dictation runs, when it is ready, and what the server's one box means
 │       ├── Account.kt          # A VoxCtrl account: its answers, what signing in changes and signing out gives back, renewal
 │       ├── VoxagentCrypto.kt   # voxagent-crypto's formats (HPKE X-Wing, XChaCha20-Poly1305), checked against its vectors
 │       ├── LocalModels.kt      # The on-device models: files, sizes, languages, published accuracy
@@ -82,7 +83,7 @@ voxctrl-keys/
         │   ├── UpdateSection.kt        # Settings → Updates
         │   ├── LocalEngine.kt          # On-device transcription: the loaded model, one run at a time (JNI)
         │   ├── ModelStore.kt           # Downloaded models: where, which are whole, the download running
-        │   ├── OnDeviceSection.kt      # Settings → On this phone
+        │   ├── OnDeviceSection.kt      # Settings → Where dictation runs, This phone
         │   └── ModelTestSection.kt     # Settings → Model test (debug): latency, CPU, memory, accuracy
         ├── cpp/                        # transcribe.cpp (fetched at build time, v0.6.0) and its JNI layer
         ├── assets/jfk.wav              # The Model test page's sample clip (public domain)
@@ -262,7 +263,7 @@ one of six `Failure` values, each of which maps to something the user can do:
 
 | `Failure` | The bar shows | The user's move |
 |---|---|---|
-| `NOT_CONFIGURED` | Set up your server | Enter an address |
+| `NOT_CONFIGURED` | Set up dictation | Choose where it runs |
 | `UNREACHABLE` | Can't reach … · Retry | Check Tailscale and the server |
 | `UNAUTHORIZED` | Check server settings | Pair again |
 | `CERTIFICATE_MISMATCH` | Check server settings | Pair again, or investigate |
