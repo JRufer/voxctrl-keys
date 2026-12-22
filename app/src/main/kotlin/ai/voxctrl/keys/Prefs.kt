@@ -251,6 +251,19 @@ class Prefs(context: Context) {
         get() = prefs.getStringSet(HOSTED_PHONE_ACTIONS, null)?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(HOSTED_PHONE_ACTIONS, value).apply()
 
+    /** The hosted agent last said it writes notes from recordings (`features.recording_notes`). */
+    var hostedRecordingNotes: Boolean
+        get() = prefs.getBoolean(HOSTED_RECORDING_NOTES, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_RECORDING_NOTES, value).apply()
+
+    /** The hosted agent last said a to-do can be added without a turn (`features.task_create`). */
+    var hostedTaskCreate: Boolean
+        get() = prefs.getBoolean(HOSTED_TASK_CREATE, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_TASK_CREATE, value).apply()
+
+    /** Recording notes can be used: the agent is on and said it writes them. */
+    val notesOffered: Boolean get() = agentOn && agentHosted && agentConfigured && hostedRecordingNotes
+
     /** Settings → Vox AI Agent → What it can use → Calls: Vox AI may start a call, after you say yes. */
     var actionCalls: Boolean
         get() = prefs.getBoolean(ACTION_CALLS, false)
@@ -319,8 +332,12 @@ class Prefs(context: Context) {
         HostedConversation.sealed.forService(hostedEndpoint, hostedKey, hostedTrustTestQuote, deviceKey())
 
     /** The hosted agent's client, for Settings → Vox AI Agent → Devices and backup; null when no hosted agent is set. */
-    fun hostedClient(): ServerClient? =
-        if (agentHosted && hostedEndpoint.isNotBlank()) ServerClient(hostedConfig(), sealed = hostedSealed()) else null
+    fun hostedClient(readTimeoutMs: Int = ServerClient.READ_TIMEOUT_MS): ServerClient? =
+        if (agentHosted && hostedEndpoint.isNotBlank()) {
+            ServerClient(hostedConfig(), readTimeoutMs = readTimeoutMs, sealed = hostedSealed())
+        } else {
+            null
+        }
 
     /**
      * This phone's key for the hosted agent's data key (docs/protocol.md
@@ -395,6 +412,8 @@ class Prefs(context: Context) {
             hostedLocalActions = it.localActions
             hostedPhoneKinds = it.phoneContext
             hostedPhoneActions = it.phoneActions
+            hostedRecordingNotes = it.recordingNotes
+            hostedTaskCreate = it.taskCreate
             hostedDevMode = it.devMode
             hostedSealed = it.sealed
         }
@@ -755,6 +774,8 @@ class Prefs(context: Context) {
         private const val PHONE_FIELD = "phone_field"
         private const val PHONE_CALENDAR = "phone_calendar"
         private const val PHONE_CONTACTS = "phone_contacts"
+        private const val HOSTED_RECORDING_NOTES = "hosted_recording_notes"
+        private const val HOSTED_TASK_CREATE = "hosted_task_create"
         private const val HOSTED_PHONE_ACTIONS = "hosted_phone_actions"
         private const val ACTION_CALLS = "action_calls"
         private const val ACTION_TEXTS = "action_texts"

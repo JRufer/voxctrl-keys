@@ -25,12 +25,13 @@ states exactly what VoxCtrl Keys does with that, and how to check it.
   the settings, straight to that service (the one other place the app can
   talk to; see [Hosted agents](#hosted-agents)). Nothing is sent to an agent
   unless you say the wake word and its name, reply while the button is green,
-  or use the phone-assistant sheet.
+  use the phone-assistant sheet, or record notes.
 - **Audio is held in memory** while you dictate and sent to your server as
   you speak (and again whole, if sending it that way did not work, once you
   stop). It is never written to the phone's storage.
 - **Text is not kept.** The transcript is typed into the app you are using and
-  forgotten. There is no history.
+  forgotten. There is no history. The one exception is what you make with
+  **Record notes** ([below](#recording-notes)).
 - **What you type stays on the phone.** The typing keyboard sends nothing
   anywhere: swipes are decoded and suggestions looked up on the phone, from a
   word list that ships with the app. It keeps only the word being typed, in
@@ -324,18 +325,38 @@ nothing is added to them. A recording the server did not
 answer for is kept **in memory** for the Retry button and is dropped when you
 tap the X, when the keyboard is hidden, or when the app's process ends.
 
+<a id="recording-notes"></a>
+
+## Recording notes
+
+Only when you tap **Record notes** (0.46.0), and until you tap Stop:
+
+- **The audio** is held in memory in parts of under half a minute, turned into
+  text where your dictation runs (this phone, or one `POST
+  /v1/audio/transcriptions` per part to the speech server), and dropped. It is
+  never written to storage.
+- **The text** goes to your hosted agent, which writes the notes
+  (`POST /v1/notes`) and stores neither the text nor the notes.
+- **The transcript and the notes are kept on this phone**, as files private to
+  the app and in no backup, until you delete them. Signing out does not delete
+  them. A to-do is sent to the agent's list only when you tick it and tap Add.
+
+A recording holds other people's words, so tell them. See
+[Recording notes](./recording-notes.md).
+
 ## Permissions
 
 | Permission | Why |
 |---|---|
-| `RECORD_AUDIO` | To record a dictation |
+| `RECORD_AUDIO` | To record a dictation, or a recording for notes |
 | `INTERNET` | To reach your server (or your account's), a hosted agent, Intel to check its hardware proof, GitHub for updates and Hugging Face for model downloads. Android has no narrower permission |
 | `SYSTEM_ALERT_WINDOW` ("Display over other apps") | Only for the floating reply bubble. Not granted until you turn that on and allow it on Android's own screen; without it replies show in the keyboard's panel |
 | `REQUEST_INSTALL_PACKAGES` | To hand a downloaded, verified update to Android, which asks you before installing it |
 | `VIBRATE` | The keys' touch feedback, which is a stronger click than Android's own key tap (see [The Typing Keyboard](./typing.md#touch-feedback)). Granted at install, with no prompt |
-| `POST_NOTIFICATIONS` | Reminders and timers you asked the agent to set (0.21.0). Asked for once, on Android 13 and later, the first time the settings open with the agent on |
+| `POST_NOTIFICATIONS` | Reminders and timers you asked the agent to set (0.21.0). Asked for once, on Android 13 and later, the first time the settings open with the agent on. Also the notification with Stop while recording for notes, and the one when they are ready (0.46.0) |
 | `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (Android 12 only) | So a reminder goes off on time rather than minutes late. Granted at install |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Only while the phone-assistant sheet is listening (0.35.1): without a microphone service Android gives the sheet silence when no keyboard is up. It stops when the sheet stops listening (see [The phone assistant](./assistant.md#the-microphone)). Granted at install |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Only while the phone-assistant sheet is listening (0.35.1): without a microphone service Android gives the sheet silence when no keyboard is up. It stops when the sheet stops listening (see [The phone assistant](./assistant.md#the-microphone)). Also from **Record notes** until its notes are done (0.46.0), so recording carries on with the screen off. Granted at install |
+| `WAKE_LOCK` | Only from **Record notes** until its notes are done (0.46.0), so the recording is turned into text with the screen off. Granted at install |
 | `ACCESS_COARSE_LOCATION` | Only with **What it can use → Location** on (0.40.0): the phone's approximate location, read when Vox AI asks for it to answer a question, while the keyboard or assistant sheet is open. Asked for when you turn the switch on. No precise or background location is requested |
 | `READ_CALENDAR` | Only with **What it can use → Calendar** on (0.42.0): the events in the range Vox AI asks for, read when a question needs them. Asked for when you turn the switch on. Nothing is written |
 | `READ_CONTACTS` | Only with **What it can use → Contacts** on (0.42.0): the contacts matching a name Vox AI asks for. Asked for when you turn the switch on. Nothing is written |

@@ -25,6 +25,7 @@ The app opens on **home**:
 | Dictation and typing | **Keyboard** | Microphone position, typing keyboard hand, key click |
 | Agent | **Vox AI Agent** | [Vox AI Agent](#vox-ai-agent), and rows to the pages under it |
 | Agent | **Phone assistant** | [Phone assistant](#phone-assistant) |
+| Agent | **Recording notes** | Record a meeting or memo, and the notes kept on this phone ([Recording notes](./recording-notes.md)). Shown when the agent writes notes (0.46.0) |
 | App | **Updates** | [Updates](#updates) |
 | App | **Model test** | A debug page: speed, CPU, memory and accuracy of each downloaded model ([On-device transcription](./on-device.md#model-test-debug)) |
 | App | **Privacy and about** | What leaves the phone, the version and contract revision |

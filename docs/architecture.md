@@ -81,6 +81,9 @@ voxctrl-keys/
         │   ├── AssistantService.kt     # The three services that make the app selectable as the assistant
         │   ├── AssistantSession.kt     # The assistant sheet: listen, send to the agent, speak, listen again
         │   ├── Updater.kt              # Download, verify and hand an update to Android
+        │   ├── NotesSection.kt         # Recording notes: the Record notes button and the notes on this phone
+        │   ├── Notes.kt                # The notes on this phone, and having the agent write one
+        │   ├── RecordNotesService.kt   # Records for notes with the screen on or off (docs/recording-notes.md)
         │   ├── UpdateSection.kt        # Settings → Updates
         │   ├── LocalEngine.kt          # On-device transcription: the loaded model, one run at a time (JNI)
         │   ├── ModelStore.kt           # Downloaded models: where, which are whole, the download running

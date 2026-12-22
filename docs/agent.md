@@ -622,6 +622,10 @@ description, "Turned off" or "From the gallery" above the buttons.
 - **New skill** puts a template in the box ("New skill (not saved)" in the
   dropdown); Discard goes back to the skill shown before. It is off once you
   reach your plan's limit.
+- **Browse skills** (0.46.0) lists the agent's ready-made skills, with what
+  each does. **Add** copies one into your own, where you can change it like
+  any other; it counts toward your plan's limit. The button shows when the
+  agent has some. An agent behind your VoxCtrl server has none.
 - **Save skill** sends it, and the agent can use it from your next question.
   The agent checks it first and its reason is shown when it refuses one (a
   name already taken, an unknown tool, the plan's limit). An empty skill, or

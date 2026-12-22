@@ -98,6 +98,16 @@ object LocalEngine {
     fun transcribe(pcm: FloatArray, language: String?): String = lock.withLock { runLocked(pcm, language) }
 
     /**
+     * [load] and [transcribe] in one go, for a recording's notes
+     * ([RecordNotesService]): the keyboard may load another model, or free
+     * this one, between two parts.
+     */
+    fun transcribeWith(model: LocalModel, file: File, threads: Int, pcm: FloatArray, language: String?): String = lock.withLock {
+        load(model, file, threads)
+        runLocked(pcm, language)
+    }
+
+    /**
      * Hands-free mode's island (a second or so that may be "send"): as
      * [transcribe], but a live clip in progress is stopped rather than waited
      * for, because a skipped island would be a missed "send".
