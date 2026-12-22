@@ -130,6 +130,23 @@ class HostedAgentTest {
                    "skipped":["Skill broken: the skill has no instructions after the frontmatter."]}""",
             )
         }
+        http.createContext("/v1/gallery") { ex ->
+            if (!ex.record()) return@createContext
+            when (ex.requestURI.path) {
+                "/v1/gallery" -> ex.reply(200, GALLERY)
+                "/v1/gallery/email-reply/copy" -> ex.reply(
+                    201,
+                    """{"id":"6f1c2a9e-0000-4000-8000-000000000001","name":"email-reply","description":"Use when…",
+                       "enabled":true,"version":1,"gallery_slug":"email-reply"}""",
+                )
+                "/v1/gallery/meeting-prep/copy" ->
+                    ex.reply(409, """{"error":{"message":"You already have a skill with that name."}}""")
+                else -> ex.reply(404, """{"error":{"message":"Not found."}}""")
+            }
+        }
+        http.createContext("/v1/notes") { ex ->
+            if (ex.record()) ex.reply(200, """{"title":"Launch","summary":"They set a date.","decisions":["Ship Friday"],"todos":["Ana books the room",""]}""")
+        }
         http.createContext("/v1/skills") { ex ->
             if (!ex.record()) return@createContext
             val path = ex.requestURI.path
@@ -177,7 +194,7 @@ class HostedAgentTest {
             if (it.record()) {
                 val soon = java.time.Instant.now().plusSeconds(600).toString()
                 it.reply(
-                    if (it.requestURI.query == "status=open") 200 else 400,
+                    if (it.requestMethod == "POST") 201 else if (it.requestURI.query == "status=open") 200 else 400,
                     """{"tasks":[{"id":"t1","title":"Call mum","status":"open","due_at":"$soon","created_from":"chat"},
                        {"id":"t2","title":"Buy milk","status":"open","created_from":"chat"}]}""",
                 )
@@ -470,12 +487,62 @@ class HostedAgentTest {
     }
 
     @Test
+    fun `the gallery is browsed and a skill copied from it`() {
+        val agent = start()
+        val gallery = agent.gallery()
+        // One with a slug that could not go in a path is left out.
+        assertEquals(listOf("email-reply", "meeting-prep"), gallery.map { it.slug })
+        assertEquals("Email reply", gallery[0].title)
+        assertFalse(gallery[0].addedTo(agent.skills().skills))
+
+        val added = agent.addGallerySkill("email-reply")
+        assertEquals("POST", seen.last().method)
+        assertEquals("Bearer $key", seen.last().headers["Authorization"])
+        assertTrue(added.fromGallery)
+        assertTrue(gallery[0].addedTo(listOf(added)))
+        assertFalse(gallery[1].addedTo(listOf(added)))
+        // The user's own skill of that name: the agent would refuse a second one.
+        assertTrue(gallery[1].addedTo(listOf(SkillInfo("a", "meeting-prep", "", true, 1, null))))
+
+        assertTrue(failure { agent.addGallerySkill("meeting-prep") }.contains("already have a skill with that name"))
+        assertTrue(failure { agent.addGallerySkill("withdrawn") }.contains("no longer offered"))
+        val before = seen.size
+        assertTrue(failure { agent.addGallerySkill("../me/soul") }.contains("not a ready-made skill"))
+        assertEquals(before, seen.size)
+    }
+
+    @Test
+    fun `notes are asked for by transcript, then combined, and a to-do added`() {
+        start()
+        val client = ServerClient(ServerConfig("http://127.0.0.1:${server!!.address.port}/v1", key, null))
+        val note = client.recordingNotes("So we \"ship\" Friday.")
+        assertEquals(NoteSummary("Launch", "They set a date.", listOf("Ship Friday"), listOf("Ana books the room")), note)
+        assertEquals("""{"transcript":"So we \"ship\" Friday."}""", seen.last().body)
+        client.combineNotes(listOf(note, note))
+        val sent = Json.parseObject(seen.last().body)!!["notes"] as List<*>
+        assertEquals(note, NoteSummary.from(sent[1] as Map<*, *>))
+        client.addTask("Ana books the room")
+        assertEquals("/v1/tasks", seen.last().path)
+        assertEquals("""{"title":"Ana books the room"}""", seen.last().body)
+    }
+
+    @Test
+    fun `an older service says nothing of notes`() {
+        val old = HostedCapabilities.parse(CAPS_DEV)!!
+        assertFalse(old.recordingNotes)
+        assertFalse(old.taskCreate)
+        val new = HostedCapabilities.parse("""{"features":{"recording_notes":true,"task_create":true}}""")!!
+        assertTrue(new.recordingNotes)
+        assertTrue(new.taskCreate)
+    }
+
+    @Test
     fun `a skill list is read the way the agent writes it`() {
         val list = AgentSkills.parseList(
             """{"limit":null,"skills":[{"id":"a","name":"one","enabled":false,"version":4,"gallery_slug":"one",
                "created_at":"2026-12-01T00:00:00Z"},{"name":"no id"}]}""",
         )!!
-        assertEquals(listOf(SkillInfo("a", "one", "", false, 4, true)), list.skills)
+        assertEquals(listOf(SkillInfo("a", "one", "", false, 4, "one")), list.skills)
         assertNull(list.limit)
         assertFalse(list.atLimit)
         assertTrue(SkillList(list.skills, 1).atLimit)
@@ -980,6 +1047,11 @@ class HostedAgentTest {
     }
 
     private companion object {
+        const val GALLERY = """{"skills":[
+            {"slug":"email-reply","version":1,"name":"email-reply","description":"Use when…","schedule":null,"skill_md":"---"},
+            {"slug":"../x","version":1,"name":"bad","description":""},
+            {"slug":"meeting-prep","version":1,"name":"meeting-prep","description":"","schedule":null,"skill_md":"---"}]}"""
+
         const val CAPS_DEV = """{"object":"voxctrl.agent.capabilities","platform":"voxagent","model":"gemma-4-26b-a4b",
             "auth":{"type":"bearer","required":true},"privacy_mode":"dev",
             "features":{"run_submission":true,"run_events_sse":true,"run_status":true,"run_stop":true,

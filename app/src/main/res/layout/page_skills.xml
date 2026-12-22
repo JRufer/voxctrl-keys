@@ -53,7 +53,19 @@
             android:visibility="gone" />
         <LinearLayout style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_skill_new" style="@style/SettingsButton" android:text="@string/skills_new" />
-            <Button android:id="@+id/btn_skills_fetch" style="@style/SettingsButton" android:text="@string/skills_fetch" />
+            <Button android:id="@+id/btn_skills_browse" style="@style/SettingsButton" android:text="@string/skills_browse" android:visibility="gone" />
         </LinearLayout>
+        <Button android:id="@+id/btn_skills_fetch" style="@style/SettingsButton" android:text="@string/skills_fetch" />
+    </LinearLayout>
+
+    <!-- Ready-made skills, opened by Browse skills. -->
+    <LinearLayout android:id="@+id/gallery_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <TextView style="@style/SettingsHeading" android:layout_marginTop="10dp" android:text="@string/gallery_title" />
+        <TextView style="@style/SettingsBody" android:text="@string/gallery_note" />
+        <LinearLayout
+            android:id="@+id/gallery_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
     </LinearLayout>
 </LinearLayout>

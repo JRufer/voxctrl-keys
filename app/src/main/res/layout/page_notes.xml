@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Recording notes: record a meeting or memo, and the notes made from the recordings, kept on this phone. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/page_notes"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout android:id="@+id/notes_record_card" style="@style/SettingsPageCard">
+        <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/notes_intro_short" app:more="@string/notes_intro" />
+        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/notes_tell_people" android:textColor="@color/settings_text_0" />
+        <TextView
+            android:id="@+id/notes_state"
+            style="@style/SettingsBody"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/settings_text_0"
+            android:textSize="16sp"
+            android:visibility="gone" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_notes_record" style="@style/SettingsButton" android:text="@string/notes_record" />
+            <Button android:id="@+id/btn_notes_stop" style="@style/SettingsButton" android:text="@string/notes_stop" android:visibility="gone" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/notes_message"
+            style="@style/SettingsBody"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/warn_on_surface"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/notes_list_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <TextView style="@style/SettingsHeading" android:layout_marginTop="10dp" android:text="@string/notes_list" />
+        <LinearLayout
+            android:id="@+id/notes_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/note_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <Button android:id="@+id/btn_note_back" style="@style/SettingsButton" android:text="@string/notes_back" />
+        <TextView android:id="@+id/note_title" style="@style/SettingsTitle" android:layout_marginTop="8dp" android:textSize="20sp" />
+        <TextView android:id="@+id/note_date" style="@style/SettingsBody" />
+        <TextView
+            android:id="@+id/note_problem"
+            style="@style/SettingsBody"
+            android:layout_marginTop="10dp"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/warn_on_surface"
+            android:visibility="gone" />
+        <Button android:id="@+id/btn_note_write" style="@style/SettingsButton" android:text="@string/notes_write" android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/note_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <TextView style="@style/SettingsHeading" android:layout_marginTop="16dp" android:text="@string/notes_summary" />
+            <TextView android:id="@+id/note_summary" style="@style/SettingsBody" android:textColor="@color/settings_text_0" android:textIsSelectable="true" android:textSize="15sp" />
+            <TextView android:id="@+id/note_decisions_heading" style="@style/SettingsHeading" android:text="@string/notes_decisions" />
+            <TextView android:id="@+id/note_decisions" style="@style/SettingsBody" android:textColor="@color/settings_text_0" android:textIsSelectable="true" android:textSize="15sp" />
+            <LinearLayout
+                android:id="@+id/note_todos_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView style="@style/SettingsHeading" android:text="@string/notes_todos" />
+                <TextView android:id="@+id/note_todos_note" style="@style/SettingsBody" android:text="@string/notes_todos_note" />
+                <LinearLayout
+                    android:id="@+id/note_todos"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+                <Button android:id="@+id/btn_note_add_todos" style="@style/SettingsButton" android:text="@string/notes_todos_add" />
+                <TextView
+                    android:id="@+id/note_todos_result"
+                    style="@style/SettingsBody"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <Button android:id="@+id/btn_note_transcript" style="@style/SettingsButton" android:layout_marginTop="12dp" />
+        <TextView android:id="@+id/note_transcript" style="@style/SettingsBody" android:textIsSelectable="true" android:visibility="gone" />
+
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_note_copy" style="@style/SettingsButton" android:text="@string/notes_copy" />
+            <Button android:id="@+id/btn_note_share" style="@style/SettingsButton" android:text="@string/notes_share" />
+            <Button android:id="@+id/btn_note_delete" style="@style/SettingsButton" android:text="@string/notes_delete" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

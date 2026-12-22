@@ -412,6 +412,7 @@
     <string name="page_memory">Memory</string>
     <string name="page_personality">Personality</string>
     <string name="page_skills">Skills</string>
+    <string name="page_notes">Recording notes</string>
     <string name="page_can_use">What it can use</string>
     <string name="page_devices">Devices and backup</string>
     <string name="page_connection">Connection</string>
@@ -451,6 +452,12 @@
     <string name="sum_knows">Memory, personality and skills</string>
     <string name="sum_memory">Facts it remembers about you</string>
     <string name="sum_personality">How it sounds: tone and style</string>
+    <string name="sum_notes">Record a meeting or memo, get a summary</string>
+    <string name="sum_notes_recording">Recording now</string>
+    <plurals name="sum_notes_count">
+        <item quantity="one">%1$d note on this phone</item>
+        <item quantity="other">%1$d notes on this phone</item>
+    </plurals>
     <string name="sum_skills">Things you taught it to do</string>
     <string name="sum_can_use_phone">This phone</string>
     <string name="sum_can_use_both">This phone and your PC</string>
@@ -620,6 +627,14 @@
     <string name="skills_count_limit">%1$d of %2$d skills</string>
     <string name="skills_at_limit">You have reached your plan\'s limit of skills. Edit or delete one of them instead.</string>
     <string name="skills_new">New skill</string>
+    <string name="skills_browse">Browse skills</string>
+    <string name="skills_browse_hide">Hide ready-made skills</string>
+    <string name="gallery_title">Ready-made skills</string>
+    <string name="gallery_note">Add one and it is yours: change it like any other skill. Each counts toward your plan\'s limit.</string>
+    <string name="gallery_add">Add</string>
+    <string name="gallery_adding">Adding…</string>
+    <string name="gallery_added">Added</string>
+    <string name="gallery_add_label">Add %1$s</string>
     <string name="skills_fetch">Fetch again</string>
     <string name="skills_delete">Delete skill</string>
     <string name="skills_delete_title">Delete %1$s?</string>
@@ -744,4 +759,72 @@
     <string name="local_loading">Loading the model…</string>
     <string name="reminders_channel">Reminders and timers</string>
     <string name="reminders_channel_description">Reminders and timers you asked the agent to set.</string>
+
+    <!-- Recording notes (docs/recording-notes.md) -->
+    <string name="notes_intro_short">Record a meeting or a memo and get a title, a summary, decisions and suggested to-dos.</string>
+    <string name="notes_intro">Recording carries on with the screen off; stop it here or from its notification. It hears this phone\'s microphone only, so not the other side of a call, and does not say who said what. The recording is turned into text where your dictation runs and is never saved: each part is dropped once it is text. Vox AI gets the text to write the notes and keeps none of it. The notes stay on this phone until you delete them. An hour of talking uses about 5 of your plan\'s turns.</string>
+    <string name="notes_tell_people">Tell the people around you that you are recording. Many places require it.</string>
+    <string name="notes_record">Record notes</string>
+    <string name="notes_stop">Stop</string>
+    <string name="notes_recording">Recording for notes</string>
+    <string name="notes_recording_text">Tap Stop when you are done.</string>
+    <string name="notes_recording_time">Recording, %1$s</string>
+    <string name="notes_finishing">Finishing your notes…</string>
+    <string name="notes_finishing_long">Finishing your notes. A long recording can take a while, and you can leave this screen.</string>
+    <string name="notes_needs_dictation">Set up dictation first, under Where dictation runs: that is what turns a recording into text.</string>
+    <string name="notes_needs_microphone">Recording needs the microphone. Allow it in Android\'s settings for VoxCtrl Keys.</string>
+    <string name="notes_no_microphone">The recording could not start. Check that nothing else is using the microphone, then try again.</string>
+    <string name="notes_stopped_long">Stopped after 4 hours, the longest a recording can be.</string>
+    <string name="notes_stopped_behind">Stopped early: turning speech into text fell too far behind. What was recorded is being finished.</string>
+    <string name="notes_nothing_heard">Nothing was heard, so there is no note.</string>
+    <string name="notes_not_transcribed">None of the recording could be turned into text.</string>
+    <string name="notes_no_agent">Vox AI is not available. Check Vox AI Agent, then try again.</string>
+    <string name="notes_untitled">Recording, %1$s</string>
+    <string name="notes_list">On this phone</string>
+    <string name="notes_row">%1$s · %2$s</string>
+    <string name="notes_row_unwritten">Not written up yet · %1$s</string>
+    <plurals name="notes_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <plurals name="notes_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="notes_back">All notes</string>
+    <string name="notes_writing">Writing the notes…</string>
+    <string name="notes_writing_long">Vox AI is writing the notes. This can take a minute or two.</string>
+    <string name="notes_problem">The notes are not written yet: %1$s The transcript is safe below.</string>
+    <string name="notes_cut_short">This recording was cut short. What was heard until then is below.</string>
+    <string name="notes_unwritten">The notes are not written yet.</string>
+    <plurals name="notes_missed">
+        <item quantity="one">%1$d part of the recording could not be turned into text and is missing.</item>
+        <item quantity="other">%1$d parts of the recording could not be turned into text and are missing.</item>
+    </plurals>
+    <string name="notes_write">Write the notes</string>
+    <string name="notes_summary">Summary</string>
+    <string name="notes_decisions">Decisions</string>
+    <string name="notes_todos">Suggested to-dos</string>
+    <string name="notes_todos_note">Tick the ones you want on your to-do list. The rest are left out.</string>
+    <string name="notes_todos_add">Add to my to-dos</string>
+    <string name="notes_todo_added">%1$s (added)</string>
+    <plurals name="notes_todos_added">
+        <item quantity="one">%1$d to-do added.</item>
+        <item quantity="other">%1$d to-dos added.</item>
+    </plurals>
+    <string name="notes_todos_failed">Not everything was added: %1$s</string>
+    <string name="notes_transcript">Transcript</string>
+    <string name="notes_transcript_show">Show transcript</string>
+    <string name="notes_transcript_hide">Hide transcript</string>
+    <string name="notes_copy">Copy</string>
+    <string name="notes_share">Share</string>
+    <string name="notes_delete">Delete</string>
+    <string name="notes_delete_title">Delete this note?</string>
+    <string name="notes_delete_message">The notes and the transcript are only on this phone, so this can\'t be undone. To-dos you added stay on your list.</string>
+    <string name="notes_ready">Your notes are ready</string>
+    <string name="notes_not_written">Recording saved as text</string>
+    <string name="notes_recording_channel">Recording for notes</string>
+    <string name="notes_recording_channel_description">Shows while a meeting or memo is being recorded, with a Stop button.</string>
+    <string name="notes_ready_channel">Notes ready</string>
+    <string name="notes_ready_channel_description">When the notes on a recording are written.</string>
 </resources>

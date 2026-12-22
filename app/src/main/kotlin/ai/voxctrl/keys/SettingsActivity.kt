@@ -80,6 +80,7 @@ class SettingsActivity : Activity() {
     private lateinit var account: AccountSection
     private lateinit var onDevice: OnDeviceSection
     private lateinit var modelTest: ModelTestSection
+    private lateinit var notes: NotesSection
 
     /** True once the user has refused the microphone in a way the system will not ask again about. */
     private var micRefused = false
@@ -108,6 +109,7 @@ class SettingsActivity : Activity() {
         DEVICES(R.id.page_devices, R.string.page_devices, R.drawable.ic_privacy, R.id.group_agent_yours, AGENT),
         CONNECTION(R.id.page_connection, R.string.page_connection, R.drawable.ic_link, R.id.group_agent_yours, AGENT),
         ASSISTANT(R.id.page_assistant, R.string.page_assistant, R.drawable.ic_assistant, R.id.group_agent),
+        NOTES(R.id.page_notes, R.string.page_notes, R.drawable.ic_notes, R.id.group_agent),
         UPDATES(R.id.page_updates, R.string.page_updates, R.drawable.ic_update, R.id.group_app),
         MODEL_TEST(R.id.page_model_test, R.string.page_model_test, R.drawable.ic_model_test, R.id.group_app),
         ABOUT(R.id.page_about, R.string.page_about, R.drawable.ic_privacy, R.id.group_app),
@@ -232,6 +234,7 @@ class SettingsActivity : Activity() {
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
         replyVoice = ReplyVoiceSection(this, prefs, network)
         phoneVoice = PhoneVoiceSection(this, prefs, network)
+        notes = NotesSection(this, prefs, ::showSummaries)
         agent = AgentSection(this, prefs, network, ::offerSetup, ::show, ::showSummaries)
         account = AccountSection(this, prefs, ::onAccountChanged)
         UpdateSection(this, prefs, network)
@@ -245,8 +248,11 @@ class SettingsActivity : Activity() {
         show(saved ?: if (twoPane) Page.PLACE else null)
         if (prefs.endpoint.isNotEmpty()) test() else showSetup()
         if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true && !hasMicrophone()) askForMicrophone()
-        // Opened from a setup link; not again when the screen is recreated.
-        if (savedInstanceState == null) takeSetupLink(intent)
+        // Opened from a setup link or a notification; not again when the screen is recreated.
+        if (savedInstanceState == null) {
+            takeSetupLink(intent)
+            takeNote(intent)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -284,13 +290,17 @@ class SettingsActivity : Activity() {
     }
 
     /** Back: to the page this one was opened from, or home. */
-    private fun back() = show(current?.parent)
+    private fun back() {
+        if (current == Page.NOTES && notes.closeNote()) return
+        show(current?.parent)
+    }
 
     /**
      * What opens for [page]: the agent page in place of one under it that is
      * not to be used now, because Vox AI is locked or its row is not shown.
      */
     private fun allowed(page: Page?): Page? = when {
+        page == Page.NOTES && !notes.shown() -> null
         page?.parent == null -> page
         !prefs.agentUnlocked -> Page.AGENT
         page == Page.CAN_USE && !prefs.agentHosted -> Page.AGENT
@@ -303,7 +313,7 @@ class SettingsActivity : Activity() {
      */
     fun show(page: Page?) {
         val wide = twoPane
-        val target = allowed(page ?: if (wide) current ?: Page.PLACE else null)
+        val target = allowed(page ?: if (wide) current ?: Page.PLACE else null) ?: Page.PLACE.takeIf { wide }
         if (target != current) {
             currentFocus?.clearFocus() // fields that save on losing focus
             Page.values().forEach { findViewById<View>(it.view).visibility = if (it == target) View.VISIBLE else View.GONE }
@@ -364,6 +374,9 @@ class SettingsActivity : Activity() {
         }
         // The server's own agent uses nothing on this phone.
         rows[Page.CAN_USE]?.visibility = if (prefs.agentHosted) View.VISIBLE else View.GONE
+        notes.refresh()
+        // An agent that writes notes, or notes made before.
+        rows[Page.NOTES]?.visibility = if (notes.shown()) View.VISIBLE else View.GONE
     }
 
     private fun summary(page: Page): String = when (page) {
@@ -434,6 +447,7 @@ class SettingsActivity : Activity() {
         )
         Page.MODEL_TEST -> getString(R.string.sum_model_test)
         Page.ASSISTANT -> if (!prefs.agentUnlocked) getString(R.string.sum_agent_locked) else getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
+        Page.NOTES -> notes.rowSummary()
         Page.UPDATES -> when {
             prefs.updateAvailable.isNotEmpty() -> getString(R.string.sum_updates_available, prefs.updateAvailable)
             prefs.autoUpdateCheck -> getString(R.string.sum_updates_auto, Updater.currentVersion(this))
@@ -469,6 +483,14 @@ class SettingsActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeSetupLink(intent)
+        takeNote(intent)
+    }
+
+    /** Opened from a recording's notification: its page, and the note when it is finished. */
+    private fun takeNote(intent: Intent?) {
+        val id = intent?.getStringExtra(EXTRA_NOTE) ?: return
+        show(Page.NOTES)
+        notes.openNote(id)
     }
 
     // ── Setup links ───────────────────────────────────────────────────────────
@@ -549,6 +571,7 @@ class SettingsActivity : Activity() {
         agent.refresh()
         account.resume()
         onDevice.attach(true)
+        notes.attach(true)
         reminders()
         showHandsFree()
     }
@@ -690,6 +713,7 @@ class SettingsActivity : Activity() {
         phoneVoice.attach(false)
         agent.pause()
         onDevice.attach(false)
+        notes.attach(false)
         modelTest.stop()
         super.onPause()
     }
@@ -844,6 +868,10 @@ class SettingsActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (agent.onPermissionResult(requestCode, grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)) return
+        if (notes.onPermissionResult(requestCode)) {
+            showSetup()
+            return
+        }
         if (requestCode != REQUEST_MIC) return
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
         // Refused with no dialog left to show: only the system settings can change it now.
@@ -1018,6 +1046,9 @@ class SettingsActivity : Activity() {
     companion object {
         /** Set by the keyboard when it was tapped without microphone permission. */
         const val EXTRA_REQUEST_MIC = "request_mic"
+
+        /** Set by a recording's notifications: the note to show, or "" for the page. */
+        const val EXTRA_NOTE = "note"
         private const val REQUEST_MIC = 1
         private const val REQUEST_NOTIFICATIONS = 2
         private const val STATE_PAGE = "page"

@@ -107,6 +107,7 @@
                 <include layout="@layout/page_devices" />
                 <include layout="@layout/page_connection" />
                 <include layout="@layout/page_assistant" />
+                <include layout="@layout/page_notes" />
                 <include layout="@layout/page_updates" />
                 <include layout="@layout/page_model_test" />
                 <include layout="@layout/page_about" />
