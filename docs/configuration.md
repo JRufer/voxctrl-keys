@@ -20,10 +20,10 @@ The app opens on **home**:
 |---|---|---|
 | Connection | **Account** | [Account](#account): sign in to a VoxCtrl account for hosted speech and agent |
 | Connection | **Where dictation runs** | [Where dictation runs](#where-dictation-runs): this phone, your own server, or Vox Services |
-| Dictation and typing | **Dictation** | [Dictation](#dictation): live text, language, names and jargon |
-| Dictation and typing | **Voice** | [Voice isolation](#voice-isolation), **Speak replies on this phone** and the phone's voice ([On-device](./on-device.md#reply-voice-on-this-phone); always on while signed in, with your own voices), and **Reply voice**, the server's voice for replies ([Server Protocol](./protocol.md#reply-voice)) |
+| Dictation and typing | **Dictation** | [Dictation](#dictation): live text, hands-free, language, names and jargon |
+| Dictation and typing | **Voice** | [Voice isolation](#voice-isolation): only your voice is transcribed, and the sample it learns from |
 | Dictation and typing | **Keyboard** | Microphone position, typing keyboard hand, key click |
-| Agent | **AI agent** | [AI agent](#ai-agent) |
+| Agent | **Vox AI Agent** | [Vox AI Agent](#vox-ai-agent), and rows to the pages under it |
 | Agent | **Phone assistant** | [Phone assistant](#phone-assistant) |
 | App | **Updates** | [Updates](#updates) |
 | App | **Model test** | A debug page: speed, CPU, memory and accuracy of each downloaded model ([On-device transcription](./on-device.md#model-test-debug)) |
@@ -33,7 +33,10 @@ In a window narrower than 600 dp (a phone, or the Fold's cover screen) a
 page replaces home and Back returns to it. In a window 600 dp or wider (an
 unfolded Fold, a tablet) home stays on the left as a list and the open page
 shows beside it, *Where dictation runs* to begin with. Folding or unfolding keeps the
-open page.
+open page. A page opened from a row on another page (0.45.0), such as
+*Vox AI Agent* → *Conversation*, has a back arrow at every width.
+
+A setting has one line of help; **Learn more** opens the rest of it in place.
 
 ## Settings
 
@@ -55,8 +58,8 @@ changes.
 
 While the account runs dictation, the server on **Where dictation runs** is
 **Vox Services**, with no fields; otherwise that page stays yours,
-and Settings → **Vox AI Agent** shows only the agent's name (saved to the account, so
-the desktop app answers to the same name) and the reply settings. With **This phone**
+and Settings → **Vox AI Agent** → **Connection** has nothing to fill in. The agent's
+name is saved to the account, so the desktop app answers to it too. With **This phone**
 chosen, dictation stays on the phone.
 
 ### Where dictation runs
@@ -104,8 +107,6 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 |---|---|---|
 | **Show words as I speak** | on | Live text. Off: the words appear only when you stop, with one request per dictation instead of several a second |
 | **Keep listening after "send"** (beta) | off | Hands-free tap recordings: pause, say "send", pause, and what you said so far is typed while the mic stays on. Needs a model on the phone, which hears the word on the phone; greyed out until one is downloaded. See [Voice commands](./voice-commands.md#hands-free-send) |
-| **End my turn after a pause** | off, 1.5 s | In a hands-free conversation with the agent, and in a turn said to it ("Hey Carl, …"), a pause this long (0.5 to 5 s) ends a turn as "send" does; plain dictation still needs "send". See [Voice commands](./voice-commands.md#talking-with-the-agent-hands-free) |
-| **Let me talk over the agent** | on | In a hands-free conversation, record through the phone's echo canceller so talking over a reply stops it; off (or without one), the mic is muted while the agent speaks |
 | **Language** | empty | A language code (`en`, `de`, …) sent with each request. Empty uses the server's own setting. Only whisper.cpp models honour it |
 | **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Vox Control" and "Hey" with the agent's name ("Hey Vox" for an agent with no name) are sent ahead of them without being listed here. Only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it |
 | **Microphone position on wide screens** | Centre | Where the microphone pill sits when the keyboard is 600 dp or wider: Left, Centre or Right. See [The Keyboard Bar](./ui.md#layout-rules) |
@@ -115,20 +116,35 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 Language, names and jargon save when you leave the field or the screen; the
 rest save as you change them.
 
-### AI agent
+<a id="ai-agent"></a>
 
-Shown for every server; they only matter when the server has an agent. See
-[Talking to the agent](./agent.md).
+### Vox AI Agent
+
+They only matter when there is an agent. See [Talking to the
+agent](./agent.md#settings).
 
 | Setting | Default | Meaning |
 |---|---|---|
-| **Agent commands** | on | Send "Hey Carl, …" (the agent's name) to the agent. Off: it is typed like any other dictation |
-| **Also heard as** | empty | Other spellings your speech engine writes for the agent's name, comma separated; "Hey" and any of them wakes the agent too |
-| **Send after a pause** | off, 2 s | A recording for the agent (a hold, the reply window, an approval, the phone assistant) is sent once you stop talking this long, 0.5 to 5 s (0.34.0). See [Sending after a pause](./agent.md#sending-after-a-pause) |
-| **Read replies aloud** | on | Speak the agent's replies with the server's text-to-speech |
-| **Reply window (seconds)** | 15 | How long after a reply the next dictation goes back to the agent. 0 to 120; 0 turns it off |
-| **Run commands on my PC** | off | Shown while signed in to an account that provides the agent. Lets the agent use the commands of the account's PC, each approved here (0.27.0). See [Commands on your PC](./agent.md#commands-on-your-pc) |
+| **Vox AI Agent** | on | Send "Hey Carl, …" (the agent's name) to the agent. Off: it is typed like any other dictation |
+| **What you call it** | Vox | A hosted agent's name |
+| **Other spellings it answers to** | empty | Other spellings your speech engine writes for the agent's name, comma separated; "Hey" and any of them wakes the agent too |
+| **Read replies aloud** | on | Speak the agent's replies, in the voice on **Reply voice** |
 | **Show replies in a floating bubble** | off | Replies float over other apps instead of showing above the bar. Needs "Display over other apps" |
+
+The pages under it:
+
+| Page | Setting | Default | Meaning |
+|---|---|---|---|
+| **Reply voice** | **Speak replies on this phone** and the phone's voice | off | [On-device](./on-device.md#reply-voice-on-this-phone); always on while signed in, with your own voices |
+| **Reply voice** | **Reply voice on the VoxCtrl server** | the server's | Shown while the phone's voice is not the account's. See [Server Protocol](./protocol.md#reply-voice) |
+| **Conversation** | **Send after a pause** | off, 2 s | Whatever you say to the agent (a hold, the reply window, an approval, a hands-free conversation, the phone assistant) is sent once you stop talking this long, 0.5 to 5 s. See [Sending after a pause](./agent.md#sending-after-a-pause) |
+| **Conversation** | **Reply window (seconds)** | 15 | How long after a reply the next dictation goes back to the agent. 0 to 120; 0 turns it off |
+| **Conversation** | **Let me talk over the agent** | on | In a hands-free conversation, record through the phone's echo canceller so talking over a reply stops it; off (or without one), the mic is muted while the agent speaks |
+| **What it knows about you** | **Memory**, **Personality**, **Skills** | the agent's own | Editors for what the agent keeps: [Memory](./agent.md#memory), [Personality](./agent.md#personality), [Skills](./agent.md#skills) |
+| **What it can use** | **It can look up**, **It can do** | off | Shown for a hosted agent: [Phone info](./agent.md#phone-info) and [Phone actions](./agent.md#phone-actions) |
+| **What it can use** | **Run commands on my PC** | off | Shown while signed in to an account that provides the agent. Lets the agent use the commands of the account's PC, each approved here (0.27.0). See [Commands on your PC](./agent.md#commands-on-your-pc) |
+| **Devices and backup** | **Devices**, **Recovery code**, **Backup** | | [Devices](./agent.md#devices) and [Backup](./agent.md#backup) |
+| **Connection** | The agent on my VoxCtrl server, or **Another agent** with its **Address** and **Key** | the server's | Not shown while an account runs the agent. **Advanced** has **Trust a test server** (off), for a test service you run |
 
 ### Phone assistant
 
@@ -189,8 +205,7 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `api_key_sealed` | The API key, AES-256-GCM encrypted (12-byte IV followed by ciphertext, base64) under the Android Keystore key `voxctrl_keys_api_key` |
 | `live_text` | boolean |
 | `hands_free` | boolean: **Keep listening after "send"** (0.28.0) |
-| `hands_free_pause_end`, `hands_free_pause_ms` | boolean and int (ms, 500 to 5000, default 1500): **End my turn after a pause** (0.32.0) |
-| `agent_pause_send`, `agent_pause_ms` | boolean and int (ms, 500 to 5000, default 2000): **Send after a pause** (0.34.0) |
+| `agent_pause_send`, `agent_pause_ms` | boolean and int (ms, 500 to 5000, default 2000): **Send after a pause** (0.34.0). From 0.45.0 also in hands-free conversations; `hands_free_pause_end` and `hands_free_pause_ms`, which held that before, are merged into these once and removed |
 | `hands_free_echo_cancel` | boolean, default true: **Let me talk over the agent** (0.32.0) |
 | `language`, `vocabulary` | strings |
 | `pill_position` | `left`, `center` or `right` |
@@ -198,7 +213,7 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `key_click_strength` | `heavy` (Firm, the default) or `standard` |
 | `voice_isolation` | boolean: send `X-VoxCtrl-Client` so the server keeps only your voice |
 | `client_id` | 32 random hex digits; this keyboard's id on the server for voice isolation, made on first use |
-| `agent_also_heard` | **Also heard as**, as typed (comma separated) |
+| `agent_also_heard` | **Other spellings it answers to**, as typed (comma separated) |
 | `legacy_agent_name_checked` | boolean: the old "Agent" placeholder for an unnamed hosted agent has been cleared (0.17.0) |
 | `account_server` | The account server's `scheme://host[:port]`, kept after signing out |
 | `account_session_sealed` | The session token while signed in, encrypted like the API key |

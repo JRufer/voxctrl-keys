@@ -9,6 +9,9 @@ import ai.voxctrl.keys.core.KeyboardPlacement
 import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.PairingCode
 import ai.voxctrl.keys.core.PairingException
+import ai.voxctrl.keys.core.PhoneEngine
+import ai.voxctrl.keys.core.Phonon
+import ai.voxctrl.keys.core.PocketTts
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerBox
 import ai.voxctrl.keys.core.ServerException
@@ -83,14 +86,27 @@ class SettingsActivity : Activity() {
 
     // ── Navigation ────────────────────────────────────────────────────────────
 
-    /** The settings pages, in the order home lists them. */
-    enum class Page(val view: Int, val title: Int, val icon: Int, val group: Int) {
+    /**
+     * The settings pages, in the order their rows are listed. A page with a
+     * [parent] is opened from a row on that page instead of from home, and
+     * Back returns there. An [icon] of 0 is a row without one.
+     */
+    enum class Page(val view: Int, val title: Int, val icon: Int, val group: Int, val parent: Page? = null) {
         ACCOUNT(R.id.page_account, R.string.page_account, R.drawable.ic_account, R.id.group_connection),
         PLACE(R.id.page_place, R.string.page_place, R.drawable.ic_on_device, R.id.group_connection),
         DICTATION(R.id.page_dictation, R.string.page_dictation, R.drawable.ic_dictation, R.id.group_typing),
         VOICE(R.id.page_voice, R.string.page_voice, R.drawable.ic_voice, R.id.group_typing),
         KEYBOARD(R.id.page_keyboard, R.string.page_keyboard, R.drawable.ic_keyboard, R.id.group_typing),
         AGENT(R.id.page_agent, R.string.page_agent, R.drawable.ic_agent, R.id.group_agent),
+        REPLY_VOICE(R.id.page_reply_voice, R.string.page_reply_voice, 0, R.id.group_agent_replies, AGENT),
+        CONVERSATION(R.id.page_conversation, R.string.page_conversation, 0, R.id.group_agent_replies, AGENT),
+        KNOWS(R.id.page_knows, R.string.page_knows, R.drawable.ic_memory, R.id.group_agent_yours, AGENT),
+        MEMORY(R.id.page_memory, R.string.page_memory, R.drawable.ic_memory, R.id.group_agent_knows, KNOWS),
+        PERSONALITY(R.id.page_personality, R.string.page_personality, R.drawable.ic_agent, R.id.group_agent_knows, KNOWS),
+        SKILLS(R.id.page_skills, R.string.page_skills, R.drawable.ic_assistant, R.id.group_agent_knows, KNOWS),
+        CAN_USE(R.id.page_can_use, R.string.page_can_use, R.drawable.ic_on_device, R.id.group_agent_yours, AGENT),
+        DEVICES(R.id.page_devices, R.string.page_devices, R.drawable.ic_privacy, R.id.group_agent_yours, AGENT),
+        CONNECTION(R.id.page_connection, R.string.page_connection, R.drawable.ic_link, R.id.group_agent_yours, AGENT),
         ASSISTANT(R.id.page_assistant, R.string.page_assistant, R.drawable.ic_assistant, R.id.group_agent),
         UPDATES(R.id.page_updates, R.string.page_updates, R.drawable.ic_update, R.id.group_app),
         MODEL_TEST(R.id.page_model_test, R.string.page_model_test, R.drawable.ic_model_test, R.id.group_app),
@@ -105,6 +121,9 @@ class SettingsActivity : Activity() {
     private lateinit var pageScroll: ScrollView
     private val rows = mutableMapOf<Page, View>()
 
+    /** How far down a page was when a page under it was opened, to go back to the same row. */
+    private val scrolled = mutableMapOf<Page, Int>()
+
     /** The page open now; null for home. In the two-pane layout a page is always open. */
     var current: Page? = null
         private set
@@ -113,7 +132,7 @@ class SettingsActivity : Activity() {
     private val twoPane: Boolean get() = resources.configuration.screenWidthDp >= TWO_PANE_DP
 
     private val backCallback: Any? by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) OnBackInvokedCallback { show(null) } else null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) OnBackInvokedCallback { back() } else null
     }
 
     /** Keeps home's summaries in step with every change, wherever it is made. */
@@ -144,7 +163,7 @@ class SettingsActivity : Activity() {
         pageTitle = findViewById(R.id.page_title)
         backButton = findViewById(R.id.btn_back)
         pageScroll = findViewById(R.id.page_scroll)
-        backButton.setOnClickListener { show(null) }
+        backButton.setOnClickListener { back() }
         buildRows()
 
         address = findViewById(R.id.edit_address)
@@ -181,27 +200,11 @@ class SettingsActivity : Activity() {
         handsFree.isChecked = prefs.handsFree
         handsFree.setOnCheckedChangeListener { _, checked -> prefs.handsFree = checked }
 
-        val pauseEnd = findViewById<Switch>(R.id.switch_hands_free_pause)
-        val pause = findViewById<EditText>(R.id.edit_hands_free_pause)
-        pauseEnd.isChecked = prefs.handsFreePauseEnd
-        pause.isEnabled = prefs.handsFreePauseEnd
-        pause.setText(formatSeconds(prefs.handsFreePauseMs))
-        pauseEnd.setOnCheckedChangeListener { _, checked ->
-            prefs.handsFreePauseEnd = checked
-            pause.isEnabled = checked
-        }
-        pause.setOnFocusChangeListener { _, focused ->
-            if (focused) return@setOnFocusChangeListener
-            val secs = pause.text.toString().replace(',', '.').toDoubleOrNull()
-            if (secs != null) prefs.handsFreePauseMs = (secs * 1000).toInt()
-            pause.setText(formatSeconds(prefs.handsFreePauseMs))
-        }
-
         val echo = findViewById<Switch>(R.id.switch_hands_free_echo)
         echo.isChecked = prefs.handsFreeEchoCancel
         echo.setOnCheckedChangeListener { _, checked -> prefs.handsFreeEchoCancel = checked }
         if (!android.media.audiofx.AcousticEchoCanceler.isAvailable()) {
-            findViewById<TextView>(R.id.hands_free_echo_note).setText(R.string.hands_free_echo_missing)
+            findViewById<HelpText>(R.id.hands_free_echo_note).set(getString(R.string.hands_free_echo_missing))
         }
 
         val language = findViewById<EditText>(R.id.edit_language)
@@ -229,7 +232,7 @@ class SettingsActivity : Activity() {
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
         replyVoice = ReplyVoiceSection(this, prefs, network)
         phoneVoice = PhoneVoiceSection(this, prefs, network)
-        agent = AgentSection(this, prefs, network, ::offerSetup) { show(Page.ACCOUNT) }
+        agent = AgentSection(this, prefs, network, ::offerSetup, ::show, ::showSummaries)
         account = AccountSection(this, prefs, ::onAccountChanged)
         UpdateSection(this, prefs, network)
         onDevice = OnDeviceSection(this, prefs, ::showPlace)
@@ -264,12 +267,34 @@ class SettingsActivity : Activity() {
         Page.values().forEach { page ->
             val group = findViewById<ViewGroup>(page.group)
             val row = layoutInflater.inflate(R.layout.settings_row, group, false)
-            row.findViewById<ImageView>(R.id.row_icon).setImageResource(page.icon)
+            val icon = row.findViewById<ImageView>(R.id.row_icon)
+            if (page.icon != 0) {
+                icon.setImageResource(page.icon)
+            } else {
+                // Among a card's switches: the title lines up with theirs.
+                icon.visibility = View.GONE
+                row.setPadding(0, 0, 0, 0)
+                ((row.findViewById<View>(R.id.row_title).parent as View).layoutParams as LinearLayout.LayoutParams).marginStart = 0
+            }
             row.findViewById<TextView>(R.id.row_title).setText(page.title)
             row.setOnClickListener { show(page) }
             group.addView(row)
             rows[page] = row
         }
+    }
+
+    /** Back: to the page this one was opened from, or home. */
+    private fun back() = show(current?.parent)
+
+    /**
+     * What opens for [page]: the agent page in place of one under it that is
+     * not to be used now, because Vox AI is locked or its row is not shown.
+     */
+    private fun allowed(page: Page?): Page? = when {
+        page?.parent == null -> page
+        !prefs.agentUnlocked -> Page.AGENT
+        page == Page.CAN_USE && !prefs.agentHosted -> Page.AGENT
+        else -> page
     }
 
     /**
@@ -278,17 +303,22 @@ class SettingsActivity : Activity() {
      */
     fun show(page: Page?) {
         val wide = twoPane
-        val target = page ?: if (wide) current ?: Page.PLACE else null
+        val target = allowed(page ?: if (wide) current ?: Page.PLACE else null)
         if (target != current) {
             currentFocus?.clearFocus() // fields that save on losing focus
             Page.values().forEach { findViewById<View>(it.view).visibility = if (it == target) View.VISIBLE else View.GONE }
+            current?.let { scrolled[it] = pageScroll.scrollY }
+            val at = if (target != null && target == current?.parent) scrolled[target] ?: 0 else 0
             pageScroll.scrollTo(0, 0)
+            if (at > 0) pageScroll.post { if (current == target) pageScroll.scrollTo(0, at) }
         }
         if (target == Page.MODEL_TEST && target != current) modelTest.refreshModels()
         if (current == Page.MODEL_TEST && target != current) modelTest.stop()
         current = target
         target?.let { pageTitle.setText(it.title) }
-        rows.forEach { (p, row) -> row.isActivated = wide && p == target }
+        // Beside the page, home marks the row it was reached from.
+        val top = generateSequence(target) { it.parent }.lastOrNull()
+        rows.forEach { (p, row) -> row.isActivated = wide && p == top }
 
         val home = homePane.layoutParams as LinearLayout.LayoutParams
         if (wide) {
@@ -304,10 +334,11 @@ class SettingsActivity : Activity() {
         homePane.visibility = if (wide || target == null) View.VISIBLE else View.GONE
         pagePane.visibility = if (target != null) View.VISIBLE else View.GONE
         divider.visibility = if (wide) View.VISIBLE else View.GONE
-        backButton.visibility = if (wide) View.GONE else View.VISIBLE
-        pageTitle.setPadding(if (wide) (16 * resources.displayMetrics.density).toInt() else 0, 0, 0, 0)
+        val canGoBack = target != null && (!wide || target.parent != null)
+        backButton.visibility = if (canGoBack) View.VISIBLE else View.GONE
+        pageTitle.setPadding(if (!canGoBack) (16 * resources.displayMetrics.density).toInt() else 0, 0, 0, 0)
         showSummaries()
-        listenForBack(!wide && target != null)
+        listenForBack(canGoBack)
     }
 
     private fun listenForBack(on: Boolean) {
@@ -322,15 +353,17 @@ class SettingsActivity : Activity() {
     @SuppressLint("GestureBackNavigation")
     @Deprecated("Android 13 and newer use the OnBackInvokedCallback above.")
     override fun onBackPressed() {
-        if (!twoPane && current != null) show(null) else @Suppress("DEPRECATION") super.onBackPressed()
+        if (current != null && (!twoPane || current?.parent != null)) back() else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
-    /** Each home row's second line: what its page is set to now. */
+    /** Each row's second line: what its page is set to now. */
     private fun showSummaries() {
         if (rows.isEmpty()) return
         Page.values().forEach { page ->
             rows[page]?.findViewById<TextView>(R.id.row_summary)?.text = summary(page)
         }
+        // The server's own agent uses nothing on this phone.
+        rows[Page.CAN_USE]?.visibility = if (prefs.agentHosted) View.VISIBLE else View.GONE
     }
 
     private fun summary(page: Page): String = when (page) {
@@ -369,10 +402,36 @@ class SettingsActivity : Activity() {
         Page.AGENT -> when {
             !prefs.agentUnlocked -> getString(R.string.sum_agent_locked)
             !prefs.agentEnabled -> getString(R.string.sum_off)
-            prefs.agentHosted -> getString(R.string.sum_agent_hosted, prefs.hostedName)
-            prefs.agentName.isNotEmpty() -> getString(R.string.sum_agent_server, prefs.agentName)
-            else -> getString(R.string.sum_agent_server_unnamed)
+            // An agent is set but the server has not named one, or nothing is set.
+            !prefs.agentConfigured || (!prefs.agentHosted && prefs.agentName.isEmpty()) -> getString(R.string.sum_agent_not_set_up)
+            else -> getString(R.string.sum_agent_on, prefs.agentName.ifEmpty { prefs.hostedName })
         }
+        Page.REPLY_VOICE -> replyVoiceSummary()
+        Page.CONVERSATION -> listOf(
+            if (prefs.agentPauseSend) {
+                getString(R.string.sum_conversation_pause, formatSeconds(prefs.agentPauseMs))
+            } else {
+                getString(R.string.sum_conversation_no_pause)
+            },
+            if (prefs.replyWindowSecs > 0) {
+                getString(R.string.sum_conversation_window, prefs.replyWindowSecs)
+            } else {
+                getString(R.string.sum_conversation_no_window)
+            },
+        ).joinToString(" · ")
+        Page.KNOWS -> getString(R.string.sum_knows)
+        Page.MEMORY -> getString(R.string.sum_memory)
+        Page.PERSONALITY -> getString(R.string.sum_personality)
+        Page.SKILLS -> getString(R.string.sum_skills)
+        Page.CAN_USE -> getString(if (prefs.accountManagesAgent) R.string.sum_can_use_both else R.string.sum_can_use_phone)
+        Page.DEVICES -> agent.devicesSummary() ?: getString(if (prefs.agentHosted) R.string.sum_devices else R.string.sum_devices_backup)
+        Page.CONNECTION -> getString(
+            when {
+                prefs.accountManagesAgent -> R.string.sum_connection_account
+                prefs.agentHosted -> R.string.sum_connection_hosted
+                else -> R.string.sum_connection_server
+            },
+        )
         Page.MODEL_TEST -> getString(R.string.sum_model_test)
         Page.ASSISTANT -> if (!prefs.agentUnlocked) getString(R.string.sum_agent_locked) else getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
         Page.UPDATES -> when {
@@ -381,6 +440,18 @@ class SettingsActivity : Activity() {
             else -> getString(R.string.sum_updates, Updater.currentVersion(this))
         }
         Page.ABOUT -> getString(R.string.sum_about)
+    }
+
+    /** Where replies are spoken, and in which voice when it is one of this phone's. */
+    private fun replyVoiceSummary(): String {
+        if (!PhoneVoice.supported || !(prefs.signedIn || prefs.phoneVoice)) return getString(R.string.sum_reply_voice_server)
+        val voice = PhoneVoice.setting(prefs)
+        return when {
+            PocketTts.ownVoiceId(voice) != null || Phonon.ownVoiceId(voice) != null -> getString(R.string.sum_reply_voice_own)
+            voice.isNotEmpty() -> voice
+            prefs.phoneEngine == PhoneEngine.POCKET -> PocketTts.DEFAULT_VOICE.name
+            else -> getString(R.string.phone_voice_default)
+        }
     }
 
     private fun serverSummary(endpoint: String): String {
@@ -486,7 +557,11 @@ class SettingsActivity : Activity() {
     private fun showHandsFree() {
         val ready = LocalEngine.supported && LocalModels.ALL.any { ModelStore.ready(this, it) }
         findViewById<Switch>(R.id.switch_hands_free).isEnabled = ready
-        findViewById<TextView>(R.id.hands_free_note).setText(if (ready) R.string.hands_free_note else R.string.hands_free_needs_model)
+        findViewById<HelpText>(R.id.hands_free_note).set(
+            getString(R.string.hands_free_note_short),
+            getString(R.string.hands_free_note) + "\n\n" + getString(R.string.hands_free_conversation_note),
+            warning = if (ready) null else getString(R.string.hands_free_needs_model),
+        )
     }
 
     /**
@@ -526,6 +601,7 @@ class SettingsActivity : Activity() {
             showSetup()
         }
         showPlace()
+        show(current) // a page the account no longer offers closes
     }
 
     // ── Where dictation runs ──────────────────────────────────────────────────

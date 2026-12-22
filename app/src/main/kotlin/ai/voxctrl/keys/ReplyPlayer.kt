@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * Each sentence is made into speech on this phone ([PhoneVoice], Phonon)
  * when that is in use (signed in to a VoxCtrl account, or turned on in
- * Settings → Voice, and the model downloaded): it plays as it is made and
+ * Settings → Vox AI Agent → Reply voice, and the model downloaded): it plays as it is made and
  * no audio crosses the network. Otherwise it is sent to the user's VoxCtrl
  * server (`POST /v1/audio/speech`, in the voice picked in the VoxCtrl
  * desktop app, else the server's default).

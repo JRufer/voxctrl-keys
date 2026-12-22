@@ -65,7 +65,8 @@ voxctrl-keys/
         │   ├── WaveformView.kt         # The moving bars while listening
         │   ├── FoldWatcher.kt          # Fold and posture, via androidx.window
         │   ├── Prefs.kt                # Settings; the API key encrypted with the Keystore
-        │   ├── SettingsActivity.kt     # The settings screen: home and its pages
+        │   ├── SettingsActivity.kt     # The settings screen: home, its pages and the pages under them
+        │   ├── HelpText.kt             # A setting's line of help, with Learn more
         │   ├── VoiceIsolationSection.kt # Settings → Voice isolation: record the sample, the switch
         │   ├── AgentConversation.kt    # A conversation with the agent: the turn, approvals, the reply window
         │   ├── AgentPanel.kt           # The agent's panel, shared by the bar, the bubble and the assistant sheet
@@ -73,9 +74,9 @@ voxctrl-keys/
         │   ├── ReplyPlayer.kt          # Speech for a reply: fetched per sentence, played in order
         │   ├── Accounts.kt             # Signing in and out of a VoxCtrl account, renewal, the agent's name to the account
         │   ├── AccountSection.kt       # Settings → Account
-        │   ├── AgentSection.kt         # Settings → Vox AI Agent (server or hosted agent, usage meter) and Phone assistant
-        │   ├── MemorySection.kt        # Settings → Vox AI Agent → Memory: the agent's memory file, Save once edited
-        │   ├── SoulSection.kt          # Settings → Vox AI Agent → soul.md: filled from the agent, Reload once edited
+        │   ├── AgentSection.kt         # Settings → Vox AI Agent and most pages under it, and Phone assistant
+        │   ├── MemorySection.kt        # Settings → Vox AI Agent → What it knows about you → Memory: the agent's memory file, Save once edited
+        │   ├── SoulSection.kt          # Settings → Vox AI Agent → What it knows about you → Personality: the agent's soul.md, Save once edited
         │   ├── LocalActions.kt         # What a hosted agent may do on the phone after a yes: copy to the clipboard
         │   ├── AssistantService.kt     # The three services that make the app selectable as the assistant
         │   ├── AssistantSession.kt     # The assistant sheet: listen, send to the agent, speak, listen again

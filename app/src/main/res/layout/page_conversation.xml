@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vox AI Agent, Conversation: when a question is sent, and how the talk goes on. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/page_conversation"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <Switch android:id="@+id/switch_agent_pause_send" style="@style/SettingsSwitch" android:text="@string/agent_pause_send" />
+        <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:text="@string/agent_pause_send_note_short" app:more="@string/agent_pause_send_note" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_agent_pause" android:text="@string/agent_pause_secs" />
+        <EditText
+            android:id="@+id/edit_agent_pause"
+            style="@style/SettingsField"
+            android:importantForAutofill="no"
+            android:inputType="numberDecimal"
+            android:maxLength="3" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_reply_window" android:text="@string/agent_reply_window" />
+        <EditText
+            android:id="@+id/edit_reply_window"
+            style="@style/SettingsField"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:maxLength="3" />
+        <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:text="@string/agent_reply_window_note_short" app:more="@string/agent_reply_window_note" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <Switch android:id="@+id/switch_hands_free_echo" style="@style/SettingsSwitch" android:text="@string/hands_free_echo" />
+        <ai.voxctrl.keys.HelpText android:id="@+id/hands_free_echo_note" style="@style/SettingsBody" android:text="@string/hands_free_echo_note_short" app:more="@string/hands_free_echo_note" />
+    </LinearLayout>
+</LinearLayout>

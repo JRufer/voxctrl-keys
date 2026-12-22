@@ -13,7 +13,7 @@ import java.text.NumberFormat
 import java.util.concurrent.ExecutorService
 
 /**
- * Settings → AI agent → Memory: the facts the agent keeps about the user (its
+ * Settings → Vox AI Agent → What it knows about you → Memory: the facts the agent keeps about the user (its
  * memory file: "Home: Huntsville, Alabama", "Birthday: 3 May"). The agent
  * keeps it (one per account, shared with the VoxCtrl desktop app), adds to it
  * when told something worth keeping, and reads all of it on every turn. The

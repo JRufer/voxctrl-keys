@@ -4,7 +4,7 @@ package ai.voxctrl.keys.core
  * What a hands-free dictation shows in the field while it goes on.
  *
  * A hands-free recording is sent in parts: each "send", and each pause when
- * "End my turn after a pause" is on, cuts one ([HandsFree]). A part that
+ * "Send after a pause" is on, cuts one ([HandsFree]). A part that
  * isn't delivered is carried and only typed with a later one, so until then
  * it exists nowhere but in memory. The field shows the dictation as
  * composing (live) text, and each new part's live text starts from nothing:

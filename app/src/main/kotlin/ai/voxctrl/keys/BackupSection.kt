@@ -11,7 +11,7 @@ import android.widget.TextView
 import java.util.concurrent.ExecutorService
 
 /**
- * Settings → AI agent → Back up your agent: Export all saves everything the
+ * Settings → Vox AI Agent → Devices and backup → Backup: Export all saves everything the
  * agent keeps for the user (soul.md, memory, skills, to-dos, settings,
  * conversations) to a file they choose; Import puts such a file back, here
  * or on another account, to rebuild the agent. Import only adds. The same

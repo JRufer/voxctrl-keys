@@ -75,4 +75,29 @@ class PauseSendTest {
         assertFalse(pause.push(8_000 + 31_999, 0.0f))
         assertTrue(pause.push(8_000 + 32_000, 0.0f))
     }
+
+    // One setting from the two there were before 0.45.0.
+    private fun merged(agent: Pair<Boolean, Int>, handsFree: Pair<Boolean, Int>) = PauseSend.merge(
+        PauseSend.Setting(agent.first, agent.second),
+        PauseSend.Setting(handsFree.first, handsFree.second),
+    )
+
+    @Test
+    fun theMergedSettingIsOnIfEitherWas() {
+        assertEquals(PauseSend.Setting(false, 2_000), merged(false to 2_000, false to 1_500))
+        assertEquals(PauseSend.Setting(true, 3_000), merged(true to 3_000, false to 1_500))
+        assertEquals(PauseSend.Setting(true, 1_500), merged(false to 2_000, true to 1_500))
+    }
+
+    @Test
+    fun withBothOnTheLongerPauseIsKept() {
+        assertEquals(PauseSend.Setting(true, 2_000), merged(true to 2_000, true to 1_500))
+        assertEquals(PauseSend.Setting(true, 4_000), merged(true to 2_000, true to 4_000))
+    }
+
+    @Test
+    fun aMergedPauseStaysWithinTheLimits() {
+        assertEquals(PauseSend.Setting(true, 5_000), merged(false to 2_000, true to 9_000))
+        assertEquals(PauseSend.Setting(true, 500), merged(true to 100, false to 1_500))
+    }
 }

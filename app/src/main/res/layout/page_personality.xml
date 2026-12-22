@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Personality: the agent's soul.md, how it sounds. Kept by the agent, read on every turn; shown once
+     the agent answers. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/page_personality"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <include android:id="@+id/soul_missing" layout="@layout/agent_missing" />
+
+    <LinearLayout android:id="@+id/soul_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/soul_intro_short" app:more="@string/soul_intro" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_agent_soul" android:text="@string/soul_label" />
+        <EditText
+            android:id="@+id/edit_agent_soul"
+            style="@style/SettingsField"
+            android:gravity="top|start"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textCapSentences"
+            android:maxLength="20000"
+            android:minLines="6"
+            android:maxLines="14"
+            android:scrollbars="vertical"
+            android:fontFamily="monospace"
+            android:textSize="14sp" />
+        <TextView android:id="@+id/agent_soul_count" style="@style/SettingsBody" />
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_soul_reload" style="@style/SettingsButton" android:text="@string/soul_reload" android:visibility="gone" />
+            <Button android:id="@+id/btn_soul_discard" style="@style/SettingsButton" android:text="@string/soul_discard" android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_soul_file" style="@style/SettingsButton" android:text="@string/soul_open_file" />
+            <Button android:id="@+id/btn_soul_default" style="@style/SettingsButton" android:text="@string/soul_use_default" android:visibility="gone" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/agent_soul_result"
+            style="@style/SettingsBody"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

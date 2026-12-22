@@ -45,7 +45,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     /** Any sample that was not zero: Android records pure silence when it keeps the microphone from the app. */
     private var heardAnything = false
 
-    /** Sends after a pause (Settings → AI agent, "Send after a pause"); null when off. */
+    /** Sends after a pause (Settings → Vox AI Agent → Conversation, "Send after a pause"); null when off. */
     private var pauseSend: PauseSend? = null
 
     /** The user started this recording (opened the sheet or tapped): only a tap ends it. */

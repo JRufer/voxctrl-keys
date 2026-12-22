@@ -169,7 +169,7 @@ No reply audio crosses the network then.
 - **When.** Always while signed in to a VoxCtrl account (Settings → Account):
   the voice is the account's (`account.reply_voice`, shared with the desktop
   app), and signing in starts the model download by itself. Otherwise
-  Settings → Voice → **Speak replies on this phone** turns it on. Until the
+  Settings → Vox AI Agent → Reply voice → **Speak replies on this phone** turns it on. Until the
   model is downloaded, or on a phone that can't run it, the VoxCtrl server
   speaks as before (`Phonon.speaksOnPhone`, core).
 - **The files.** `Phonon.MODEL` (core): `config.json`, `tokenizer.json`,
@@ -204,7 +204,7 @@ workflow) downloads the model on the emulator and speaks in three voices.
 
 ## Your own voice with Pocket TTS
 
-From 0.22.0, Settings → Voice → **Voice model** can switch the phone's reply
+From 0.22.0, Settings → Vox AI Agent → Reply voice → **Voice model** can switch the phone's reply
 voice from Phonon to Kyutai's [Pocket TTS](https://huggingface.co/kyutai/pocket-tts)
 (100M parameters, English). It runs in the same library: `ptts` 0.8.5 loads
 Pocket TTS checkpoints, and Pocket's checkpoint carries the speaker encoder

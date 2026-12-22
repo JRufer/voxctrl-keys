@@ -14,7 +14,7 @@ import java.text.NumberFormat
 import java.util.concurrent.ExecutorService
 
 /**
- * Settings → Vox AI Agent → soul.md: the text that tells the agent how to sound.
+ * Settings → Vox AI Agent → What it knows about you → Personality (soul.md): the text that tells the agent how to sound.
  * The agent keeps it (one per account, shared with the VoxCtrl desktop app)
  * and reads it on every turn. The box is filled with the one in use; once it
  * is edited, Reload sends it, and the next question uses it. Nothing is kept

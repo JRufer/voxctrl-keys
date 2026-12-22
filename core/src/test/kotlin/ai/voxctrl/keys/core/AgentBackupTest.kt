@@ -50,7 +50,7 @@ class AgentBackupTest {
             """{"imported":{"soul":true,"memories":2,"tasks":3,"skills_added":1,"skills_updated":0,"settings":false},"skipped":["Skill x: bad."]}""",
         )!!
         assertEquals(listOf("Skill x: bad."), r.skipped)
-        assertEquals("Imported soul.md, 2 memories, 1 new skill and 3 to-dos.", AgentBackup.summary(r))
+        assertEquals("Imported personality, 2 memories, 1 new skill and 3 to-dos.", AgentBackup.summary(r))
         assertEquals("Imported memory.", AgentBackup.summary(r.copy(soul = false, memories = 0, tasks = 0, skillsAdded = 0, memory = true)))
         val nothing = ImportReport(false, false, false, 0, 0, 0, 0, emptyList())
         assertTrue(AgentBackup.summary(nothing).startsWith("Nothing new to import"))

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vox AI Agent, What it knows about you: rows to Memory, Personality and Skills. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_knows"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout android:id="@+id/group_agent_knows" style="@style/SettingsCard" android:layout_marginTop="12dp" />
+
+    <TextView style="@style/SettingsBody" android:layout_marginStart="4dp" android:layout_marginTop="12dp" android:text="@string/knows_note" />
+</LinearLayout>

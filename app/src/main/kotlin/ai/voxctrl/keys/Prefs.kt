@@ -49,6 +49,23 @@ class Prefs(context: Context) {
             if (prefs.getString(HOSTED_NAME, null)?.trim() == LEGACY_DEFAULT_NAME) edit.remove(HOSTED_NAME)
             edit.apply()
         }
+        // Before 0.45.0 a hands-free conversation had a pause setting of its
+        // own. There is one now, for whenever the user talks to the agent.
+        if (prefs.contains(HANDS_FREE_PAUSE_END) || prefs.contains(HANDS_FREE_PAUSE_MS)) {
+            val merged = PauseSend.merge(
+                agent = PauseSend.Setting(agentPauseSend, agentPauseMs),
+                handsFree = PauseSend.Setting(
+                    prefs.getBoolean(HANDS_FREE_PAUSE_END, false),
+                    prefs.getInt(HANDS_FREE_PAUSE_MS, HandsFree.DEFAULT_PAUSE_MS),
+                ),
+            )
+            prefs.edit()
+                .putBoolean(AGENT_PAUSE_SEND, merged.on)
+                .putInt(AGENT_PAUSE_MS, merged.ms)
+                .remove(HANDS_FREE_PAUSE_END)
+                .remove(HANDS_FREE_PAUSE_MS)
+                .apply()
+        }
     }
 
     /** Calls [listener] after any setting changes, until [stopListening]. The caller keeps the reference. */
@@ -97,20 +114,6 @@ class Prefs(context: Context) {
     /** A hands-free recording stops after this many seconds without speech. */
     val handsFreeIdleSecs: Int
         get() = prefs.getInt(HANDS_FREE_IDLE_SECS, HandsFree.DEFAULT_IDLE_SECS).coerceAtLeast(10)
-
-    /**
-     * In a hands-free conversation with the agent, a pause of [handsFreePauseMs]
-     * ends the turn as "send" does. Off by default. See docs/voice-commands.md
-     * "Talking with the agent hands-free".
-     */
-    var handsFreePauseEnd: Boolean
-        get() = prefs.getBoolean(HANDS_FREE_PAUSE_END, false)
-        set(value) = prefs.edit().putBoolean(HANDS_FREE_PAUSE_END, value).apply()
-
-    /** That pause, in milliseconds, kept to 0.5 to 5 s. */
-    var handsFreePauseMs: Int
-        get() = prefs.getInt(HANDS_FREE_PAUSE_MS, HandsFree.DEFAULT_PAUSE_MS).coerceIn(500, 5000)
-        set(value) = prefs.edit().putInt(HANDS_FREE_PAUSE_MS, value.coerceIn(500, 5000)).apply()
 
     /**
      * In a hands-free conversation, record through the phone's echo canceller
@@ -218,27 +221,27 @@ class Prefs(context: Context) {
         get() = prefs.getStringSet(HOSTED_PHONE_KINDS, null)?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(HOSTED_PHONE_KINDS, value).apply()
 
-    /** Settings → Vox AI Agent → Phone info → Location: Vox AI may ask for the phone's approximate location. */
+    /** Settings → Vox AI Agent → What it can use → Location: Vox AI may ask for the phone's approximate location. */
     var phoneLocation: Boolean
         get() = prefs.getBoolean(PHONE_LOCATION, false)
         set(value) = prefs.edit().putBoolean(PHONE_LOCATION, value).apply()
 
-    /** Phone info → Phone's status: Vox AI may ask for battery, network and Do Not Disturb. */
+    /** What it can use → Phone's status: Vox AI may ask for battery, network and Do Not Disturb. */
     var phoneDevice: Boolean
         get() = prefs.getBoolean(PHONE_DEVICE, false)
         set(value) = prefs.edit().putBoolean(PHONE_DEVICE, value).apply()
 
-    /** Phone info → App and field type: each turn says which app and kind of field you are typing in. */
+    /** What it can use → App and field type: each turn says which app and kind of field you are typing in. */
     var phoneField: Boolean
         get() = prefs.getBoolean(PHONE_FIELD, false)
         set(value) = prefs.edit().putBoolean(PHONE_FIELD, value).apply()
 
-    /** Phone info → Calendar: Vox AI may read the events in a range of up to a week. */
+    /** What it can use → Calendar: Vox AI may read the events in a range of up to a week. */
     var phoneCalendar: Boolean
         get() = prefs.getBoolean(PHONE_CALENDAR, false)
         set(value) = prefs.edit().putBoolean(PHONE_CALENDAR, value).apply()
 
-    /** Phone info → Contacts: Vox AI may look up a named contact's numbers and email addresses. */
+    /** What it can use → Contacts: Vox AI may look up a named contact's numbers and email addresses. */
     var phoneContacts: Boolean
         get() = prefs.getBoolean(PHONE_CONTACTS, false)
         set(value) = prefs.edit().putBoolean(PHONE_CONTACTS, value).apply()
@@ -248,22 +251,22 @@ class Prefs(context: Context) {
         get() = prefs.getStringSet(HOSTED_PHONE_ACTIONS, null)?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(HOSTED_PHONE_ACTIONS, value).apply()
 
-    /** Settings → Vox AI Agent → Phone actions → Calls: Vox AI may start a call, after you say yes. */
+    /** Settings → Vox AI Agent → What it can use → Calls: Vox AI may start a call, after you say yes. */
     var actionCalls: Boolean
         get() = prefs.getBoolean(ACTION_CALLS, false)
         set(value) = prefs.edit().putBoolean(ACTION_CALLS, value).apply()
 
-    /** Phone actions → Texts: Vox AI may start a text in your messaging app, after you say yes. */
+    /** What it can use → Texts: Vox AI may start a text in your messaging app, after you say yes. */
     var actionTexts: Boolean
         get() = prefs.getBoolean(ACTION_TEXTS, false)
         set(value) = prefs.edit().putBoolean(ACTION_TEXTS, value).apply()
 
-    /** Phone actions → Calendar events: Vox AI may add an event, after you say yes. */
+    /** What it can use → Calendar events: Vox AI may add an event, after you say yes. */
     var actionEvents: Boolean
         get() = prefs.getBoolean(ACTION_EVENTS, false)
         set(value) = prefs.edit().putBoolean(ACTION_EVENTS, value).apply()
 
-    /** Phone actions → Directions: Vox AI may open directions in your maps app. */
+    /** What it can use → Directions: Vox AI may open directions in your maps app. */
     var actionDirections: Boolean
         get() = prefs.getBoolean(ACTION_DIRECTIONS, false)
         set(value) = prefs.edit().putBoolean(ACTION_DIRECTIONS, value).apply()
@@ -301,7 +304,7 @@ class Prefs(context: Context) {
         set(value) = prefs.edit().putBoolean(HOSTED_SEALED, value).apply()
 
     /**
-     * "Trust test attestation": accept a hosted agent that proves itself only
+     * "Trust a test server": accept a hosted agent that proves itself only
      * with the development quote. Off by default, as in the desktop app.
      */
     var hostedTrustTestQuote: Boolean
@@ -315,7 +318,7 @@ class Prefs(context: Context) {
     private fun hostedSealed() =
         HostedConversation.sealed.forService(hostedEndpoint, hostedKey, hostedTrustTestQuote, deviceKey())
 
-    /** The hosted agent's client, for Settings → Vox AI Agent → Devices; null when no hosted agent is set. */
+    /** The hosted agent's client, for Settings → Vox AI Agent → Devices and backup; null when no hosted agent is set. */
     fun hostedClient(): ServerClient? =
         if (agentHosted && hostedEndpoint.isNotBlank()) ServerClient(hostedConfig(), sealed = hostedSealed()) else null
 
@@ -475,7 +478,8 @@ class Prefs(context: Context) {
 
     /**
      * Send after a pause: a recording for the agent (a held pill, the reply
-     * window, an approval, the assistant sheet) ends by itself once the user
+     * window, an approval, a turn in a hands-free recording, the assistant
+     * sheet) ends by itself once the user
      * stops talking for [agentPauseMs]. Off by default. See docs/agent.md
      * "Sending after a pause" and core `PauseSend`.
      */

@@ -1,7 +1,7 @@
 package ai.voxctrl.keys.core
 
 /**
- * The result of Settings → Vox AI Agent → Save and test for a hosted agent: it
+ * The result of Settings → Vox AI Agent → Connection → Save and test for a hosted agent: it
  * works (green) or it does not (red), with one plain reason. The settings
  * show [message] next to a green or red mark.
  */

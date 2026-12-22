@@ -2,7 +2,7 @@ package ai.voxctrl.keys.core
 
 /**
  * What kind of field the keyboard is typing into, and in which app, told to a
- * hosted agent with each turn when Settings → Vox AI Agent → Phone info →
+ * hosted agent with each turn when Settings → Vox AI Agent → What it can use →
  * **App and field type** is on (docs/agent.md, "Phone info"). Never the
  * field's text (that goes only with "finish this" and rewrites, as before),
  * and nothing at all for a password field.
