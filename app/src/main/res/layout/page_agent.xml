@@ -11,9 +11,9 @@
     <!-- Not signed in as a subscriber: the agent is locked, everything below is off (docs/agent.md). -->
     <LinearLayout android:id="@+id/agent_locked" style="@style/SettingsPageCard" android:visibility="gone">
         <TextView android:id="@+id/agent_locked_text" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/agent_btn_account" style="@style/SettingsButton" android:text="@string/agent_locked_open_account" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
     </LinearLayout>
 
     <LinearLayout

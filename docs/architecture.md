@@ -66,6 +66,7 @@ voxctrl-keys/
         │   ├── FoldWatcher.kt          # Fold and posture, via androidx.window
         │   ├── Prefs.kt                # Settings; the API key encrypted with the Keystore
         │   ├── SettingsActivity.kt     # The settings screen: home, its pages and the pages under them
+        │   ├── ButtonRow.kt            # Buttons side by side on the settings pages, wrapping when they don't fit
         │   ├── HelpText.kt             # A setting's line of help, with Learn more
         │   ├── VoiceIsolationSection.kt # Settings → Voice isolation: record the sample, the switch
         │   ├── AgentConversation.kt    # A conversation with the agent: the turn, approvals, the reply window

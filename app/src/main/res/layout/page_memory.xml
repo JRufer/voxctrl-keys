@@ -28,11 +28,11 @@
             android:fontFamily="monospace"
             android:textSize="14sp" />
         <TextView android:id="@+id/agent_memory_count" style="@style/SettingsBody" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_memory_save" style="@style/SettingsButton" android:text="@string/memory_save" android:visibility="gone" />
             <Button android:id="@+id/btn_memory_discard" style="@style/SettingsButton" android:text="@string/memory_discard" android:visibility="gone" />
             <Button android:id="@+id/btn_memory_refetch" style="@style/SettingsButton" android:text="@string/memory_refetch" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
         <TextView
             android:id="@+id/agent_memory_result"
             style="@style/SettingsBody"

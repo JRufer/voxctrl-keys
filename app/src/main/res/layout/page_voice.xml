@@ -29,9 +29,9 @@
             android:textColor="@color/settings_text_0"
             android:textIsSelectable="true"
             android:textStyle="italic" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_record_sample" style="@style/SettingsButton" android:text="@string/voice_record" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
         <ProgressBar
             android:id="@+id/sample_progress"
             style="?android:attr/progressBarStyleHorizontal"
