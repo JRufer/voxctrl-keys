@@ -208,14 +208,14 @@ class SettingsScreenshots {
             // Learn more opens the rest of a setting's help in place.
             var help = "" to ""
             main {
-                activity.show(SettingsActivity.Page.CONVERSATION)
-                val note = activity.findViewById<HelpText>(R.id.hands_free_echo_note)
+                activity.show(SettingsActivity.Page.AGENT)
+                val note = activity.findViewById<HelpText>(R.id.agent_also_heard_note)
                 val before = note.text.toString()
                 note.performClick()
                 help = before to note.text.toString()
             }
             settle()
-            capture("agent-conversation-more")
+            capture("agent-learn-more")
             check(help.second.length > help.first.length) { "Learn more showed nothing more: \"${help.second}\"" }
             main {
                 activity.show(SettingsActivity.Page.SKILLS)
