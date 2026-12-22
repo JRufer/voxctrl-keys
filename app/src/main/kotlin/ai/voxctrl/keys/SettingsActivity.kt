@@ -2,12 +2,18 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.BarLayout
 import ai.voxctrl.keys.core.Compatibility
+import ai.voxctrl.keys.core.DictationPlace
 import ai.voxctrl.keys.core.Endpoint
+import ai.voxctrl.keys.core.Failure
 import ai.voxctrl.keys.core.KeyboardPlacement
 import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.PairingCode
 import ai.voxctrl.keys.core.PairingException
+import ai.voxctrl.keys.core.PhoneEngine
+import ai.voxctrl.keys.core.Phonon
+import ai.voxctrl.keys.core.PocketTts
 import ai.voxctrl.keys.core.ServerClient
+import ai.voxctrl.keys.core.ServerBox
 import ai.voxctrl.keys.core.ServerException
 import ai.voxctrl.keys.core.SetupException
 import ai.voxctrl.keys.core.SetupLink
@@ -32,6 +38,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RadioButton
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Switch
@@ -47,7 +54,7 @@ internal fun formatSeconds(ms: Int): String = if (ms % 1000 == 0) (ms / 1000).to
  * The app's screen, opened from the launcher and by the keyboard when
  * something needs fixing.
  *
- * Home shows whether dictation is ready (keyboard, microphone, server, each
+ * Home shows whether dictation is ready (keyboard, microphone, where it runs, each
  * with its fix), a field to try it in, and the settings in pages grouped by
  * what they are about. On a narrow window (a phone, the Fold's cover screen)
  * a page replaces home and Back returns; on a window 600 dp or wider (an
@@ -62,7 +69,6 @@ class SettingsActivity : Activity() {
     private val network = Executors.newSingleThreadExecutor()
 
     private lateinit var address: EditText
-    private lateinit var pairing: EditText
     private lateinit var apiKey: EditText
     private lateinit var unpairButton: Button
     private lateinit var serverStatus: TextView
@@ -74,22 +80,36 @@ class SettingsActivity : Activity() {
     private lateinit var account: AccountSection
     private lateinit var onDevice: OnDeviceSection
     private lateinit var modelTest: ModelTestSection
+    private lateinit var notes: NotesSection
 
     /** True once the user has refused the microphone in a way the system will not ask again about. */
     private var micRefused = false
 
     // ── Navigation ────────────────────────────────────────────────────────────
 
-    /** The settings pages, in the order home lists them. */
-    enum class Page(val view: Int, val title: Int, val icon: Int, val group: Int) {
+    /**
+     * The settings pages, in the order their rows are listed. A page with a
+     * [parent] is opened from a row on that page instead of from home, and
+     * Back returns there. An [icon] of 0 is a row without one.
+     */
+    enum class Page(val view: Int, val title: Int, val icon: Int, val group: Int, val parent: Page? = null) {
         ACCOUNT(R.id.page_account, R.string.page_account, R.drawable.ic_account, R.id.group_connection),
-        SERVER(R.id.page_server, R.string.page_server, R.drawable.ic_server, R.id.group_connection),
+        PLACE(R.id.page_place, R.string.page_place, R.drawable.ic_on_device, R.id.group_connection),
         DICTATION(R.id.page_dictation, R.string.page_dictation, R.drawable.ic_dictation, R.id.group_typing),
-        ON_DEVICE(R.id.page_on_device, R.string.page_on_device, R.drawable.ic_on_device, R.id.group_typing),
         VOICE(R.id.page_voice, R.string.page_voice, R.drawable.ic_voice, R.id.group_typing),
         KEYBOARD(R.id.page_keyboard, R.string.page_keyboard, R.drawable.ic_keyboard, R.id.group_typing),
         AGENT(R.id.page_agent, R.string.page_agent, R.drawable.ic_agent, R.id.group_agent),
+        REPLY_VOICE(R.id.page_reply_voice, R.string.page_reply_voice, 0, R.id.group_agent_replies, AGENT),
+        CONVERSATION(R.id.page_conversation, R.string.page_conversation, 0, R.id.group_agent_replies, AGENT),
+        KNOWS(R.id.page_knows, R.string.page_knows, R.drawable.ic_memory, R.id.group_agent_yours, AGENT),
+        MEMORY(R.id.page_memory, R.string.page_memory, R.drawable.ic_memory, R.id.group_agent_knows, KNOWS),
+        PERSONALITY(R.id.page_personality, R.string.page_personality, R.drawable.ic_agent, R.id.group_agent_knows, KNOWS),
+        SKILLS(R.id.page_skills, R.string.page_skills, R.drawable.ic_assistant, R.id.group_agent_knows, KNOWS),
+        CAN_USE(R.id.page_can_use, R.string.page_can_use, R.drawable.ic_on_device, R.id.group_agent_yours, AGENT),
+        DEVICES(R.id.page_devices, R.string.page_devices, R.drawable.ic_privacy, R.id.group_agent_yours, AGENT),
+        CONNECTION(R.id.page_connection, R.string.page_connection, R.drawable.ic_link, R.id.group_agent_yours, AGENT),
         ASSISTANT(R.id.page_assistant, R.string.page_assistant, R.drawable.ic_assistant, R.id.group_agent),
+        NOTES(R.id.page_notes, R.string.page_notes, R.drawable.ic_notes, R.id.group_agent),
         UPDATES(R.id.page_updates, R.string.page_updates, R.drawable.ic_update, R.id.group_app),
         MODEL_TEST(R.id.page_model_test, R.string.page_model_test, R.drawable.ic_model_test, R.id.group_app),
         ABOUT(R.id.page_about, R.string.page_about, R.drawable.ic_privacy, R.id.group_app),
@@ -103,6 +123,9 @@ class SettingsActivity : Activity() {
     private lateinit var pageScroll: ScrollView
     private val rows = mutableMapOf<Page, View>()
 
+    /** How far down a page was when a page under it was opened, to go back to the same row. */
+    private val scrolled = mutableMapOf<Page, Int>()
+
     /** The page open now; null for home. In the two-pane layout a page is always open. */
     var current: Page? = null
         private set
@@ -111,12 +134,12 @@ class SettingsActivity : Activity() {
     private val twoPane: Boolean get() = resources.configuration.screenWidthDp >= TWO_PANE_DP
 
     private val backCallback: Any? by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) OnBackInvokedCallback { show(null) } else null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) OnBackInvokedCallback { back() } else null
     }
 
     /** Keeps home's summaries in step with every change, wherever it is made. */
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        if (!isDestroyed) runOnUiThread { showSummaries() }
+        if (!isDestroyed) runOnUiThread { showPlace() }
     }
 
     // ── The server's state, for home ──────────────────────────────────────────
@@ -142,19 +165,30 @@ class SettingsActivity : Activity() {
         pageTitle = findViewById(R.id.page_title)
         backButton = findViewById(R.id.btn_back)
         pageScroll = findViewById(R.id.page_scroll)
-        backButton.setOnClickListener { show(null) }
+        backButton.setOnClickListener { back() }
         buildRows()
 
         address = findViewById(R.id.edit_address)
-        pairing = findViewById(R.id.edit_pairing)
         apiKey = findViewById(R.id.edit_key)
         unpairButton = findViewById(R.id.btn_unpair)
         serverStatus = findViewById(R.id.server_status)
         networkNote = findViewById(R.id.network_note)
 
-        findViewById<Button>(R.id.btn_pair).setOnClickListener { pair() }
         findViewById<Button>(R.id.btn_test).setOnClickListener { saveAndTest() }
         unpairButton.setOnClickListener { removePairing() }
+        findViewById<Button>(R.id.btn_advanced).setOnClickListener {
+            showAdvanced(findViewById<View>(R.id.server_advanced).visibility != View.VISIBLE)
+        }
+        findViewById<RadioButton>(R.id.pick_phone).setOnClickListener { pickPlace(onPhone = true) }
+        findViewById<RadioButton>(R.id.pick_server).setOnClickListener { pickPlace(onPhone = false) }
+        findViewById<Button>(R.id.btn_phone_more).setOnClickListener {
+            phoneOpen = findViewById<View>(R.id.phone_body).visibility != View.VISIBLE
+            showPlace()
+        }
+        findViewById<Button>(R.id.btn_server_more).setOnClickListener {
+            serverOpen = findViewById<View>(R.id.server_body).visibility != View.VISIBLE
+            showPlace()
+        }
 
         address.setText(prefs.endpoint)
         apiKey.setText(prefs.apiKey.orEmpty())
@@ -168,27 +202,11 @@ class SettingsActivity : Activity() {
         handsFree.isChecked = prefs.handsFree
         handsFree.setOnCheckedChangeListener { _, checked -> prefs.handsFree = checked }
 
-        val pauseEnd = findViewById<Switch>(R.id.switch_hands_free_pause)
-        val pause = findViewById<EditText>(R.id.edit_hands_free_pause)
-        pauseEnd.isChecked = prefs.handsFreePauseEnd
-        pause.isEnabled = prefs.handsFreePauseEnd
-        pause.setText(formatSeconds(prefs.handsFreePauseMs))
-        pauseEnd.setOnCheckedChangeListener { _, checked ->
-            prefs.handsFreePauseEnd = checked
-            pause.isEnabled = checked
-        }
-        pause.setOnFocusChangeListener { _, focused ->
-            if (focused) return@setOnFocusChangeListener
-            val secs = pause.text.toString().replace(',', '.').toDoubleOrNull()
-            if (secs != null) prefs.handsFreePauseMs = (secs * 1000).toInt()
-            pause.setText(formatSeconds(prefs.handsFreePauseMs))
-        }
-
         val echo = findViewById<Switch>(R.id.switch_hands_free_echo)
         echo.isChecked = prefs.handsFreeEchoCancel
         echo.setOnCheckedChangeListener { _, checked -> prefs.handsFreeEchoCancel = checked }
         if (!android.media.audiofx.AcousticEchoCanceler.isAvailable()) {
-            findViewById<TextView>(R.id.hands_free_echo_note).setText(R.string.hands_free_echo_missing)
+            findViewById<HelpText>(R.id.hands_free_echo_note).set(getString(R.string.hands_free_echo_missing))
         }
 
         val language = findViewById<EditText>(R.id.edit_language)
@@ -207,30 +225,29 @@ class SettingsActivity : Activity() {
             prefs.clickStrength = Haptics.Strength.values()[it]
         }
 
-        findViewById<TextView>(R.id.version_line).text = getString(
-            R.string.version_line,
-            Updater.currentVersion(this),
-            Compatibility.PROTOCOL_REVISION,
-        )
-
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
         replyVoice = ReplyVoiceSection(this, prefs, network)
         phoneVoice = PhoneVoiceSection(this, prefs, network)
-        agent = AgentSection(this, prefs, network, ::offerSetup) { show(Page.ACCOUNT) }
+        notes = NotesSection(this, prefs, ::showSummaries)
+        agent = AgentSection(this, prefs, network, ::offerSetup, ::show, ::showSummaries)
         account = AccountSection(this, prefs, ::onAccountChanged)
         UpdateSection(this, prefs, network)
-        onDevice = OnDeviceSection(this, prefs)
+        AboutSection(this, Updater.currentVersion(this))
+        onDevice = OnDeviceSection(this, prefs, ::showPlace)
         modelTest = ModelTestSection(this, prefs)
         prefs.listen(prefsListener)
 
         showNetworkNote()
-        showManaged()
+        showPlace()
         val saved = savedInstanceState?.getString(STATE_PAGE)?.let { name -> Page.values().find { it.name == name } }
-        show(saved ?: if (twoPane) Page.SERVER else null)
+        show(saved ?: if (twoPane) Page.PLACE else null)
         if (prefs.endpoint.isNotEmpty()) test() else showSetup()
         if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true && !hasMicrophone()) askForMicrophone()
-        // Opened from a setup link; not again when the screen is recreated.
-        if (savedInstanceState == null) takeSetupLink(intent)
+        // Opened from a setup link or a notification; not again when the screen is recreated.
+        if (savedInstanceState == null) {
+            takeSetupLink(intent)
+            takeNote(intent)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -251,12 +268,38 @@ class SettingsActivity : Activity() {
         Page.values().forEach { page ->
             val group = findViewById<ViewGroup>(page.group)
             val row = layoutInflater.inflate(R.layout.settings_row, group, false)
-            row.findViewById<ImageView>(R.id.row_icon).setImageResource(page.icon)
+            val icon = row.findViewById<ImageView>(R.id.row_icon)
+            if (page.icon != 0) {
+                icon.setImageResource(page.icon)
+            } else {
+                // Among a card's switches: the title lines up with theirs.
+                icon.visibility = View.GONE
+                row.setPadding(0, 0, 0, 0)
+                ((row.findViewById<View>(R.id.row_title).parent as View).layoutParams as LinearLayout.LayoutParams).marginStart = 0
+            }
             row.findViewById<TextView>(R.id.row_title).setText(page.title)
             row.setOnClickListener { show(page) }
             group.addView(row)
             rows[page] = row
         }
+    }
+
+    /** Back: to the page this one was opened from, or home. */
+    private fun back() {
+        if (current == Page.NOTES && notes.closeNote()) return
+        show(current?.parent)
+    }
+
+    /**
+     * What opens for [page]: the agent page in place of one under it that is
+     * not to be used now, because Vox AI is locked or its row is not shown.
+     */
+    private fun allowed(page: Page?): Page? = when {
+        page == Page.NOTES && !notes.shown() -> null
+        page?.parent == null -> page
+        !prefs.agentUnlocked -> Page.AGENT
+        page == Page.CAN_USE && !prefs.agentHosted -> Page.AGENT
+        else -> page
     }
 
     /**
@@ -265,17 +308,22 @@ class SettingsActivity : Activity() {
      */
     fun show(page: Page?) {
         val wide = twoPane
-        val target = page ?: if (wide) current ?: Page.SERVER else null
+        val target = allowed(page ?: if (wide) current ?: Page.PLACE else null) ?: Page.PLACE.takeIf { wide }
         if (target != current) {
             currentFocus?.clearFocus() // fields that save on losing focus
             Page.values().forEach { findViewById<View>(it.view).visibility = if (it == target) View.VISIBLE else View.GONE }
+            current?.let { scrolled[it] = pageScroll.scrollY }
+            val at = if (target != null && target == current?.parent) scrolled[target] ?: 0 else 0
             pageScroll.scrollTo(0, 0)
+            if (at > 0) pageScroll.post { if (current == target) pageScroll.scrollTo(0, at) }
         }
         if (target == Page.MODEL_TEST && target != current) modelTest.refreshModels()
         if (current == Page.MODEL_TEST && target != current) modelTest.stop()
         current = target
         target?.let { pageTitle.setText(it.title) }
-        rows.forEach { (p, row) -> row.isActivated = wide && p == target }
+        // Beside the page, home marks the row it was reached from.
+        val top = generateSequence(target) { it.parent }.lastOrNull()
+        rows.forEach { (p, row) -> row.isActivated = wide && p == top }
 
         val home = homePane.layoutParams as LinearLayout.LayoutParams
         if (wide) {
@@ -291,10 +339,11 @@ class SettingsActivity : Activity() {
         homePane.visibility = if (wide || target == null) View.VISIBLE else View.GONE
         pagePane.visibility = if (target != null) View.VISIBLE else View.GONE
         divider.visibility = if (wide) View.VISIBLE else View.GONE
-        backButton.visibility = if (wide) View.GONE else View.VISIBLE
-        pageTitle.setPadding(if (wide) (16 * resources.displayMetrics.density).toInt() else 0, 0, 0, 0)
+        val canGoBack = target != null && (!wide || target.parent != null)
+        backButton.visibility = if (canGoBack) View.VISIBLE else View.GONE
+        pageTitle.setPadding(if (!canGoBack) (16 * resources.displayMetrics.density).toInt() else 0, 0, 0, 0)
         showSummaries()
-        listenForBack(!wide && target != null)
+        listenForBack(canGoBack)
     }
 
     private fun listenForBack(on: Boolean) {
@@ -309,15 +358,20 @@ class SettingsActivity : Activity() {
     @SuppressLint("GestureBackNavigation")
     @Deprecated("Android 13 and newer use the OnBackInvokedCallback above.")
     override fun onBackPressed() {
-        if (!twoPane && current != null) show(null) else @Suppress("DEPRECATION") super.onBackPressed()
+        if (current != null && (!twoPane || current?.parent != null)) back() else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
-    /** Each home row's second line: what its page is set to now. */
+    /** Each row's second line: what its page is set to now. */
     private fun showSummaries() {
         if (rows.isEmpty()) return
         Page.values().forEach { page ->
             rows[page]?.findViewById<TextView>(R.id.row_summary)?.text = summary(page)
         }
+        // The server's own agent uses nothing on this phone.
+        rows[Page.CAN_USE]?.visibility = if (prefs.agentHosted) View.VISIBLE else View.GONE
+        notes.refresh()
+        // An agent that writes notes, or notes made before.
+        rows[Page.NOTES]?.visibility = if (notes.shown()) View.VISIBLE else View.GONE
     }
 
     private fun summary(page: Page): String = when (page) {
@@ -329,20 +383,12 @@ class SettingsActivity : Activity() {
                 else -> getString(R.string.sum_account_signed_in, info.username)
             }
         }
-        Page.SERVER -> {
-            val endpoint = prefs.endpoint
-            if (endpoint.isEmpty()) {
-                getString(R.string.sum_server_none)
-            } else {
-                val network = when {
-                    prefs.fingerprint != null -> R.string.sum_net_encrypted
-                    Endpoint.isHttps(endpoint) -> R.string.sum_net_https
-                    Endpoint.sendsInTheClear(endpoint) -> R.string.sum_net_public
-                    Endpoint.networkOf(endpoint) == Endpoint.Network.TAILNET -> R.string.sum_net_tailnet
-                    else -> R.string.sum_net_local
-                }
-                "${Endpoint.displayName(endpoint)} · ${getString(network)}"
+        Page.PLACE -> when (place()) {
+            DictationPlace.PHONE -> chosenModel().let {
+                if (ModelStore.ready(this, it)) getString(R.string.sum_place_phone, it.name) else getString(R.string.sum_place_phone_waiting)
             }
+            DictationPlace.SERVICE -> getString(R.string.place_service)
+            DictationPlace.SERVER -> serverSummary(prefs.endpoint)
         }
         Page.DICTATION -> listOfNotNull(
             getString(if (prefs.liveText) R.string.sum_live_on else R.string.sum_live_off),
@@ -364,21 +410,39 @@ class SettingsActivity : Activity() {
         Page.AGENT -> when {
             !prefs.agentUnlocked -> getString(R.string.sum_agent_locked)
             !prefs.agentEnabled -> getString(R.string.sum_off)
-            prefs.agentHosted -> getString(R.string.sum_agent_hosted, prefs.hostedName)
-            prefs.agentName.isNotEmpty() -> getString(R.string.sum_agent_server, prefs.agentName)
-            else -> getString(R.string.sum_agent_server_unnamed)
+            // An agent is set but the server has not named one, or nothing is set.
+            !prefs.agentConfigured || (!prefs.agentHosted && prefs.agentName.isEmpty()) -> getString(R.string.sum_agent_not_set_up)
+            else -> getString(R.string.sum_agent_on, prefs.agentName.ifEmpty { prefs.hostedName })
         }
-        Page.ON_DEVICE -> {
-            val model = LocalModels.find(prefs.localModel) ?: LocalModels.MOONSHINE_SMALL
+        Page.REPLY_VOICE -> replyVoiceSummary()
+        Page.CONVERSATION -> listOf(
+            if (prefs.agentPauseSend) {
+                getString(R.string.sum_conversation_pause, formatSeconds(prefs.agentPauseMs))
+            } else {
+                getString(R.string.sum_conversation_no_pause)
+            },
+            if (prefs.replyWindowSecs > 0) {
+                getString(R.string.sum_conversation_window, prefs.replyWindowSecs)
+            } else {
+                getString(R.string.sum_conversation_no_window)
+            },
+        ).joinToString(" · ")
+        Page.KNOWS -> getString(R.string.sum_knows)
+        Page.MEMORY -> getString(R.string.sum_memory)
+        Page.PERSONALITY -> getString(R.string.sum_personality)
+        Page.SKILLS -> getString(R.string.sum_skills)
+        Page.CAN_USE -> getString(if (prefs.accountManagesAgent) R.string.sum_can_use_both else R.string.sum_can_use_phone)
+        Page.DEVICES -> agent.devicesSummary() ?: getString(if (prefs.agentHosted) R.string.sum_devices else R.string.sum_devices_backup)
+        Page.CONNECTION -> getString(
             when {
-                !LocalEngine.supported -> getString(R.string.sum_on_device_unsupported)
-                !prefs.onDevice -> getString(R.string.sum_on_device_off)
-                ModelStore.ready(this, model) -> getString(R.string.sum_on_device_on, model.name)
-                else -> getString(R.string.sum_on_device_waiting, model.name)
-            }
-        }
+                prefs.accountManagesAgent -> R.string.sum_connection_account
+                prefs.agentHosted -> R.string.sum_connection_hosted
+                else -> R.string.sum_connection_server
+            },
+        )
         Page.MODEL_TEST -> getString(R.string.sum_model_test)
         Page.ASSISTANT -> if (!prefs.agentUnlocked) getString(R.string.sum_agent_locked) else getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
+        Page.NOTES -> notes.rowSummary()
         Page.UPDATES -> when {
             prefs.updateAvailable.isNotEmpty() -> getString(R.string.sum_updates_available, prefs.updateAvailable)
             prefs.autoUpdateCheck -> getString(R.string.sum_updates_auto, Updater.currentVersion(this))
@@ -387,9 +451,41 @@ class SettingsActivity : Activity() {
         Page.ABOUT -> getString(R.string.sum_about)
     }
 
+    /** Where replies are spoken, and in which voice when it is one of this phone's. */
+    private fun replyVoiceSummary(): String {
+        if (!PhoneVoice.supported || !(prefs.signedIn || prefs.phoneVoice)) return getString(R.string.sum_reply_voice_server)
+        val voice = PhoneVoice.setting(prefs)
+        return when {
+            PocketTts.ownVoiceId(voice) != null || Phonon.ownVoiceId(voice) != null -> getString(R.string.sum_reply_voice_own)
+            voice.isNotEmpty() -> voice
+            prefs.phoneEngine == PhoneEngine.POCKET -> PocketTts.DEFAULT_VOICE.name
+            else -> getString(R.string.phone_voice_default)
+        }
+    }
+
+    private fun serverSummary(endpoint: String): String {
+        if (endpoint.isEmpty()) return getString(R.string.sum_place_server_none)
+        val network = when {
+            prefs.fingerprint != null -> R.string.sum_net_encrypted
+            Endpoint.isHttps(endpoint) -> R.string.sum_net_https
+            Endpoint.sendsInTheClear(endpoint) -> R.string.sum_net_public
+            Endpoint.networkOf(endpoint) == Endpoint.Network.TAILNET -> R.string.sum_net_tailnet
+            else -> R.string.sum_net_local
+        }
+        return getString(R.string.sum_place_server, Endpoint.displayName(endpoint), getString(network))
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeSetupLink(intent)
+        takeNote(intent)
+    }
+
+    /** Opened from a recording's notification: its page, and the note when it is finished. */
+    private fun takeNote(intent: Intent?) {
+        val id = intent?.getStringExtra(EXTRA_NOTE) ?: return
+        show(Page.NOTES)
+        notes.openNote(id)
     }
 
     // ── Setup links ───────────────────────────────────────────────────────────
@@ -470,6 +566,7 @@ class SettingsActivity : Activity() {
         agent.refresh()
         account.resume()
         onDevice.attach(true)
+        notes.attach(true)
         reminders()
         showHandsFree()
     }
@@ -478,7 +575,11 @@ class SettingsActivity : Activity() {
     private fun showHandsFree() {
         val ready = LocalEngine.supported && LocalModels.ALL.any { ModelStore.ready(this, it) }
         findViewById<Switch>(R.id.switch_hands_free).isEnabled = ready
-        findViewById<TextView>(R.id.hands_free_note).setText(if (ready) R.string.hands_free_note else R.string.hands_free_needs_model)
+        findViewById<HelpText>(R.id.hands_free_note).set(
+            getString(R.string.hands_free_note_short),
+            getString(R.string.hands_free_note) + "\n\n" + getString(R.string.hands_free_conversation_note),
+            warning = if (ready) null else getString(R.string.hands_free_needs_model),
+        )
     }
 
     /**
@@ -508,7 +609,6 @@ class SettingsActivity : Activity() {
         address.setText(prefs.endpoint)
         apiKey.setText(prefs.apiKey.orEmpty())
         showNetworkNote()
-        showManaged()
         agent.reload()
         phoneVoice.refresh()
         if (prefs.endpoint.isNotEmpty()) {
@@ -518,16 +618,68 @@ class SettingsActivity : Activity() {
             serverState = ServerState.None
             showSetup()
         }
+        showPlace()
+        show(current) // a page the account no longer offers closes
+    }
+
+    // ── Where dictation runs ──────────────────────────────────────────────────
+
+    /** The settings of a place opened or closed by hand; null while they follow the choice. */
+    private var phoneOpen: Boolean? = null
+    private var serverOpen: Boolean? = null
+
+    private fun chosenModel() = LocalModels.find(prefs.localModel) ?: LocalModels.MOONSHINE_SMALL
+
+    private fun place() = DictationPlace.of(prefs.onDevice, LocalEngine.supported, prefs.accountManagesSpeech)
+
+    private fun pickPlace(onPhone: Boolean) {
+        prefs.onDevice = onPhone
+        if (!onPhone) Thread { LocalEngine.release() }.start()
+        phoneOpen = null
+        serverOpen = null
+        showPlace()
+    }
+
+    /**
+     * The page as things are now, and what home says about it. While an
+     * account runs speech the server's card is the account's, with no fields
+     * to change it.
+     */
+    private fun showPlace() {
+        onDevice.render()
+        val place = place()
+        val onPhone = place == DictationPlace.PHONE
+        val managed = prefs.accountManagesSpeech
+        val phone = findViewById<RadioButton>(R.id.pick_phone)
+        phone.isChecked = onPhone
+        phone.isEnabled = LocalEngine.supported
+        val server = findViewById<RadioButton>(R.id.pick_server)
+        server.isChecked = !onPhone
+        server.setText(if (managed) R.string.place_service else R.string.place_server)
+        findViewById<TextView>(R.id.server_note).text = if (managed) {
+            getString(R.string.account_managed_server, Endpoint.displayName(prefs.accountServer))
+        } else {
+            getString(R.string.place_server_note)
+        }
+        findViewById<View>(R.id.server_own).visibility = if (managed) View.GONE else View.VISIBLE
+        openPlace(R.id.phone_body, R.id.btn_phone_more, LocalEngine.supported, onPhone, phoneOpen)
+        openPlace(R.id.server_body, R.id.btn_server_more, true, !onPhone, serverOpen)
+        showSetup()
         showSummaries()
     }
 
-    /** Settings → Server while an account runs speech: the account's server, with no fields to change it. */
-    private fun showManaged() {
-        val managed = prefs.accountManagesSpeech
-        findViewById<View>(R.id.server_own).visibility = if (managed) View.GONE else View.VISIBLE
-        val note = findViewById<TextView>(R.id.server_managed_note)
-        note.visibility = if (managed) View.VISIBLE else View.GONE
-        if (managed) note.text = getString(R.string.account_managed_server, Endpoint.displayName(prefs.accountServer))
+    /** The chosen place shows its settings; the other's are behind a button, since both can be in use. */
+    private fun openPlace(body: Int, button: Int, usable: Boolean, chosen: Boolean, byHand: Boolean?) {
+        val open = usable && (chosen || byHand == true)
+        findViewById<View>(body).visibility = if (open) View.VISIBLE else View.GONE
+        val more = findViewById<Button>(button)
+        more.visibility = if (usable && !chosen) View.VISIBLE else View.GONE
+        more.setText(if (open) R.string.place_less else R.string.place_more)
+    }
+
+    private fun showAdvanced(open: Boolean) {
+        findViewById<View>(R.id.server_advanced).visibility = if (open) View.VISIBLE else View.GONE
+        findViewById<Button>(R.id.btn_advanced).setText(if (open) R.string.server_advanced_hide else R.string.server_advanced)
     }
 
     /** A WAV file chosen for a reply voice, or a soul.md file (the platform's activity results; this app has no AndroidX Activity). */
@@ -556,6 +708,7 @@ class SettingsActivity : Activity() {
         phoneVoice.attach(false)
         agent.pause()
         onDevice.attach(false)
+        notes.attach(false)
         modelTest.stop()
         super.onPause()
     }
@@ -568,7 +721,7 @@ class SettingsActivity : Activity() {
         super.onDestroy()
     }
 
-    // ── Setup: keyboard, microphone, server ───────────────────────────────────
+    // ── Setup: keyboard, microphone, dictation ───────────────────────────────────
 
     private enum class KeyboardState { OFF, ENABLED, READY }
 
@@ -586,7 +739,7 @@ class SettingsActivity : Activity() {
     private fun hasMicrophone() =
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    /** Home's setup card: a line each for the keyboard, the microphone and the server, with the fix for any not ready. */
+    /** Home's setup card: a line each for the keyboard, the microphone and dictation, with the fix for any not ready. */
     private fun showSetup() {
         val keyboard = keyboardState()
         val mic = hasMicrophone()
@@ -624,21 +777,39 @@ class SettingsActivity : Activity() {
             ),
             if (mic) null else (if (micRefused) R.string.app_settings else R.string.allow) to ::askForMicrophone,
         )
-        missing += check(
-            R.id.check_server, R.string.check_server, server is ServerState.Ok,
-            when (server) {
-                ServerState.None -> getString(R.string.check_server_none)
-                ServerState.Checking -> getString(R.string.check_server_checking, Endpoint.displayName(prefs.endpoint))
-                is ServerState.Ok -> getString(R.string.check_server_ok, server.name, server.model)
-                is ServerState.Problem -> getString(R.string.check_server_problem, server.name)
-            },
-            when (server) {
-                ServerState.None -> R.string.action_set_up to { show(Page.SERVER) }
-                is ServerState.Problem -> R.string.action_open to { show(Page.SERVER) }
-                else -> null
-            },
-            pending = server == ServerState.Checking,
-        )
+        val place = place()
+        val model = chosenModel()
+        val modelReady = LocalEngine.supported && ModelStore.ready(this, model)
+        val openPage = { show(Page.PLACE) }
+        missing += when {
+            place == DictationPlace.PHONE && modelReady ->
+                check(R.id.check_dictation, R.string.check_dictation, true, getString(R.string.check_phone_ready, model.name), null)
+            place == DictationPlace.PHONE && server == ServerState.None -> {
+                val downloading = ModelStore.state(this, model) is ModelStore.State.Downloading
+                check(
+                    R.id.check_dictation, R.string.check_dictation, false,
+                    getString(if (downloading) R.string.check_phone_downloading else R.string.check_phone_missing),
+                    if (downloading) null else R.string.action_set_up to openPage,
+                    pending = downloading,
+                )
+            }
+            else -> check(
+                R.id.check_dictation, R.string.check_dictation,
+                DictationPlace.ready(place, modelReady, server is ServerState.Ok),
+                when (server) {
+                    ServerState.None -> getString(R.string.check_server_none)
+                    ServerState.Checking -> getString(R.string.check_server_checking, Endpoint.displayName(prefs.endpoint))
+                    is ServerState.Ok -> getString(R.string.check_server_ok, server.name, server.model)
+                    is ServerState.Problem -> getString(R.string.check_server_problem, server.name)
+                },
+                when (server) {
+                    ServerState.None -> R.string.action_set_up to openPage
+                    is ServerState.Problem -> R.string.action_open to openPage
+                    else -> null
+                },
+                pending = server == ServerState.Checking,
+            )
+        }
 
         findViewById<TextView>(R.id.setup_title).text = if (missing == 0) {
             getString(R.string.setup_ready)
@@ -692,6 +863,10 @@ class SettingsActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (agent.onPermissionResult(requestCode, grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)) return
+        if (notes.onPermissionResult(requestCode)) {
+            showSetup()
+            return
+        }
         if (requestCode != REQUEST_MIC) return
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
         // Refused with no dialog left to show: only the system settings can change it now.
@@ -701,49 +876,19 @@ class SettingsActivity : Activity() {
 
     // ── Server ────────────────────────────────────────────────────────────────
 
-    /** Reads a pairing code into the address, key and certificate, then tests the result. */
-    private fun pair() {
-        // A setup link pasted into the pairing box sets up everything it carries.
-        if (SetupLink.looksLikeOne(pairing.text.toString())) {
-            val pasted = pairing.text.toString()
-            pairing.setText("")
-            offerSetup(pasted)
-            return
-        }
-        val code = try {
-            PairingCode.decode(pairing.text.toString())
-        } catch (e: PairingException) {
-            serverStatus.text = e.message
-            return
-        }
-        val endpoint = try {
-            code.endpoint(address.text.toString(), preferTyped = true)
-        } catch (e: PairingException) {
-            serverStatus.text = e.message
-            address.requestFocus()
-            return
-        }
-        prefs.endpoint = endpoint
-        prefs.fingerprint = code.fingerprint
-        // A server that needs no key leaves it out of the code.
-        prefs.apiKey = code.apiKey
-        address.setText(endpoint)
-        apiKey.setText(code.apiKey.orEmpty())
-        pairing.setText("")
-        serverStatus.setText(R.string.paired)
-        showNetworkNote()
-        test()
-    }
-
+    /** Connects to what is in the server's one box: an address, a pairing code, or a setup link. */
     private fun saveAndTest() {
-        // A pairing code pasted into the address box is still a pairing code.
-        if (PairingCode.looksLikeOne(address.text.toString())) {
-            pairing.setText(address.text.toString().trim())
+        val typed = address.text.toString()
+        if (SetupLink.looksLikeOne(typed)) {
             address.setText(prefs.endpoint)
-            pair()
+            offerSetup(typed)
             return
         }
-        val endpoint = Endpoint.normalize(address.text.toString(), encrypted = prefs.fingerprint != null)
+        if (PairingCode.looksLikeOne(typed)) {
+            pair(typed)
+            return
+        }
+        val endpoint = ServerBox.address(typed, prefs.endpoint, paired = prefs.fingerprint != null)
         prefs.endpoint = endpoint
         prefs.apiKey = apiKey.text.toString()
         address.setText(endpoint)
@@ -754,6 +899,43 @@ class SettingsActivity : Activity() {
             showSetup()
             return
         }
+        test()
+    }
+
+    /** Reads a pairing code into the address, key and certificate, then tests the result. */
+    private fun pair(text: String) {
+        val code: PairingCode
+        val addresses: List<String>
+        try {
+            code = PairingCode.decode(text)
+            addresses = ServerBox.addresses(code, prefs.endpoint)
+        } catch (e: PairingException) {
+            serverStatus.text = e.message
+            return
+        }
+        if (addresses.size == 1) {
+            applyPairing(code, addresses[0])
+            return
+        }
+        val (own, fromCode) = addresses
+        AlertDialog.Builder(this)
+            .setTitle(R.string.pair_which_title)
+            .setMessage(getString(R.string.pair_which, Endpoint.displayName(own), Endpoint.displayName(fromCode)))
+            .setPositiveButton(getString(R.string.pair_use, Endpoint.displayName(own))) { _, _ -> applyPairing(code, own) }
+            .setNegativeButton(getString(R.string.pair_use, Endpoint.displayName(fromCode))) { _, _ -> applyPairing(code, fromCode) }
+            .setNeutralButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun applyPairing(code: PairingCode, endpoint: String) {
+        prefs.endpoint = endpoint
+        prefs.fingerprint = code.fingerprint
+        // A server that needs no key leaves it out of the code.
+        prefs.apiKey = code.apiKey
+        address.setText(endpoint)
+        apiKey.setText(code.apiKey.orEmpty())
+        serverStatus.setText(R.string.paired)
+        showNetworkNote()
         test()
     }
 
@@ -771,6 +953,7 @@ class SettingsActivity : Activity() {
         showSetup()
         network.execute {
             var state: ServerState = ServerState.Problem(name)
+            var keyRefused = false
             val message = try {
                 val info = ServerClient(config).probe()
                 val unknown = getString(R.string.unknown)
@@ -788,6 +971,7 @@ class SettingsActivity : Activity() {
                     )
                 }
             } catch (e: ServerException) {
+                keyRefused = e.failure == Failure.UNAUTHORIZED
                 e.message ?: getString(R.string.cant_reach_server)
             } catch (e: Exception) {
                 getString(R.string.cant_reach_server)
@@ -796,6 +980,7 @@ class SettingsActivity : Activity() {
                 if (!isDestroyed) {
                     serverStatus.text = message
                     serverState = state
+                    if (keyRefused) showAdvanced(true) // where the key is
                     showSetup()
                     voiceIsolation.refresh()
                     replyVoice.refresh()
@@ -856,6 +1041,9 @@ class SettingsActivity : Activity() {
     companion object {
         /** Set by the keyboard when it was tapped without microphone permission. */
         const val EXTRA_REQUEST_MIC = "request_mic"
+
+        /** Set by a recording's notifications: the note to show, or "" for the page. */
+        const val EXTRA_NOTE = "note"
         private const val REQUEST_MIC = 1
         private const val REQUEST_NOTIFICATIONS = 2
         private const val STATE_PAGE = "page"

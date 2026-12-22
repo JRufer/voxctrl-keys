@@ -46,6 +46,7 @@
     <color name="settings_card">#FFFFFF</color>
     <color name="settings_line">#E1E5EB</color>
     <color name="settings_accent">#0D8EA3</color>
+    <color name="settings_button">#E4E8EE</color>
     <color name="settings_tile">#1A0D8EA3</color>
     <color name="settings_selected">#140D8EA3</color>
     <color name="settings_text_0">#161A20</color>

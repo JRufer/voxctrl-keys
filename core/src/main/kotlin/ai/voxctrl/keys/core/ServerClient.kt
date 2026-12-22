@@ -887,6 +887,64 @@ class ServerClient(
         if (response.status !in 200..299) throw errorFor(response)
     }
 
+    /** A hosted agent's ready-made skills: `GET /v1/gallery`. A service without a gallery has none. */
+    fun gallery(): List<GallerySkill> {
+        requireUsable()
+        val response = hosted("GET", "gallery")
+        if (response.status == 404 || response.status == 405) return emptyList()
+        if (response.status != 200) throw errorFor(response)
+        return AgentSkills.parseGallery(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's list of ready-made skills could not be read.")
+    }
+
+    /**
+     * Copies one into the user's skills: `POST /v1/gallery/{slug}/copy`, which
+     * answers the new skill. A name already taken and the plan's limit are
+     * refused in the agent's own words.
+     */
+    fun addGallerySkill(slug: String): SkillInfo {
+        requireUsable()
+        if (!AgentSkills.validSlug(slug)) {
+            throw ServerException(Failure.SERVER_ERROR, "That is not a ready-made skill's name.")
+        }
+        val response = hosted("POST", "gallery/$slug/copy", "{}")
+        if (response.status == 404) {
+            throw ServerException(Failure.SERVER_ERROR, "That skill is no longer offered.")
+        }
+        if (response.status !in 200..299) throw errorFor(response)
+        return AgentSkills.parseSaved(response.body)
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's answer about the added skill could not be read.")
+    }
+
+    /**
+     * Notes on one piece of a recording's transcript: `POST /v1/notes`, one
+     * turn of the plan. The service keeps neither the text nor the notes.
+     */
+    fun recordingNotes(transcript: String): NoteSummary =
+        notesFrom(Json.write(mapOf("transcript" to transcript)))
+
+    /** The notes on each piece of a recording, combined into one: also `POST /v1/notes`, one more turn. */
+    fun combineNotes(notes: List<NoteSummary>): NoteSummary =
+        notesFrom(Json.write(mapOf("notes" to notes.map { it.toMap() })))
+
+    private fun notesFrom(body: String): NoteSummary {
+        requireUsable()
+        val response = hosted("POST", "notes", body)
+        if (response.status == 404 || response.status == 405) {
+            throw ServerException(Failure.SERVER_ERROR, "The agent can't write notes from recordings yet.")
+        }
+        if (response.status !in 200..299) throw errorFor(response)
+        return NoteSummary.from(Json.parseObject(response.body))
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's notes could not be read.")
+    }
+
+    /** Adds a to-do to the hosted agent's list: `POST /v1/tasks`. No turn is used. */
+    fun addTask(title: String) {
+        requireUsable()
+        val response = hosted("POST", "tasks", Json.write(mapOf("title" to title)))
+        if (response.status !in 200..299) throw errorFor(response)
+    }
+
     /**
      * The skills of the hosted agent behind this VoxCtrl server:
      * `GET /v1/agent/skills` (VoxCtrl 1.0.28). The server's own key only.
@@ -1054,11 +1112,11 @@ class ServerClient(
 
     private fun soulFrom(response: Response, who: String): AgentSoul {
         if (response.status == 404 || response.status == 405) {
-            throw ServerException(Failure.SERVER_ERROR, "$who is too old to keep a soul.md. Update it.")
+            throw ServerException(Failure.SERVER_ERROR, "$who is too old to keep a personality (soul.md). Update it.")
         }
         if (response.status != 200) throw errorFor(response)
         return AgentSoul.parse(response.body)
-            ?: throw ServerException(Failure.SERVER_ERROR, "$who's answer about the soul.md could not be read.")
+            ?: throw ServerException(Failure.SERVER_ERROR, "$who's answer about the personality could not be read.")
     }
 
     /**
@@ -1673,6 +1731,9 @@ class ServerClient(
          * a server isolating a long dictation on its CPU can take a while.
          */
         const val DICTATION_READ_TIMEOUT_MS = 90_000
+
+        /** For [recordingNotes] and [combineNotes]: a little longer than the service's own 90 seconds. */
+        const val NOTES_READ_TIMEOUT_MS = 100_000
         const val USER_AGENT = "voxctrl-keys"
 
         /** Intel's collateral is kept at most this long in memory. */

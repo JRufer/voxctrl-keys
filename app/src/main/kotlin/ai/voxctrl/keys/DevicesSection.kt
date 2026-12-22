@@ -11,7 +11,7 @@ import android.widget.TextView
 import java.util.concurrent.ExecutorService
 
 /**
- * Settings → Vox AI Agent → Devices: the hosted agent's end-to-end data key on
+ * Settings → Vox AI Agent → Devices and backup: the hosted agent's end-to-end data key on
  * each of the user's devices, as on the desktop (Settings → Account →
  * Devices). On a phone that holds the key: make a recovery code (shown once)
  * and approve a new device by the code it shows. On a phone that has no copy
@@ -24,11 +24,15 @@ import java.util.concurrent.ExecutorService
 class DevicesSection(
     private val activity: Activity,
     private val network: ExecutorService,
+    /** The card was shown, hidden or read again. */
+    private val onChange: () -> Unit = {},
     private val onKeyArrived: () -> Unit = {},
 ) {
     private val card: View = activity.findViewById(R.id.devices_card)
     private val status: TextView = activity.findViewById(R.id.devices_status)
     private val holder: View = activity.findViewById(R.id.devices_holder)
+    private val recoveryGroup: View = activity.findViewById(R.id.devices_recovery_group)
+    private val recoveryState: HelpText = activity.findViewById(R.id.devices_recovery_state)
     private val recoveryCode: TextView = activity.findViewById(R.id.devices_recovery_code)
     private val recoveryNote: TextView = activity.findViewById(R.id.devices_recovery_note)
     private val makeRecovery: Button = activity.findViewById(R.id.btn_devices_recovery)
@@ -42,6 +46,10 @@ class DevicesSection(
     private val result: TextView = activity.findViewById(R.id.devices_result)
 
     private var client: ServerClient? = null
+
+    /** The devices and the recovery code in a few words, once read. */
+    var summary: String? = null
+        private set
     private var busy = false
 
     init {
@@ -76,6 +84,8 @@ class DevicesSection(
         this.client = client
         if (client == null) {
             card.visibility = View.GONE
+            summary = null
+            onChange()
             return
         }
         if (busy) return
@@ -83,6 +93,7 @@ class DevicesSection(
         status.setText(R.string.devices_checking)
         render()
         run({ client.deviceStatus() }) { outcome ->
+            summary = null
             val error = outcome.exceptionOrNull()
             val approval = generateSequence(error) { it.cause }.filterIsInstance<NeedsApproval>().firstOrNull()
             when {
@@ -92,7 +103,7 @@ class DevicesSection(
                 }
                 approval != null -> {
                     card.visibility = View.VISIBLE
-                    holder.visibility = View.GONE
+                    showHolder(false)
                     newcomer.visibility = View.VISIBLE
                     status.text = approval.message
                     thisCode.text = approval.code
@@ -100,26 +111,38 @@ class DevicesSection(
                 error?.message == ServerClient.NO_DEVICE_KEYS -> card.visibility = View.GONE
                 else -> {
                     card.visibility = View.VISIBLE
-                    holder.visibility = View.GONE
+                    showHolder(false)
                     newcomer.visibility = View.GONE
                     status.text = error?.message ?: activity.getString(R.string.devices_failed)
                 }
             }
+            onChange()
         }
     }
 
     private fun show(s: DeviceStatus) {
-        holder.visibility = View.VISIBLE
+        showHolder(true)
         newcomer.visibility = View.GONE
-        val recovery = activity.getString(if (s.hasRecovery) R.string.devices_recovery_set else R.string.devices_recovery_unset)
+        recoveryState.set(
+            activity.getString(if (s.hasRecovery) R.string.devices_recovery_set else R.string.devices_recovery_unset),
+            activity.getString(R.string.devices_recovery_more),
+        )
+        summary = activity.resources.getQuantityString(R.plurals.sum_devices_count, s.devices, s.devices) + " · " +
+            activity.getString(if (s.hasRecovery) R.string.sum_devices_recovery_set else R.string.sum_devices_recovery_unset)
         var text = if (s.devices <= 1) {
-            activity.getString(R.string.devices_status_one, recovery)
+            activity.getString(R.string.devices_status_one)
         } else {
-            activity.getString(R.string.devices_status_many, s.devices, recovery)
+            activity.getString(R.string.devices_status_many, s.devices)
         }
-        if (s.waiting > 0) text += " " + activity.getString(R.string.devices_waiting, s.waiting)
+        if (s.waiting > 0) text += "\n" + activity.getString(R.string.devices_waiting, s.waiting)
         status.text = text
         makeRecovery.setText(if (s.hasRecovery) R.string.devices_new_recovery else R.string.devices_make_recovery)
+    }
+
+    /** This phone holds the key: it can approve others and make a recovery code. */
+    private fun showHolder(on: Boolean) {
+        holder.visibility = if (on) View.VISIBLE else View.GONE
+        recoveryGroup.visibility = holder.visibility
     }
 
     /** Runs [call] on the network; [done] answers the note to show (null for none), then the card is read again. */

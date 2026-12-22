@@ -11,7 +11,7 @@ import java.util.Locale
  * Phone signals a hosted agent may ask for when a question needs them, such as
  * this phone's approximate location for "coffee near me" (docs/protocol.md,
  * "Phone signals"). Each signal has its own switch in Settings → Vox AI Agent →
- * Phone info, off by default. The phone, not the server, enforces the switch:
+ * What it can use, off by default. The phone, not the server, enforces the switch:
  * a request for a signal that is off is answered "off", whatever the server asks.
  */
 object PhoneContext {

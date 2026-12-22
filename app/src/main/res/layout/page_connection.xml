@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vox AI Agent, Connection: which agent to talk to (the account's, the one behind the VoxCtrl server, or
+     another reached directly), and what it has been used for this month. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/page_connection"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/SettingsPageCard">
+        <TextView android:id="@+id/connection_status" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
+        <!-- Signed in to an account that runs the agent: the agent is the account's. -->
+        <LinearLayout
+            android:id="@+id/connection_managed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <ai.voxctrl.keys.HelpText android:id="@+id/agent_account_note" style="@style/SettingsBody" android:text="@string/account_managed_agent" />
+            <include android:id="@+id/row_connection_account" layout="@layout/settings_row" />
+        </LinearLayout>
+        <RadioGroup
+            android:id="@+id/agent_provider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="vertical">
+            <RadioButton
+                android:id="@+id/agent_provider_server"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/agent_provider_server"
+                android:textColor="@color/settings_text_0"
+                android:textSize="16sp" />
+            <RadioButton
+                android:id="@+id/agent_provider_hosted"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/agent_provider_hosted"
+                android:textColor="@color/settings_text_0"
+                android:textSize="16sp" />
+        </RadioGroup>
+    </LinearLayout>
+
+    <!-- Another agent: its address and key. The account's own are not shown. -->
+    <LinearLayout
+        android:id="@+id/hosted_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <LinearLayout style="@style/SettingsPageCard">
+            <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/hosted_intro_short" app:more="@string/hosted_intro" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_address" android:text="@string/hosted_address" />
+            <EditText
+                android:id="@+id/edit_hosted_address"
+                style="@style/SettingsField"
+                android:hint="@string/hosted_address_hint"
+                android:importantForAutofill="no"
+                android:inputType="textUri" />
+            <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_hosted_key" android:text="@string/hosted_key" />
+            <EditText
+                android:id="@+id/edit_hosted_key"
+                style="@style/SettingsField"
+                android:importantForAutofill="no"
+                android:inputType="textPassword" />
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_hosted_check" style="@style/SettingsButton" android:text="@string/save_and_test" />
+                <Button android:id="@+id/btn_hosted_advanced" style="@style/SettingsButton" android:text="@string/server_advanced" />
+            </ai.voxctrl.keys.ButtonRow>
+            <!-- Save and test's answer: green when the settings work, red with the reason when not. -->
+            <TextView
+                android:id="@+id/hosted_result"
+                style="@style/SettingsBody"
+                android:accessibilityLiveRegion="polite"
+                android:textStyle="bold"
+                android:visibility="gone" />
+            <LinearLayout
+                android:id="@+id/hosted_advanced"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <Switch android:id="@+id/switch_hosted_trust_test" style="@style/SettingsSwitch" android:text="@string/hosted_trust_test" />
+                <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:text="@string/hosted_trust_test_note_short" app:more="@string/hosted_trust_test_note" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/hosted_usage_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <TextView style="@style/SettingsHeading" android:text="@string/connection_usage" />
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+            <TextView android:id="@+id/hosted_usage" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/connection_sign_in" style="@style/SettingsPageCard" android:visibility="gone">
+        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/connection_sign_in" />
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_connection_sign_in" style="@style/SettingsButton" android:text="@string/account_sign_in" />
+        </ai.voxctrl.keys.ButtonRow>
+    </LinearLayout>
+</LinearLayout>

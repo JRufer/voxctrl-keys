@@ -112,10 +112,10 @@ object AccountKeys {
                     "This phone needs your approval before it can open your agent's data. On a computer or phone " +
                         "that already uses it, open Devices (Settings → Account on a computer, Vox AI Agent on a " +
                         "phone) and approve a new device with this code: $code. No other device? Enter your " +
-                        "recovery code under Vox AI Agent → Devices on this phone."
+                        "recovery code under Vox AI Agent → Devices and backup on this phone."
                 } else {
                     "Your agent's data key is held by another device and this phone has no copy. Enter your " +
-                        "recovery code under Vox AI Agent → Devices, or approve this phone from a device that " +
+                        "recovery code under Vox AI Agent → Devices and backup, or approve this phone from a device that " +
                         "has it (code $code)."
                 },
             )

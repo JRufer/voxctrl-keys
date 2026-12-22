@@ -71,7 +71,7 @@ server" or "The server is not answering" with the button's name.
 
 | State | Pill shows | Tapping the pill | Right button |
 |---|---|---|---|
-| **Set up** | Greyed icon, "Set up your server", `Open` | Opens the app's settings | Backspace |
+| **Set up** | Greyed icon, "Set up dictation", `Open` | Opens the app's settings | Backspace |
 | **Needs microphone** | Greyed icon, "Allow microphone", `Open` | Opens the settings and asks for the permission | Backspace |
 | **Idle** | Icon, "Tap to speak", `●`. With an AI agent set up, "Hold for Agent" (the agent's name) in small grey text under it | Starts recording. Holding records for the agent instead | Backspace |
 | **Listening** | Stop square, moving waveform, timer; cyan outline. Green instead of cyan when the recording is a reply to the agent | Stops and sends the recording | **Discard** |

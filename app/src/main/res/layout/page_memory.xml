@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Memory: the facts the agent keeps about the user (its memory file), read whole on every turn.
+     Kept by the agent, shared with the desktop app; shown once the agent answers. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/page_memory"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <include android:id="@+id/memory_missing" layout="@layout/agent_missing" />
+
+    <LinearLayout android:id="@+id/memory_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/memory_intro_short" app:more="@string/memory_intro" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_agent_memory" android:text="@string/memory_label" />
+        <EditText
+            android:id="@+id/edit_agent_memory"
+            style="@style/SettingsField"
+            android:gravity="top|start"
+            android:hint="@string/memory_hint"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textCapSentences"
+            android:maxLength="20000"
+            android:minLines="6"
+            android:maxLines="14"
+            android:scrollbars="vertical"
+            android:fontFamily="monospace"
+            android:textSize="14sp" />
+        <TextView android:id="@+id/agent_memory_count" style="@style/SettingsBody" />
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_memory_save" style="@style/SettingsButton" android:text="@string/memory_save" android:visibility="gone" />
+            <Button android:id="@+id/btn_memory_discard" style="@style/SettingsButton" android:text="@string/memory_discard" android:visibility="gone" />
+            <Button android:id="@+id/btn_memory_refetch" style="@style/SettingsButton" android:text="@string/memory_refetch" />
+        </ai.voxctrl.keys.ButtonRow>
+        <TextView
+            android:id="@+id/agent_memory_result"
+            style="@style/SettingsBody"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

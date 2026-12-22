@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vox AI Agent, Devices and backup: the hosted agent's end-to-end data key on each device (approving
+     a new one, the recovery code), and export and import of everything the agent keeps. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/page_devices"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <include android:id="@+id/devices_missing" layout="@layout/agent_missing" />
+
+    <!-- Shown only for a hosted agent that keeps a data key on this phone. -->
+    <LinearLayout
+        android:id="@+id/devices_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <LinearLayout style="@style/SettingsPageCard">
+            <TextView android:id="@+id/devices_status" style="@style/SettingsBody" android:layout_marginTop="10dp" android:accessibilityLiveRegion="polite" android:textColor="@color/settings_text_0" />
+            <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:text="@string/devices_intro" app:more="@string/devices_intro_more" />
+            <LinearLayout
+                android:id="@+id/devices_holder"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_devices_approve" android:text="@string/devices_approve_label" />
+                <EditText
+                    android:id="@+id/edit_devices_approve"
+                    style="@style/SettingsField"
+                    android:fontFamily="monospace"
+                    android:hint="@string/devices_approve_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="textNoSuggestions|textCapCharacters"
+                    android:maxLength="20" />
+                <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+                    <Button android:id="@+id/btn_devices_approve" style="@style/SettingsButton" android:text="@string/devices_approve" />
+                </ai.voxctrl.keys.ButtonRow>
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/devices_newcomer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView style="@style/SettingsLabel" android:text="@string/devices_this_code_label" />
+                <TextView
+                    android:id="@+id/devices_this_code"
+                    style="@style/SettingsBody"
+                    android:fontFamily="monospace"
+                    android:textIsSelectable="true"
+                    android:textSize="17sp" />
+                <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_devices_recovery" android:text="@string/devices_use_recovery_label" />
+                <EditText
+                    android:id="@+id/edit_devices_recovery"
+                    style="@style/SettingsField"
+                    android:fontFamily="monospace"
+                    android:hint="@string/devices_recovery_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="textNoSuggestions|textCapCharacters|textVisiblePassword"
+                    android:maxLength="40" />
+                <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+                    <Button android:id="@+id/btn_devices_use_recovery" style="@style/SettingsButton" android:text="@string/devices_use_recovery" />
+                </ai.voxctrl.keys.ButtonRow>
+            </LinearLayout>
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_devices_check" style="@style/SettingsButton" android:text="@string/devices_check" />
+            </ai.voxctrl.keys.ButtonRow>
+            <TextView
+                android:id="@+id/devices_result"
+                style="@style/SettingsBody"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/devices_recovery_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <TextView style="@style/SettingsHeading" android:text="@string/devices_recovery_heading" />
+            <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+                <ai.voxctrl.keys.HelpText android:id="@+id/devices_recovery_state" style="@style/SettingsBody" android:layout_marginTop="10dp" />
+                <TextView
+                    android:id="@+id/devices_recovery_code"
+                    style="@style/SettingsBody"
+                    android:fontFamily="monospace"
+                    android:textIsSelectable="true"
+                    android:textSize="17sp"
+                    android:visibility="gone" />
+                <TextView android:id="@+id/devices_recovery_note" style="@style/SettingsBody" android:text="@string/devices_recovery_shown_note" android:visibility="gone" />
+                <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+                    <Button android:id="@+id/btn_devices_recovery" style="@style/SettingsButton" android:text="@string/devices_make_recovery" />
+                </ai.voxctrl.keys.ButtonRow>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/backup_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <TextView style="@style/SettingsHeading" android:text="@string/backup_heading" />
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+            <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/backup_intro_short" app:more="@string/backup_intro" />
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_agent_export" style="@style/SettingsButton" android:text="@string/backup_export" />
+                <Button android:id="@+id/btn_agent_import" style="@style/SettingsButton" android:text="@string/backup_import" />
+            </ai.voxctrl.keys.ButtonRow>
+            <TextView
+                android:id="@+id/agent_backup_result"
+                style="@style/SettingsBody"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

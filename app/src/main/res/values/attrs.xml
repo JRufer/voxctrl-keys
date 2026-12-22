@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A setting's one line of help (android:text) and the rest of it, behind "Learn more". -->
+    <declare-styleable name="HelpText">
+        <attr name="more" format="string" />
+    </declare-styleable>
+</resources>

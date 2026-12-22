@@ -15,12 +15,24 @@ data class SkillInfo(
     val description: String,
     val enabled: Boolean,
     val version: Long,
-    val fromGallery: Boolean,
-)
+    /** The gallery skill it was copied from; null for one the user wrote. */
+    val gallerySlug: String?,
+) {
+    val fromGallery: Boolean get() = gallerySlug != null
+}
 
 /** The user's skills, and the plan's limit on how many they may keep (null: none said). */
 data class SkillList(val skills: List<SkillInfo>, val limit: Int?) {
     val atLimit: Boolean get() = limit != null && skills.size >= limit
+}
+
+/** A ready-made skill anyone can copy into their own: `GET /v1/gallery`. */
+data class GallerySkill(val slug: String, val name: String, val description: String) {
+    /** "email-reply" as a person writes it: "Email reply". */
+    val title: String get() = name.split('-').filter { it.isNotEmpty() }.joinToString(" ").replaceFirstChar { it.uppercase() }
+
+    /** Already one of [skills]: copied from here, or one of the same name, which the agent would refuse. */
+    fun addedTo(skills: List<SkillInfo>): Boolean = skills.any { it.gallerySlug == slug || it.name == name }
 }
 
 /** One skill with its `SKILL.md` text, to edit. */
@@ -50,6 +62,23 @@ object AgentSkills {
         )
     }
 
+    /** `GET /v1/gallery`; null without a list in it. A slug that could not go in a path is left out. */
+    fun parseGallery(body: String): List<GallerySkill>? {
+        val skills = Json.parseObject(body)?.get("skills") as? List<*> ?: return null
+        return skills.mapNotNull {
+            val fields = it as? Map<*, *> ?: return@mapNotNull null
+            GallerySkill(
+                slug = (fields["slug"] as? String)?.takeIf(::validSlug) ?: return@mapNotNull null,
+                name = (fields["name"] as? String)?.ifBlank { null } ?: return@mapNotNull null,
+                description = fields["description"] as? String ?: "",
+            )
+        }
+    }
+
+    /** A gallery skill's slug: lowercase letters, digits and dashes. */
+    fun validSlug(slug: String): Boolean =
+        slug.length in 1..64 && slug.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }
+
     /** `GET /v1/skills/{id}`: the skill and its text; null when either is missing. */
     fun parseText(body: String): SkillText? {
         val fields = Json.parseObject(body) ?: return null
@@ -71,7 +100,7 @@ object AgentSkills {
             description = fields["description"] as? String ?: "",
             enabled = fields["enabled"] != false,
             version = (fields["version"] as? Double)?.toLong() ?: 0,
-            fromGallery = (fields["gallery_slug"] as? String)?.isNotEmpty() == true,
+            gallerySlug = (fields["gallery_slug"] as? String)?.ifEmpty { null },
         )
     }
 

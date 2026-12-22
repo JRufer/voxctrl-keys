@@ -62,7 +62,7 @@ next part:
    before it in the same part. Speaking again inside the 0.7 s cancels it;
    the bar shows "Sending…" in that window.
 2. **The island alone says "send".** The burst is transcribed **on the
-   phone** with an On this phone model and must be exactly the word. This is
+   phone** with a downloaded model and must be exactly the word. This is
    why the switch needs a downloaded model; nothing extra leaves the phone.
 3. **Something comes before it.** A "send" said again on its own after a
    part went has nothing to send and is dropped, not typed.
@@ -104,9 +104,9 @@ is a conversation: the bar shows the agent as the target, each reply is heard
 with the mic still on, and what is said next goes to the agent without its
 name, even while it is still working or speaking.
 
-- **Ending a turn.** "Send", as always. With **End my turn after a pause** on
-  (Settings → Dictation, off by default), a pause of 0.5 to 5 s (1.5 by
-  default) after something was said ends the turn too; a "send" said before
+- **Ending a turn.** "Send", as always. With **Send after a pause** on
+  (Settings → Vox AI Agent → Conversation, off by default), a pause of 0.5 to
+  5 s (2 by default) after something was said ends the turn too; a "send" said before
   it is taken off. That includes the turn that starts the conversation, when
   it was said to the agent ("Hey Carl, what's on tomorrow?" and a pause).
   Plain hands-free dictation still needs "send": a pause in it is carried
@@ -117,7 +117,7 @@ name, even while it is still working or speaking.
   the reply. Tapping the mic stops the recording as usual, and its last part
   still goes to the agent.
 - **The agent's voice.** With **Let me talk over the agent** on (the
-  default), the conversation is recorded from the microphone Android uses for
+  default, on the same page), the conversation is recorded from the microphone Android uses for
   calls (`VOICE_COMMUNICATION`) with the phone's echo canceller
   (`AcousticEchoCanceler`), so the reply is taken out of the mic. Talking over
   a reply for about 0.4 s stops it, and the rest of it isn't spoken. The first

@@ -21,7 +21,7 @@ import kotlin.concurrent.withLock
  *
  * With it, agent replies are made into speech on the phone, so no reply
  * audio crosses the network. It is used whenever the user is signed in to
- * a VoxCtrl account, or turned it on under Settings → Voice, and the model
+ * a VoxCtrl account, or turned it on under Settings → Vox AI Agent → Reply voice, and the model
  * (65 MB, [Phonon.MODEL]) is downloaded; until then the VoxCtrl server speaks.
  *
  * The user can pick Kyutai's Pocket TTS instead ([Prefs.phoneEngine],

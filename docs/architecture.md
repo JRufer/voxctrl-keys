@@ -43,6 +43,7 @@ voxctrl-keys/
 │       ├── AgentSoul.kt        # The agent's soul.md as the service answers it; the length it counts; the body of a save
 │       ├── SealedSession.kt    # A hosted agent's end-to-end encrypted session: handshake, sealed requests and events
 │       ├── SetupLink.kt        # voxkeys://setup#vxsetup_…: a hosted agent (and server) in one link, read and checked
+│       ├── DictationPlace.kt   # Where dictation runs, when it is ready, and what the server's one box means
 │       ├── Account.kt          # A VoxCtrl account: its answers, what signing in changes and signing out gives back, renewal
 │       ├── VoxagentCrypto.kt   # voxagent-crypto's formats (HPKE X-Wing, XChaCha20-Poly1305), checked against its vectors
 │       ├── LocalModels.kt      # The on-device models: files, sizes, languages, published accuracy
@@ -64,7 +65,9 @@ voxctrl-keys/
         │   ├── WaveformView.kt         # The moving bars while listening
         │   ├── FoldWatcher.kt          # Fold and posture, via androidx.window
         │   ├── Prefs.kt                # Settings; the API key encrypted with the Keystore
-        │   ├── SettingsActivity.kt     # The settings screen: home and its pages
+        │   ├── SettingsActivity.kt     # The settings screen: home, its pages and the pages under them
+        │   ├── ButtonRow.kt            # Buttons side by side on the settings pages, wrapping when they don't fit
+        │   ├── HelpText.kt             # A setting's line of help, with Learn more
         │   ├── VoiceIsolationSection.kt # Settings → Voice isolation: record the sample, the switch
         │   ├── AgentConversation.kt    # A conversation with the agent: the turn, approvals, the reply window
         │   ├── AgentPanel.kt           # The agent's panel, shared by the bar, the bubble and the assistant sheet
@@ -72,17 +75,21 @@ voxctrl-keys/
         │   ├── ReplyPlayer.kt          # Speech for a reply: fetched per sentence, played in order
         │   ├── Accounts.kt             # Signing in and out of a VoxCtrl account, renewal, the agent's name to the account
         │   ├── AccountSection.kt       # Settings → Account
-        │   ├── AgentSection.kt         # Settings → Vox AI Agent (server or hosted agent, usage meter) and Phone assistant
-        │   ├── MemorySection.kt        # Settings → Vox AI Agent → Memory: the agent's memory file, Save once edited
-        │   ├── SoulSection.kt          # Settings → Vox AI Agent → soul.md: filled from the agent, Reload once edited
+        │   ├── AgentSection.kt         # Settings → Vox AI Agent and most pages under it, and Phone assistant
+        │   ├── AboutSection.kt         # Settings → Privacy and about: version, privacy in short (docs/privacy.md), connections, credits
+        │   ├── MemorySection.kt        # Settings → Vox AI Agent → What it knows about you → Memory: the agent's memory file, Save once edited
+        │   ├── SoulSection.kt          # Settings → Vox AI Agent → What it knows about you → Personality: the agent's soul.md, Save once edited
         │   ├── LocalActions.kt         # What a hosted agent may do on the phone after a yes: copy to the clipboard
         │   ├── AssistantService.kt     # The three services that make the app selectable as the assistant
         │   ├── AssistantSession.kt     # The assistant sheet: listen, send to the agent, speak, listen again
         │   ├── Updater.kt              # Download, verify and hand an update to Android
+        │   ├── NotesSection.kt         # Recording notes: the Record notes button and the notes on this phone
+        │   ├── Notes.kt                # The notes on this phone, and having the agent write one
+        │   ├── RecordNotesService.kt   # Records for notes with the screen on or off (docs/recording-notes.md)
         │   ├── UpdateSection.kt        # Settings → Updates
         │   ├── LocalEngine.kt          # On-device transcription: the loaded model, one run at a time (JNI)
         │   ├── ModelStore.kt           # Downloaded models: where, which are whole, the download running
-        │   ├── OnDeviceSection.kt      # Settings → On this phone
+        │   ├── OnDeviceSection.kt      # Settings → Where dictation runs, This phone
         │   └── ModelTestSection.kt     # Settings → Model test (debug): latency, CPU, memory, accuracy
         ├── cpp/                        # transcribe.cpp (fetched at build time, v0.6.0) and its JNI layer
         ├── assets/jfk.wav              # The Model test page's sample clip (public domain)
@@ -262,7 +269,7 @@ one of six `Failure` values, each of which maps to something the user can do:
 
 | `Failure` | The bar shows | The user's move |
 |---|---|---|
-| `NOT_CONFIGURED` | Set up your server | Enter an address |
+| `NOT_CONFIGURED` | Set up dictation | Choose where it runs |
 | `UNREACHABLE` | Can't reach … · Retry | Check Tailscale and the server |
 | `UNAUTHORIZED` | Check server settings | Pair again |
 | `CERTIFICATE_MISMATCH` | Check server settings | Pair again, or investigate |

@@ -2,6 +2,7 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.AgentBackend
 import ai.voxctrl.keys.core.AgentSkills
+import ai.voxctrl.keys.core.GallerySkill
 import ai.voxctrl.keys.core.SkillInfo
 import ai.voxctrl.keys.core.SkillList
 import android.app.Activity
@@ -9,6 +10,7 @@ import android.app.AlertDialog
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -19,11 +21,12 @@ import java.text.NumberFormat
 import java.util.concurrent.ExecutorService
 
 /**
- * Settings → Vox AI Agent → Skills: the skills the user taught the agent, the
+ * Settings → Vox AI Agent → What it knows about you → Skills: the skills the user taught the agent, the
  * same layout as the VoxCtrl desktop app. A dropdown of their names; the
  * picked skill's `SKILL.md` fills one box below. An edit shows Save skill
  * and Discard and locks the dropdown until one is tapped; New skill puts a
- * template in the box. Delete skill (under the box while nothing is
+ * template in the box. Browse skills lists the agent's ready-made ones, to
+ * copy into the user's own. Delete skill (under the box while nothing is
  * changed) asks first, then removes the picked skill for good. A save names the version the skill was opened at, so
  * one changed elsewhere since is refused rather than overwritten. The agent
  * keeps them (per account, shared with the desktop app); nothing is kept on
@@ -47,6 +50,9 @@ class SkillsSection(
     private val save: Button = activity.findViewById(R.id.btn_skill_save)
     private val discard: Button = activity.findViewById(R.id.btn_skill_discard)
     private val result: TextView = activity.findViewById(R.id.skills_result)
+    private val browse: Button = activity.findViewById(R.id.btn_skills_browse)
+    private val galleryCard: View = activity.findViewById(R.id.gallery_card)
+    private val galleryList: ViewGroup = activity.findViewById(R.id.gallery_list)
 
     private var backend: AgentBackend? = null
     private var skills: SkillList? = null
@@ -56,6 +62,14 @@ class SkillsSection(
     private data class Open(val id: String?, val version: Long?, val original: String)
 
     private var open: Open? = null
+
+    /** The agent's ready-made skills; empty until it has said, or when it has none. */
+    private var gallery: List<GallerySkill> = emptyList()
+    private var browsing = false
+
+    /** The one being added, and why the last one could not be. */
+    private var adding: String? = null
+    private var notAdded: Pair<String, String>? = null
 
     /** The dropdown's entries: the skills, then null ("New skill (not saved)") while one is written. */
     private var entries: List<SkillInfo?> = emptyList()
@@ -94,6 +108,11 @@ class SkillsSection(
         delete.setOnClickListener { confirmDelete() }
         discard.setOnClickListener { discardEdit() }
         save.setOnClickListener { saveSkill() }
+        browse.setOnClickListener {
+            browsing = !browsing
+            notAdded = null
+            render()
+        }
         render()
     }
 
@@ -116,6 +135,9 @@ class SkillsSection(
             skills = null
             open = null
             card.visibility = View.GONE
+            gallery = emptyList()
+            browsing = false
+            showGallery()
             return
         }
         card.visibility = View.VISIBLE
@@ -125,7 +147,13 @@ class SkillsSection(
 
     /** Fetches the list, then opens [keep] (or the first skill); [done] is shown once it is open. */
     private fun fetchList(agent: AgentBackend, keep: String?, done: String? = null) {
-        run({ agent.skills() }) { list, error ->
+        val known = gallery
+        run({
+            // Without the gallery the user's own skills still show.
+            agent.skills() to known.ifEmpty { runCatching { agent.gallery() }.getOrDefault(emptyList()) }
+        }) { found, error ->
+            val list = found?.first
+            found?.let { gallery = it.second }
             if (list == null) {
                 skills = null
                 close()
@@ -230,6 +258,55 @@ class SkillsSection(
         }
     }
 
+    /** Copies a ready-made skill into the user's own, and opens it. */
+    private fun addFromGallery(skill: GallerySkill) {
+        val agent = backend ?: return
+        if (busy || changed) return
+        adding = skill.slug
+        notAdded = null
+        run({ agent.addGallerySkill(skill.slug) }) { added, error ->
+            adding = null
+            if (added == null) {
+                notAdded = skill.slug to error
+                return@run
+            }
+            fetchList(agent, added.id, activity.getString(R.string.skills_created, added.name, agentName))
+        }
+    }
+
+    private fun showGallery() {
+        browse.visibility = if (gallery.isEmpty()) View.GONE else View.VISIBLE
+        browse.setText(if (browsing) R.string.skills_browse_hide else R.string.skills_browse)
+        galleryCard.visibility = if (browsing && gallery.isNotEmpty()) View.VISIBLE else View.GONE
+        galleryList.removeAllViews()
+        if (!browsing) return
+        val mine = skills
+        for (skill in gallery) {
+            val row = activity.layoutInflater.inflate(R.layout.gallery_row, galleryList, false)
+            row.findViewById<TextView>(R.id.gallery_name).text = skill.title
+            row.findViewById<TextView>(R.id.gallery_description).text = skill.description
+            notAdded?.takeIf { it.first == skill.slug }?.let { (_, why) ->
+                val line = row.findViewById<TextView>(R.id.gallery_result)
+                line.text = why
+                line.setTextColor(activity.getColor(R.color.bad_on_surface))
+                line.visibility = View.VISIBLE
+            }
+            val have = mine != null && skill.addedTo(mine.skills)
+            val add = row.findViewById<Button>(R.id.btn_gallery_add)
+            add.setText(
+                when {
+                    have -> R.string.gallery_added
+                    adding == skill.slug -> R.string.gallery_adding
+                    else -> R.string.gallery_add
+                },
+            )
+            if (!have) add.contentDescription = activity.getString(R.string.gallery_add_label, skill.title)
+            add.isEnabled = !have && mine != null && !mine.atLimit && !busy && !changed
+            add.setOnClickListener { addFromGallery(skill) }
+            galleryList.addView(row)
+        }
+    }
+
     private fun setOpen(value: Open) {
         open = value
         fill(value.original)
@@ -298,6 +375,7 @@ class SkillsSection(
     }
 
     private fun render() {
+        showGallery()
         val known = skills
         val edit = open
         summary.text = when {

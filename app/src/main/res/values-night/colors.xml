@@ -8,6 +8,7 @@
     <color name="settings_card">#1A1F28</color>
     <color name="settings_line">#2A313C</color>
     <color name="settings_accent">#22D4EF</color>
+    <color name="settings_button">#2C333F</color>
     <color name="settings_tile">#2422D4EF</color>
     <color name="settings_selected">#1F22D4EF</color>
     <color name="settings_text_0">#E8EDF3</color>

@@ -55,18 +55,30 @@
         <item name="android:textSize">16sp</item>
     </style>
 
+    <!-- Buttons side by side, for a ButtonRow. The space above comes from the buttons, so a row whose buttons are all hidden takes none. -->
     <style name="SettingsButtonRow">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">6dp</item>
-        <item name="android:orientation">horizontal</item>
     </style>
 
-    <style name="SettingsButton">
+    <!--
+      A button, with the same space above and beside it, so stacked buttons and
+      ones in a row are as far apart. The shape is the app's own: each phone
+      maker's default has its own space built in (Samsung's none, Android's 6 dp).
+    -->
+    <style name="SettingsButton" parent="android:Widget.DeviceDefault.Button">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:layout_marginEnd">10dp</item>
         <item name="android:minHeight">48dp</item>
-        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:background">@drawable/bg_settings_button</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textColor">@color/settings_button_text</item>
     </style>
 
     <!-- The label above a group of rows on the home page. -->
@@ -90,7 +102,11 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">@drawable/bg_settings_card</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:padding">6dp</item>
+        <!-- Not android:padding, which would win over the top and bottom SettingsPageCard sets. -->
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
     </style>
 
     <!-- A page's content card: room for fields and notes. -->
@@ -100,6 +116,25 @@
         <item name="android:paddingEnd">18dp</item>
         <item name="android:paddingTop">6dp</item>
         <item name="android:paddingBottom">16dp</item>
+    </style>
+
+    <!-- Privacy and about: a link out to GitHub. -->
+    <style name="AboutButton" parent="SettingsButton">
+        <item name="android:background">@drawable/bg_about_button</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/settings_accent</item>
+    </style>
+
+    <!-- Privacy and about: the name of a group of open source projects, inside their card. -->
+    <style name="AboutCreditGroup">
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/settings_text_1</item>
+        <item name="android:accessibilityHeading">true</item>
     </style>
 
     <style name="SettingsSwitch">

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vox AI Agent, What it can use: signals Vox AI may ask this phone for and things it may do here,
+     each off by default (docs/agent.md, "What it can use"). Opened only for a hosted agent. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/page_can_use"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:layout_marginStart="4dp" android:layout_marginTop="12dp" android:text="@string/can_use_intro" app:more="@string/can_use_intro_more" />
+
+    <TextView style="@style/SettingsHeading" android:text="@string/can_use_look_up" />
+
+    <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+        <Switch android:id="@+id/switch_phone_location" style="@style/SettingsSwitch" android:text="@string/phone_location" />
+        <ai.voxctrl.keys.HelpText android:id="@+id/phone_location_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <Switch android:id="@+id/switch_phone_calendar" style="@style/SettingsSwitch" android:text="@string/phone_calendar" />
+        <ai.voxctrl.keys.HelpText android:id="@+id/phone_calendar_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <Switch android:id="@+id/switch_phone_contacts" style="@style/SettingsSwitch" android:text="@string/phone_contacts" />
+        <ai.voxctrl.keys.HelpText android:id="@+id/phone_contacts_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <Switch android:id="@+id/switch_phone_device" style="@style/SettingsSwitch" android:text="@string/phone_device" />
+        <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:text="@string/phone_device_note_short" app:more="@string/phone_device_note" />
+        <Switch android:id="@+id/switch_phone_field" style="@style/SettingsSwitch" android:text="@string/phone_field" />
+        <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:text="@string/phone_field_note_short" app:more="@string/phone_field_note" />
+    </LinearLayout>
+
+    <TextView style="@style/SettingsHeading" android:text="@string/can_use_do" />
+
+    <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+        <Switch android:id="@+id/switch_action_calls" style="@style/SettingsSwitch" android:text="@string/action_calls" />
+        <ai.voxctrl.keys.HelpText android:id="@+id/action_calls_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <Switch android:id="@+id/switch_action_texts" style="@style/SettingsSwitch" android:text="@string/action_texts" />
+        <ai.voxctrl.keys.HelpText android:id="@+id/action_texts_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <Switch android:id="@+id/switch_action_events" style="@style/SettingsSwitch" android:text="@string/action_events" />
+        <ai.voxctrl.keys.HelpText android:id="@+id/action_events_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+        <Switch android:id="@+id/switch_action_directions" style="@style/SettingsSwitch" android:text="@string/action_directions" />
+        <ai.voxctrl.keys.HelpText android:id="@+id/action_directions_note" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+    </LinearLayout>
+
+    <!-- Signed in: the agent may use the commands of the account's PC (remote agent commands). -->
+    <LinearLayout
+        android:id="@+id/remote_commands_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <TextView style="@style/SettingsHeading" android:text="@string/can_use_pc" />
+        <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="4dp">
+            <Switch android:id="@+id/switch_remote_commands" style="@style/SettingsSwitch" android:text="@string/remote_commands" />
+            <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:text="@string/remote_commands_note_short" app:more="@string/remote_commands_note" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

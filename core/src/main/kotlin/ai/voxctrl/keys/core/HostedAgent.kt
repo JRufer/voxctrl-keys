@@ -223,6 +223,10 @@ class HostedAgent(
 
     override fun deleteSkill(id: String) = client.deleteSkill(id)
 
+    override fun gallery(): List<GallerySkill> = client.gallery()
+
+    override fun addGallerySkill(slug: String): SkillInfo = client.addGallerySkill(slug)
+
     override fun exportAll(): String = client.exportAll()
 
     override fun importAll(fileText: String): ImportReport = client.importAll(fileText)
@@ -313,6 +317,10 @@ data class HostedCapabilities(
     val phoneContext: Set<String> = emptySet(),
     /** Phone actions it can ask for (`features.phone_actions`, such as `call`). */
     val phoneActions: Set<String> = emptySet(),
+    /** It writes notes from a recording's transcript (`POST /v1/notes`). */
+    val recordingNotes: Boolean = false,
+    /** A to-do can be added without a turn (`POST /v1/tasks`). */
+    val taskCreate: Boolean = false,
     /** This phone's calls to it go through an encrypted session ([SealedSession]). */
     val sealed: Boolean = false,
     /** Its hardware attestation was checked. False until voxagent M7: test quotes prove the session, not the machine. */
@@ -331,6 +339,8 @@ data class HostedCapabilities(
                 privacyMode = fields["privacy_mode"] as? String,
                 sealedTransport = on("sealed_transport"),
                 localActions = on("local_actions"),
+                recordingNotes = on("recording_notes"),
+                taskCreate = on("task_create"),
                 phoneContext = (features["phone_context"] as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
                 phoneActions = (features["phone_actions"] as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
             )

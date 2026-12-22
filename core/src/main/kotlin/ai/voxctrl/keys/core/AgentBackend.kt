@@ -73,6 +73,12 @@ interface AgentBackend {
     /** Deletes a skill for good, with its history. One already gone counts as deleted. */
     fun deleteSkill(id: String)
 
+    /** The ready-made skills to browse; empty when this kind of agent has none. */
+    fun gallery(): List<GallerySkill>
+
+    /** Copies one into the user's skills, where it can be edited like any other. */
+    fun addGallerySkill(slug: String): SkillInfo
+
     /** Everything the agent keeps for the user, as export JSON to save. Throws [ServerException] when it keeps none. */
     fun exportAll(): String
 
@@ -124,6 +130,12 @@ class ServerAgent(private val client: ServerClient, private val source: String) 
         client.saveAgentSkill(id, skillMd, expectedVersion)
 
     override fun deleteSkill(id: String) = client.deleteAgentSkill(id)
+
+    // The VoxCtrl server does not pass the gallery on.
+    override fun gallery(): List<GallerySkill> = emptyList()
+
+    override fun addGallerySkill(slug: String): SkillInfo =
+        throw ServerException(Failure.SERVER_ERROR, "The VoxCtrl server has no ready-made skills.")
 
     override fun exportAll(): String = client.agentExport()
 

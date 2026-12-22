@@ -40,10 +40,10 @@
     </LinearLayout>
 
     <Button
+        style="@style/SettingsButton"
         android:id="@+id/check_action"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:minHeight="44dp"
-        android:visibility="gone" />
+        android:visibility="gone"
+        android:layout_marginTop="0dp"
+        android:layout_marginEnd="0dp" />
 </LinearLayout>

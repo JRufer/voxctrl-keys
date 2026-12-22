@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Skills: what the user taught the agent, picked from a dropdown and edited in one box (the same
+     layout as the VoxCtrl desktop app). Kept by the agent; shown once it answers. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/page_skills"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <include android:id="@+id/skills_missing" layout="@layout/agent_missing" />
+
+    <LinearLayout android:id="@+id/skills_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/skills_intro_short" app:more="@string/skills_intro" />
+        <TextView android:id="@+id/skills_summary" style="@style/SettingsLabel" android:labelFor="@+id/spinner_skill" />
+        <Spinner
+            android:id="@+id/spinner_skill"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp" />
+        <TextView android:id="@+id/skill_state" style="@style/SettingsBody" android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/skill_editor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <TextView style="@style/SettingsBody" android:labelFor="@+id/edit_skill" android:text="@string/skills_editor_note" />
+            <EditText
+                android:id="@+id/edit_skill"
+                style="@style/SettingsField"
+                android:gravity="top|start"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textCapSentences"
+                android:maxLength="40000"
+                android:minLines="8"
+                android:maxLines="18"
+                android:scrollbars="vertical"
+                android:fontFamily="monospace"
+                android:textSize="14sp" />
+            <TextView android:id="@+id/skill_count" style="@style/SettingsBody" />
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_skill_save" style="@style/SettingsButton" android:text="@string/skills_save" android:visibility="gone" />
+                <Button android:id="@+id/btn_skill_discard" style="@style/SettingsButton" android:text="@string/skills_discard" android:visibility="gone" />
+                <Button android:id="@+id/btn_skill_delete" style="@style/SettingsButton" android:text="@string/skills_delete" android:visibility="gone" />
+            </ai.voxctrl.keys.ButtonRow>
+        </LinearLayout>
+        <TextView
+            android:id="@+id/skills_result"
+            style="@style/SettingsBody"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_skill_new" style="@style/SettingsButton" android:text="@string/skills_new" />
+            <Button android:id="@+id/btn_skills_browse" style="@style/SettingsButton" android:text="@string/skills_browse" android:visibility="gone" />
+            <Button android:id="@+id/btn_skills_fetch" style="@style/SettingsButton" android:text="@string/skills_fetch" />
+        </ai.voxctrl.keys.ButtonRow>
+    </LinearLayout>
+
+    <!-- Ready-made skills, opened by Browse skills. -->
+    <LinearLayout android:id="@+id/gallery_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <TextView style="@style/SettingsHeading" android:layout_marginTop="10dp" android:text="@string/gallery_title" />
+        <TextView style="@style/SettingsBody" android:text="@string/gallery_note" />
+        <LinearLayout
+            android:id="@+id/gallery_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+</LinearLayout>

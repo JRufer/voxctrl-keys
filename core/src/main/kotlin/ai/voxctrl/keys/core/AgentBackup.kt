@@ -19,7 +19,7 @@ data class ImportReport(
 )
 
 /**
- * Settings → AI agent → Back up your agent: everything the hosted agent keeps
+ * Settings → Vox AI Agent → Devices and backup: everything the hosted agent keeps
  * for the user (soul.md, memory, skills, to-dos, settings, conversations) in
  * one export file, and that file put back to rebuild the agent. The same
  * card as the VoxCtrl desktop app. See docs/protocol.md "Hosted agents" and
@@ -75,11 +75,11 @@ object AgentBackup {
         )
     }
 
-    /** One sentence on what an import brought back, as the desktop app says it. */
+    /** One sentence on what an import brought back, much as the desktop app says it. */
     fun summary(r: ImportReport): String {
         fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
         val parts = buildList {
-            if (r.soul) add("soul.md")
+            if (r.soul) add("personality")
             if (r.memory) add("memory")
             if (r.memories > 0) add(count(r.memories, "memory", "memories"))
             if (r.skillsAdded > 0) add(count(r.skillsAdded, "new skill", "new skills"))

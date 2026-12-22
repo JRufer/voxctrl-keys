@@ -147,12 +147,15 @@ class SettingsScreenshots {
             main { activity.findViewById<ScrollView>(R.id.home_pane).scrollTo(0, 0) }
 
             for (page in listOf(
-                SettingsActivity.Page.SERVER,
+                SettingsActivity.Page.PLACE,
                 SettingsActivity.Page.DICTATION,
-                SettingsActivity.Page.ON_DEVICE,
                 SettingsActivity.Page.VOICE,
                 SettingsActivity.Page.AGENT,
+                SettingsActivity.Page.REPLY_VOICE,
+                SettingsActivity.Page.CONVERSATION,
+                SettingsActivity.Page.CONNECTION,
                 SettingsActivity.Page.MODEL_TEST,
+                SettingsActivity.Page.ABOUT,
             )) {
                 main {
                     activity.show(page)
@@ -167,7 +170,7 @@ class SettingsScreenshots {
                         switchOn = activity.findViewById<View>(R.id.switch_agent).isEnabled
                     }
                 }
-                if (page == SettingsActivity.Page.VOICE) {
+                if (page == SettingsActivity.Page.REPLY_VOICE) {
                     // The reply voice box shows the voice set on the server, not just its arrow.
                     main {
                         val picker = activity.findViewById<android.widget.Spinner>(R.id.spinner_reply_voice)
@@ -195,6 +198,30 @@ class SettingsScreenshots {
             }
             settle(1200)
             capture("agent")
+            for (page in listOf(SettingsActivity.Page.KNOWS, SettingsActivity.Page.MEMORY, SettingsActivity.Page.PERSONALITY, SettingsActivity.Page.DEVICES)) {
+                main {
+                    activity.show(page)
+                    activity.currentFocus?.clearFocus()
+                }
+                settle(1200)
+                capture("agent-${page.name.lowercase()}")
+            }
+            // Learn more opens the rest of a setting's help in place.
+            var help = "" to ""
+            main {
+                activity.show(SettingsActivity.Page.AGENT)
+                val note = activity.findViewById<HelpText>(R.id.agent_also_heard_note)
+                val before = note.text.toString()
+                note.performClick()
+                help = before to note.text.toString()
+            }
+            settle()
+            capture("agent-learn-more")
+            check(help.second.length > help.first.length) { "Learn more showed nothing more: \"${help.second}\"" }
+            main {
+                activity.show(SettingsActivity.Page.SKILLS)
+                activity.currentFocus?.clearFocus()
+            }
             // The stand-in agent's two skills are in the dropdown, and the first one's text is in the box.
             val shown = {
                 var n = 0
@@ -207,17 +234,21 @@ class SettingsScreenshots {
             }
             runCatching { waitFor("listing skills") { shown().let { it.first == 2 && it.second.contains("morning-summary") } } }
             val skillRows = shown().let { (n, box) -> if (box.contains("morning-summary")) n else -n }
-            main {
-                val card = activity.findViewById<View>(R.id.skills_card)
-                card.parent.requestChildFocus(card, card)
-                card.requestRectangleOnScreen(android.graphics.Rect(0, 0, card.width, card.height), true)
-            }
             settle()
             capture("agent-skills")
             check(skillRows == 2) {
                 "The skills dropdown held ${kotlin.math.abs(skillRows)} skills, not the stand-in agent's 2" +
                     if (skillRows < 0) ", and the first one's text was not in the box" else ""
             }
+            // Back goes up one page at a time.
+            val up = mutableListOf<SettingsActivity.Page?>()
+            repeat(2) {
+                main {
+                    activity.findViewById<View>(R.id.btn_back).performClick()
+                    up.add(activity.current)
+                }
+            }
+            check(up == listOf(SettingsActivity.Page.KNOWS, SettingsActivity.Page.AGENT)) { "Back from Skills went to $up" }
         }
 
         // Vox AI (the account's agent) with an account that is not a subscriber: locked.
@@ -241,6 +272,16 @@ class SettingsScreenshots {
                 lockShown = activity.findViewById<View>(R.id.agent_locked).visibility == View.VISIBLE
                 switchOn = activity.findViewById<View>(R.id.switch_agent).isEnabled
             }
+            // The pages under it are out of reach too.
+            var redirected: SettingsActivity.Page? = null
+            var rowsOn = true
+            main {
+                activity.show(SettingsActivity.Page.MEMORY)
+                redirected = activity.current
+                val rows = activity.findViewById<android.view.ViewGroup>(R.id.group_agent_yours)
+                rowsOn = (0 until rows.childCount).any { rows.getChildAt(it).isEnabled }
+            }
+            check(redirected == SettingsActivity.Page.AGENT && !rowsOn) { "Locked, Memory opened $redirected (rows enabled $rowsOn)" }
             check(lockShown && !switchOn) { "Vox AI without a subscription was not locked (note shown $lockShown, switch enabled $switchOn)" }
         }
         Prefs(context).accountManagesAgent = false
@@ -257,6 +298,60 @@ class SettingsScreenshots {
             }
             settle(1500)
             capture("first-run")
+        }
+    }
+
+    /**
+     * Settings → Where dictation runs: choosing a place saves it, a pairing
+     * code goes in the same box as an address, and home counts dictation as
+     * ready on the phone alone once its model is here.
+     */
+    @Test
+    fun place() {
+        val prefs = Prefs(context)
+        prefs.endpoint = ""
+        prefs.apiKey = null
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            lateinit var activity: SettingsActivity
+            scenario.onActivity {
+                activity = it
+                it.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                it.show(SettingsActivity.Page.PLACE)
+                it.currentFocus?.clearFocus()
+            }
+            settle(800)
+            capture("place-no-server")
+            var detail = ""
+            main {
+                detail = activity.findViewById<View>(R.id.check_dictation)
+                    .findViewById<android.widget.TextView>(R.id.check_detail).text.toString()
+            }
+            val model = ai.voxctrl.keys.core.LocalModels.MOONSHINE_SMALL
+            if (LocalEngine.supported) {
+                val expected = if (ModelStore.ready(context, model)) "On this phone" else "Download the speech model"
+                check(detail.startsWith(expected)) { "Home said \"$detail\" with no server" }
+            }
+
+            main { activity.findViewById<View>(R.id.pick_server).performClick() }
+            settle(500)
+            check(!prefs.onDevice) { "Choosing the server was not saved" }
+            // {"h":"homeserver","p":8787,"k":"vx_paired"}
+            val json = "{\"h\":\"homeserver\",\"p\":8787,\"k\":\"vx_paired\"}"
+            val code = "vxpair_" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+            main {
+                activity.findViewById<android.widget.EditText>(R.id.edit_address).setText(code)
+                activity.findViewById<View>(R.id.btn_test).performClick()
+            }
+            val status = {
+                var text = ""
+                main { text = activity.findViewById<android.widget.TextView>(R.id.server_status).text.toString() }
+                text
+            }
+            waitFor("pairing") { status().startsWith("Connected") }
+            check(prefs.endpoint == "http://homeserver:8787/v1" && prefs.apiKey == "vx_paired") { "Paired to ${prefs.endpoint}" }
+            main { activity.currentFocus?.clearFocus() }
+            settle(500)
+            capture("place-server")
         }
     }
 
@@ -301,7 +396,14 @@ class SettingsScreenshots {
             check(prefs.hostedName == "Juniper") { "agent name not taken from the account: ${prefs.hostedName}" }
             check(prefs.accountBackup == own) { "the user's own settings were not kept" }
 
-            for (page in listOf(SettingsActivity.Page.SERVER, SettingsActivity.Page.AGENT)) {
+            for (page in listOf(
+                SettingsActivity.Page.PLACE,
+                SettingsActivity.Page.AGENT,
+                SettingsActivity.Page.REPLY_VOICE,
+                SettingsActivity.Page.CAN_USE,
+                SettingsActivity.Page.DEVICES,
+                SettingsActivity.Page.CONNECTION,
+            )) {
                 main {
                     activity.show(page)
                     activity.currentFocus?.clearFocus()

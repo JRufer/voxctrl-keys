@@ -2,7 +2,7 @@
 
 The keyboard can send what you say to an AI agent instead of typing it, read
 its reply aloud and show it, and let you answer by voice. The agent can be
-either of two kinds (Settings → **Vox AI Agent** → **Agent**):
+either of two kinds (Settings → **Vox AI Agent** → **Connection**):
 
 - **The agent on your VoxCtrl server.** Any agent harness your server is set
   up with (Hermes was the first). Its address and key are entered on the
@@ -10,8 +10,9 @@ either of two kinds (Settings → **Vox AI Agent** → **Agent**):
   phone, the desktop app and the phone-assistant sheet all continue the same
   one. Server setup is in the VoxCtrl repository:
   [Talking to an AI agent](https://github.com/JRufer/VoxCtrl/blob/master/docs/agents.md).
-- **A hosted agent.** A hosted agent service the phone talks to directly,
-  such as VoxCtrl's hosted agent: see [Hosted agents](#hosted-agents).
+- **A hosted agent** ("Another agent" on that page). A hosted agent service
+  the phone talks to directly, such as VoxCtrl's hosted agent: see
+  [Hosted agents](#hosted-agents).
 
 Your own agent (the one on your VoxCtrl server, or a hosted agent address
 you entered yourself) needs no account. Only **Vox AI**, the agent a VoxCtrl
@@ -50,8 +51,9 @@ While Vox AI is locked (signed in, the account's agent in place, but the
 account is not, or no longer, a subscriber):
 
 - Settings → **Vox AI Agent** and **Phone assistant** say why at the top, with an
-  **Account** button, and every control under that is off. Their home rows
-  read "Needs a subscription". Your settings are kept.
+  **Account** button, and every control under that is off, the rows to the
+  pages under Vox AI Agent included. Their home rows read "Needs a
+  subscription". Your settings are kept.
 - Nothing is sent to the agent: "Hey Carl, …" is typed like anything else,
   the mic offers no "Hold for Carl", reminders are not fetched, and the agent
   is not asked whether it is there.
@@ -89,8 +91,8 @@ typed like any other words.
 
 Names of five letters or more are still recognised with one letter misheard;
 a shorter name must come back spelled exactly. If your speech engine writes
-the name another way ("Karl"), add that spelling to **Also heard as** in
-Settings → **Vox AI Agent**. Common mishearings of "Vox" ("hey box") are recognised
+the name another way ("Karl"), add that spelling to **Other
+spellings it answers to** in Settings → **Vox AI Agent**. Common mishearings of "Vox" ("hey box") are recognised
 too. Without a wake phrase nothing is sent to the agent, so a sentence that
 merely mentions it is typed.
 
@@ -158,7 +160,7 @@ no finger to lift, a tap on the button sends it.
 
 ### Sending after a pause
 
-With **Send after a pause** on (Settings → Vox AI Agent, off by default), a
+With **Send after a pause** on (Settings → Vox AI Agent → Conversation, off by default), a
 recording for the agent ends by itself once you have asked something and then
 stopped talking for 2 seconds (a setting, 0.5 to 5 s): ask, wait, and the
 agent answers. It covers every recording that goes to the agent: a hold (even
@@ -174,9 +176,12 @@ conversation hands-free.
   speech (`PauseSend.SPEECH_LEVEL` in core, the level the assistant sheet
   already used). Background noise as loud as speech keeps the recording
   going; tap to send then.
-- Ordinary dictation is unchanged: a pause never ends a tap that types. The
-  hands-free conversation in Settings → Dictation has its own **End my turn
-  after a pause** (see [Voice commands](./voice-commands.md#talking-with-the-agent-hands-free)).
+- Ordinary dictation is unchanged: a pause never ends a tap that types.
+- The same setting ends your turn in a hands-free conversation (see
+  [Voice commands](./voice-commands.md#talking-with-the-agent-hands-free)).
+  Until 0.45.0 that was a setting of its own, **End my turn after a pause**.
+  An update makes one of the two: on if either was, with the length of the
+  one that was on, or the longer when both were (`PauseSend.merge` in core).
 
 Before 0.27.2 the assistant sheet always stopped after a 1.6 s pause, which
 cut people off while they thought; that is why this is a setting and is off
@@ -254,7 +259,7 @@ three things help it through:
   dictation carries a recognition prompt naming "Vox Control" and "Hey Carl"
   ("Hey Vox" for an agent with no name), ahead of your **Names and jargon**.
   whisper.cpp models use it. Parakeet and Moonshine ignore prompts altogether.
-- **Also heard as.** The spellings your engine writes for the name, which
+- **Other spellings it answers to.** The spellings your engine writes for the name, which
   you add in Settings → **Vox AI Agent**.
 - **A looser match for "Vox".** At the start of a dictation the keyboard
   also accepts a garbled "Hey Vox" or "Vox Control": "hey" (or "hay") and
@@ -364,37 +369,37 @@ denied: silence never approves anything.
 
 ## Settings
 
-Settings → **Vox AI Agent** (locked unless you are signed in as a subscriber, see
-[Who can use the agent](#who-can-use-the-agent)):
+Settings → **Vox AI Agent** (locked while Vox AI needs a subscription, see
+[Who can use the agent](#who-can-use-the-agent)) turns the agent on, names it
+and says how it replies. Everything else is on a page of its own, opened from
+a row there (0.45.0); Back returns to it. Each setting has one line of help,
+and **Learn more** opens the rest.
 
 | Setting | Default | |
 |---|---|---|
-| Agent | The agent on my VoxCtrl server | Or **A hosted agent**, with its address, key and the name you call it: see [Hosted agents](#hosted-agents) |
-| Agent commands | On | Only matters when there is an agent. Off, "Hey Carl, …" is typed like anything else |
-| Run commands on my PC | Off | Shown while signed in to an account that provides the agent. On, the agent may use your PC's commands: see [Commands on your PC](#commands-on-your-pc) |
-| Also heard as | Empty | Other spellings your speech engine writes for the agent's name, separated by commas ("Karl" for Carl); "Hey" and any of them wakes the agent too. Saved as you type |
-| Send after a pause | Off, 2 s | A recording for the agent is sent once you stop talking this long (0.5 to 5 s): see [Sending after a pause](#sending-after-a-pause) |
-| Read replies aloud | On | Uses the server's text-to-speech (`POST /v1/audio/speech`), in the voice chosen there. Text-to-speech must be on on the server |
-| Reply window (seconds) | 15 | 0 turns the reply window off |
+| Vox AI Agent | On | Only matters when there is an agent. Off, "Hey Carl, …" is typed like anything else. The line under it says **Ready**, or what is missing |
+| What you call it | Vox | Shown for a hosted agent: see [Hosted agents](#hosted-agents). The agent on your server is named there |
+| Other spellings it answers to | Empty | Other spellings your speech engine writes for the agent's name, separated by commas ("Karl" for Carl); "Hey" and any of them wakes the agent too. Saved as you type |
+| Read replies aloud | On | In the voice on **Reply voice**. With the server's voice, text-to-speech must be on on the server |
 | Show replies in a floating bubble | Off | Asks for "Display over other apps" when turned on |
-| Phone info → Calendar | Off | Shown for a hosted agent. On, Vox AI may read a week of calendar events at a time when you ask: see [Phone info](#phone-info) |
-| Phone info → Contacts | Off | Shown for a hosted agent. On, Vox AI may look up a named contact's numbers and email addresses: see [Phone info](#phone-info) |
-| Phone info → App and field type | Off | Shown for a hosted agent. On, each keyboard request says which app and kind of field you are typing in: see [Phone info](#phone-info) |
-| Phone info → Phone's status | Off | Shown for a hosted agent. On, Vox AI may check battery, network and Do Not Disturb: see [Phone info](#phone-info) |
-| Phone info → Location | Off | Shown for a hosted agent. On, Vox AI may ask for the phone's approximate location when you ask about places nearby: see [Phone info](#phone-info) |
-| Devices | — | A hosted agent's end-to-end data key on this phone and your others: see [Devices](#devices). Shown for a hosted agent with end-to-end encryption |
-| soul.md | The agent's own | How the agent sounds: see [soul.md](#soulmd). Shown once the agent answers |
-| Skills | The agent's own | What you have taught the agent: see [Skills](#skills). Shown once the agent answers |
-| Memory | The agent's own | What the agent remembers about you: see [Memory](#memory). Shown once the agent answers |
-| Back up your agent | — | Export all and Import: see [Back up your agent](#back-up-your-agent). Shown once the agent answers |
 
-The status line above them says whether there is an agent and what it is
-called.
+| Page | Holds |
+|---|---|
+| Reply voice | The voice replies are spoken in, on this phone ([On-device](./on-device.md#reply-voice-on-this-phone)) or on the server ([Server Protocol](./protocol.md#reply-voice)), and adding a voice of your own |
+| Conversation | **Send after a pause** (off, 2 s: see [Sending after a pause](#sending-after-a-pause)), **Reply window (seconds)** (15; 0 turns it off) and **Let me talk over the agent** (on: see [Voice commands](./voice-commands.md#talking-with-the-agent-hands-free)) |
+| What it knows about you | [Memory](#memory), [Personality](#personality) and [Skills](#skills), a page each |
+| What it can use | [Phone info](#phone-info), [Phone actions](#phone-actions) and [Commands on your PC](#commands-on-your-pc), each off until you turn it on. Shown for a hosted agent |
+| Devices and backup | [Devices](#devices), for a hosted agent with end-to-end encryption, and [Backup](#backup) |
+| Connection | Which agent: Vox AI through your account, the agent on your VoxCtrl server, or another with its address and key. Also what a hosted agent has been used for this month |
+
+Memory, Personality, Skills and Devices and backup are filled in by the
+agent. While it has not answered they say why, with a button to
+**Connection**.
 
 ## Phone info
 
-Settings → **Vox AI Agent** → **Phone info** lists things Vox AI may ask this
-phone for when a question needs them, and only then (0.40.0, hosted agents).
+Settings → **Vox AI Agent** → **What it can use** → **It can look up** lists
+things Vox AI may ask this phone for when a question needs them, and only then (0.40.0, hosted agents).
 Each is off until you turn it on.
 
 - **Location**: your approximate location, about 1 km, for questions such as
@@ -441,8 +446,8 @@ for phone info yet says so under the switch.
 
 ## Phone actions
 
-Settings → **Vox AI Agent** → **Phone actions** lists things Vox AI may do on
-this phone when you ask (0.43.0, hosted agents). Each is off until you turn it
+Settings → **Vox AI Agent** → **What it can use** → **It can do** lists things
+Vox AI may do on this phone when you ask (0.43.0, hosted agents). Each is off until you turn it
 on.
 
 - **Calls**: "call Sarah", "call the dentist back". With **Contacts** on, Vox
@@ -480,8 +485,8 @@ the agent you talk to on the phone can use the PC's output commands: "Hey
 Carl, add buy milk to my journal" adds it to the journal on the PC, as if
 you had said it at the PC (0.27.0, VoxCtrl 1.0.34).
 
-- **Turn it on in both places.** Here, Settings → **Vox AI Agent** → **Run commands
-  on my PC** (shown while signed in to an account that provides the agent;
+- **Turn it on in both places.** Here, Settings → **Vox AI Agent** → **What it can
+  use** → **Run commands on my PC** (shown while signed in to an account that provides the agent;
   off at first). On the PC, Settings → AI Agent → Connection → **Remote agent
   commands**, and tick the commands the agent may use under **Targets … may
   use on this computer**. Only those are offered, by name and label; what they
@@ -531,14 +536,14 @@ service stores the data key only wrapped to each device's key.
 
 - **The first device** of an account makes the data key.
 - **A new device** shows a 12-character code under Settings → **Vox AI
-  Agent** → **Devices** (and in the error a question gets until then). Enter it
+  Agent** → **Devices and backup** (and in the error a question gets until then). Enter it
   on a computer or phone that already has the key: under **Approve a new
-  device** here, or Settings → Account → Devices in the desktop app. Only the
+  device** on the same page here, or Settings → Account → Devices in the desktop app. Only the
   device showing that code receives the key; the request lasts 15 minutes and
   is made again when the agent is opened.
 - **Recovery code.** **Make a recovery code** shows a 26-character code once.
   On a new phone with no other device at hand, **Use recovery code** there
-  gives it the key, and the soul.md, memory and skills on this page are read
+  gives it the key, and the personality, memory and skills are read
   again with it. Making a new one replaces the old one. Only what the agent
   keeps comes back this way; the keyboard's own switches and preferences
   are kept on each phone and are not stored with the agent.
@@ -547,23 +552,26 @@ Lose every device and the recovery code, and the data can't be opened again.
 Clearing the app's data or the Keystore losing its key counts as a new device.
 The formats are in [protocol.md](protocol.md#sealed-transport) ("Device codes").
 
-## soul.md
+<a id="soulmd"></a>
 
-A soul.md tells the agent how to sound: its personality, tone and style, in
-plain words or Markdown. The hosted VoxCtrl agent keeps one per account, so
-the VoxCtrl desktop app and the phone edit the same one, and reads it on
+## Personality
+
+The agent's personality is a text, its soul.md, that tells it how to sound:
+its tone and style, in plain words or Markdown. The hosted VoxCtrl agent keeps
+one per account, so the VoxCtrl desktop app (which calls it soul.md, as the
+keyboard did before 0.45.0) and the phone edit the same one, and reads it on
 every turn.
 
-Settings → **Vox AI Agent** → **soul.md** opens with the soul.md the agent uses
-now: its default ("The agent's default" under the box) until you write your
-own. Edit it in the box, or tap **Open file** to fill the box from a `.md` or
-text file. As soon as the box differs from the one in use, **Reload soul.md**
-and **Discard** appear, with "Not in use yet" under them. Tap **Reload
-soul.md** and the next question you ask uses it ("Reloaded. Your next
-question to Carl uses it."). **Discard** puts the one in use back. **Use
-default** empties the box, and Reload then goes back to the agent's default.
+Settings → **Vox AI Agent** → **What it knows about you** → **Personality**
+opens with the one the agent uses now: its default ("The agent's default"
+under the box) until you write your own. Edit it in the box, or tap **Open
+file** to fill the box from a `.md` or text file. As soon as the box differs
+from the one in use, **Save** and **Discard** appear, with "Not in use yet"
+under them. Tap **Save** and the next question you ask uses it ("Saved. Your
+next question to Carl uses it."). **Discard** puts the one in use back. **Use
+default** empties the box, and Save then goes back to the agent's default.
 
-It may be up to 4,000 characters (the count is under the box; Reload is off
+It may be up to 4,000 characters (the count is under the box; Save is off
 while it is longer). It cannot change the agent's name (that is **What you
 call it**), its tools or its safety rules, and replies still fit being
 spoken or typed into a field. With the agent behind your VoxCtrl server, the
@@ -582,7 +590,8 @@ city, and an important date in the next week gets mentioned. Your open tasks
 are its to-do list, sent with every question as before. One file per account,
 so the VoxCtrl desktop app (1.0.38) shows the same one.
 
-Settings → **Vox AI Agent** → **Memory**, under Skills, shows the file (0.31.0).
+Settings → **Vox AI Agent** → **What it knows about you** → **Memory** shows
+the file (0.31.0).
 Edit it in the box; **Save memory** and **Discard** appear, with "Not in use
 yet" under them. Tap **Save memory** and the next question uses it.
 **Discard** puts the saved one back; **Fetch again** reads it from the agent
@@ -599,8 +608,8 @@ morning summary, a shopping list, how you like a reply laid out. The agent
 keeps your skills with your account, so the VoxCtrl desktop app and the phone
 show the same list, and it picks the ones that fit each question.
 
-Settings → **Vox AI Agent** → **Skills** (0.23.0; a dropdown from 0.23.1, the
-same layout as the VoxCtrl desktop app) shows how many skills you have out of
+Settings → **Vox AI Agent** → **What it knows about you** → **Skills** (0.23.0;
+a dropdown from 0.23.1, the same layout as the VoxCtrl desktop app) shows how many skills you have out of
 your plan's limit, and a dropdown of their names (a skill turned off reads
 "(off)"). The picked skill's `SKILL.md` fills the box below, with its
 description, "Turned off" or "From the gallery" above the buttons.
@@ -613,6 +622,10 @@ description, "Turned off" or "From the gallery" above the buttons.
 - **New skill** puts a template in the box ("New skill (not saved)" in the
   dropdown); Discard goes back to the skill shown before. It is off once you
   reach your plan's limit.
+- **Browse skills** (0.46.0) lists the agent's ready-made skills, with what
+  each does. **Add** copies one into your own, where you can change it like
+  any other; it counts toward your plan's limit. The button shows when the
+  agent has some. An agent behind your VoxCtrl server has none.
 - **Save skill** sends it, and the agent can use it from your next question.
   The agent checks it first and its reason is shown when it refuses one (a
   name already taken, an unknown tool, the plan's limit). An empty skill, or
@@ -632,10 +645,12 @@ your VoxCtrl server, the server passes your skills on (VoxCtrl 1.0.28 or
 later); a Hermes there keeps its own and the card shows the server's reason
 instead. Nothing of them is kept on the phone.
 
-## Back up your agent
+<a id="back-up-your-agent"></a>
 
-Settings → **Vox AI Agent** → **Back up your agent** (0.30.0, the same card as the
-VoxCtrl desktop app 1.0.37), under Skills:
+## Backup
+
+Settings → **Vox AI Agent** → **Devices and backup** → **Backup** (0.30.0; "Back
+up your agent" in the VoxCtrl desktop app 1.0.37):
 
 - **Export all…** asks where to save (the name is suggested as
   `<agent>-export-<date>.json`) and writes everything the hosted agent keeps
@@ -649,10 +664,10 @@ VoxCtrl desktop app 1.0.37), under Skills:
   its history), and soul.md and settings are replaced when the file has them.
   Conversations stay in the file but are not sent: the agent does not restore
   them. A file that is not an export is refused on the phone.
-- Afterwards the card says what came back ("Imported soul.md, memory and 3
-  new skills.") and lists anything the agent left out, with its reason (a
-  skill over your plan's limit, a memory file that is full). soul.md and
-  Skills are read again.
+- Afterwards the card says what came back ("Imported personality, memory and
+  3 new skills.") and lists anything the agent left out, with its reason (a
+  skill over your plan's limit, a memory file that is full). The
+  personality, skills and memory are read again.
 
 With the agent behind your VoxCtrl server, the server passes both on (VoxCtrl
 1.0.37 or later; an older one says it is too old). Files written by the
@@ -721,8 +736,8 @@ What changes with a hosted agent:
   a service updated to an image this version does not list needs a newer
   VoxCtrl Keys. A development service proves itself only with a test proof,
   which anyone between the phone and the service could fake. So it is not
-  sent anything unless **Trust test attestation** is turned on in Settings →
-  **Vox AI Agent** (off by default, as in the desktop app; only for a test
+  sent anything unless **Trust a test server** is turned on in Settings →
+  **Vox AI Agent** → **Connection** → **Advanced** (off by default, as in the desktop app; only for a test
   service you run). Then it shows "Test service: encrypted, not attested" on
   the panel at the start of every turn, and the settings say whoever runs it
   could still read what is said.
