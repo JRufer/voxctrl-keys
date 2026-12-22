@@ -28,7 +28,7 @@ The app opens on **home**:
 | Agent | **Recording notes** | Record a meeting or memo, and the notes kept on this phone ([Recording notes](./recording-notes.md)). Shown when the agent writes notes (0.46.0) |
 | App | **Updates** | [Updates](#updates) |
 | App | **Model test** | A debug page: speed, CPU, memory and accuracy of each downloaded model ([On-device transcription](./on-device.md#model-test-debug)) |
-| App | **Privacy and about** | What leaves the phone, the version and contract revision |
+| App | **Privacy and about** | The version, what happens to your data, what the app connects to, and the open source it is built on |
 
 In a window narrower than 600 dp (a phone, or the Fold's cover screen) a
 page replaces home and Back returns to it. In a window 600 dp or wider (an

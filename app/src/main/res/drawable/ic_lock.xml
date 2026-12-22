@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Privacy and about: a padlock; tinted where it is used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M7,10.5h10a1.8,1.8 0,0 1,1.8 1.8v6.4a1.8,1.8 0,0 1,-1.8 1.8h-10a1.8,1.8 0,0 1,-1.8 -1.8v-6.4a1.8,1.8 0,0 1,1.8 -1.8zM8.2,10.5v-3a3.8,3.8 0,0 1,7.6 0v3M12,14.5v2"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

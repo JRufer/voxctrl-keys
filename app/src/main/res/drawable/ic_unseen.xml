@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Privacy and about: an eye crossed out; tinted where it is used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4,4l16,16M9.5,5.4A9.6,9.6 0,0 1,12 5c5,0 8.2,4.2 9.3,7a13,13 0,0 1,-2.6 3.8M6.3,7.2A13.5,13.5 0,0 0,2.7 12c1.1,2.8 4.3,7 9.3,7a9.3,9.3 0,0 0,4.4 -1.1M9.9,10a3,3 0,0 0,4.2 4.2"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
