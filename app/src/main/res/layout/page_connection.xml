@@ -68,10 +68,10 @@
                 style="@style/SettingsField"
                 android:importantForAutofill="no"
                 android:inputType="textPassword" />
-            <LinearLayout style="@style/SettingsButtonRow">
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
                 <Button android:id="@+id/btn_hosted_check" style="@style/SettingsButton" android:text="@string/save_and_test" />
                 <Button android:id="@+id/btn_hosted_advanced" style="@style/SettingsButton" android:text="@string/server_advanced" />
-            </LinearLayout>
+            </ai.voxctrl.keys.ButtonRow>
             <!-- Save and test's answer: green when the settings work, red with the reason when not. -->
             <TextView
                 android:id="@+id/hosted_result"
@@ -105,8 +105,8 @@
 
     <LinearLayout android:id="@+id/connection_sign_in" style="@style/SettingsPageCard" android:visibility="gone">
         <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/connection_sign_in" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_connection_sign_in" style="@style/SettingsButton" android:text="@string/account_sign_in" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
     </LinearLayout>
 </LinearLayout>

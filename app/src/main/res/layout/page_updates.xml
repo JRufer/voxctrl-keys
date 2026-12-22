@@ -17,11 +17,11 @@
             android:layout_height="wrap_content"
             android:max="100"
             android:visibility="gone" />
-        <LinearLayout style="@style/SettingsButtonRow">
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
             <Button android:id="@+id/btn_check_update" style="@style/SettingsButton" android:text="@string/update_check" />
             <Button android:id="@+id/btn_install_update" style="@style/SettingsButton" android:text="@string/update_install" android:visibility="gone" />
             <Button android:id="@+id/btn_update_page" style="@style/SettingsButton" android:text="@string/update_page" android:visibility="gone" />
-        </LinearLayout>
+        </ai.voxctrl.keys.ButtonRow>
     </LinearLayout>
 
     <LinearLayout style="@style/SettingsPageCard">

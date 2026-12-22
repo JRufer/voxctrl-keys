@@ -31,8 +31,8 @@
         android:max="1000"
         android:visibility="gone" />
 
-    <LinearLayout style="@style/SettingsButtonRow" android:layout_marginStart="28dp" android:layout_width="match_parent">
+    <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow" android:layout_marginStart="28dp" android:layout_width="match_parent">
         <Button android:id="@+id/model_download" style="@style/SettingsButton" android:text="@string/model_download" />
         <Button android:id="@+id/model_delete" style="@style/SettingsButton" android:text="@string/model_delete" />
-    </LinearLayout>
+    </ai.voxctrl.keys.ButtonRow>
 </LinearLayout>

@@ -56,9 +56,9 @@
                 android:autofillHints="password"
                 android:importantForAutofill="yes"
                 android:inputType="textPassword" />
-            <LinearLayout style="@style/SettingsButtonRow">
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
                 <Button android:id="@+id/btn_account_sign_in" style="@style/SettingsButton" android:text="@string/account_sign_in" />
-            </LinearLayout>
+            </ai.voxctrl.keys.ButtonRow>
             <TextView style="@style/SettingsBody" android:text="@string/account_invite_note" />
         </LinearLayout>
     </LinearLayout>
@@ -72,10 +72,10 @@
         android:visibility="gone">
         <LinearLayout style="@style/SettingsPageCard" android:layout_marginTop="12dp">
             <TextView android:id="@+id/account_hosted_note" style="@style/SettingsBody" android:layout_marginTop="10dp" />
-            <LinearLayout style="@style/SettingsButtonRow">
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
                 <Button android:id="@+id/btn_account_refresh" style="@style/SettingsButton" android:text="@string/account_refresh" />
                 <Button android:id="@+id/btn_account_sign_out" style="@style/SettingsButton" android:text="@string/account_sign_out" />
-            </LinearLayout>
+            </ai.voxctrl.keys.ButtonRow>
         </LinearLayout>
 
         <TextView style="@style/SettingsHeading" android:text="@string/account_password_heading" />
@@ -95,9 +95,9 @@
                 android:importantForAutofill="yes"
                 android:inputType="textPassword" />
             <TextView style="@style/SettingsBody" android:text="@string/account_password_note" />
-            <LinearLayout style="@style/SettingsButtonRow">
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
                 <Button android:id="@+id/btn_account_password" style="@style/SettingsButton" android:text="@string/account_password_change" />
-            </LinearLayout>
+            </ai.voxctrl.keys.ButtonRow>
             <TextView
                 android:id="@+id/account_password_result"
                 style="@style/SettingsBody"
