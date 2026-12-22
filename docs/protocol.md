@@ -1009,7 +1009,7 @@ Signing out, a `401`, or the account no longer offering hosted settings (access
 paused, no longer a subscriber) puts the copy back. A part the account stops
 offering for now (`speech: null` with `speech_error`) gets the user's own
 setting back until it returns. The agent's name is not put back: it is the
-user's on every device. **On this phone** is left as it is: with it on,
+user's on every device. **Where dictation runs** is left as it is: with This phone,
 dictation stays on the phone and the service runs the agent and reply voices.
 
 **Renewal.** Agent tokens last a day (7 days before the service's change of
@@ -1047,7 +1047,7 @@ thread. The PC side is VoxCtrl's docs/agents.md, "Remote agent commands".
 renewal. A name changed under Settings → **Vox AI Agent** while signed in is sent with
 `PUT /me/agent-name` when the field is left, so the desktop app answers to it too.
 
-While signed in, Settings → Server and the agent's address, key and test
+While signed in, the server (when the account runs speech) and the agent's address, key and test
 switch are the account's and hidden, and setup links are refused (signing out
 first is asked for).
 
@@ -1064,7 +1064,7 @@ Deliberate, and the reason for each:
 | | Desktop app | Keyboard | Why |
 |---|---|---|---|
 | Upload | Streams a recording with chunked transfer while the user speaks | The same for a dictation to the server (0.33.0); a complete file with `Content-Length` for a hands-free part, a live clip, Retry and the fallback | Hands-free parts are cut after they are said; live clips repeat the recording so far |
-| Address when pairing | The code's `h` wins over a typed address | A typed address wins over the code's `h` | The code's `h` is usually the server's LAN address; a phone reaches it over a tailnet |
+| Address when pairing | The code's `h` wins over a typed address | When the saved address and the code's `h` differ, the user picks | The code's `h` is usually the server's LAN address; a phone reaches it over a tailnet |
 | Fallback engine | A local model can take over when the server is down | None; the recording is held for Retry | No model on the phone |
 | Vocabulary | Sent as `prompt` after the wake phrases, always; corrections applied to the result | Sent as `prompt` only, with the wake phrases in front only while the agent is in use | Post-processing lives in the desktop app; without an agent the keyboard has no voice commands for the wake phrases to start |
 | Cleanup, AI processing | Used when enabled | Not used | Out of scope for a dictation bar |
@@ -1073,7 +1073,7 @@ Deliberate, and the reason for each:
 | Agent | Through the server, or straight to the agent | Through the server, or straight to a hosted agent | A self-hosted agent's key stays on the server; a hosted agent's key is the user's own, kept encrypted on the phone |
 | Client id | A hash of the machine id and user name, sent on every request | Random, sent while voice isolation is on, and on agent requests | A phone has no stable machine id to hash, and the keyboard sends as little as it can |
 | Voice sample | Kept on the computer as well as on the server | Kept on the server only; recorded again to turn isolation back on | The keyboard never writes audio to storage |
-| Account | Signing in, then a **Use the VoxCtrl service** switch; an optional offline fallback (Parakeet); signing out restores the agent's name too | Signing in as a subscriber switches to the service at once; **On this phone** is the offline choice; the agent's name stays after signing out | Fewer steps on a phone (Josh, 2026-12-11); the phone already has its own on-device switch; the name is the user's on every device |
+| Account | Signing in, then a **Use the VoxCtrl service** switch; an optional offline fallback (Parakeet); signing out restores the agent's name too | Signing in as a subscriber switches to the service at once; **This phone** is the offline choice; the agent's name stays after signing out | Fewer steps on a phone (Josh, 2026-12-11); the phone already has its own on-device switch; the name is the user's on every device |
 
 ## Not the server: GitHub
 

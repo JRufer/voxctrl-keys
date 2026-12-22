@@ -9,7 +9,7 @@ keyboard has no convenient place for one.
 The app opens on **home**:
 
 - **Setup**: one line each for the keyboard (turned on and chosen), the
-  microphone (allowed) and the speech server (reached), with a tick or a
+  microphone (allowed) and dictation (its model on the phone, or a server that answers), with a tick or a
   warning and, for anything not ready, the button that fixes it. The title
   says *Ready to dictate* or how many steps are left.
 - **Try it**: a field to dictate into.
@@ -19,9 +19,8 @@ The app opens on **home**:
 | Group | Page | Holds |
 |---|---|---|
 | Connection | **Account** | [Account](#account): sign in to a VoxCtrl account for hosted speech and agent |
-| Connection | **Speech server** | [Your VoxCtrl server](#your-voxctrl-server) |
+| Connection | **Where dictation runs** | [Where dictation runs](#where-dictation-runs): this phone, your own server, or Vox Services |
 | Dictation and typing | **Dictation** | [Dictation](#dictation): live text, language, names and jargon |
-| Dictation and typing | **On this phone** | [On this phone](#on-this-phone): transcribe on the phone, the model, downloads |
 | Dictation and typing | **Voice** | [Voice isolation](#voice-isolation), **Speak replies on this phone** and the phone's voice ([On-device](./on-device.md#reply-voice-on-this-phone); always on while signed in, with your own voices), and **Reply voice**, the server's voice for replies ([Server Protocol](./protocol.md#reply-voice)) |
 | Dictation and typing | **Keyboard** | Microphone position, typing keyboard hand, key click |
 | Agent | **AI agent** | [AI agent](#ai-agent) |
@@ -33,7 +32,7 @@ The app opens on **home**:
 In a window narrower than 600 dp (a phone, or the Fold's cover screen) a
 page replaces home and Back returns to it. In a window 600 dp or wider (an
 unfolded Fold, a tablet) home stays on the left as a list and the open page
-shows beside it, *Speech server* to begin with. Folding or unfolding keeps the
+shows beside it, *Where dictation runs* to begin with. Folding or unfolding keeps the
 open page.
 
 ## Settings
@@ -41,33 +40,55 @@ open page.
 ### Account
 
 Signing in to a VoxCtrl account (invite only during the beta) uses the VoxCtrl
-service for dictation, reply voices and the agent, with nothing else to set
-up. See [Server Protocol](./protocol.md#accounts) for the API and exactly what
+service for the agent, and for dictation when the account includes it, with
+nothing else to set up. See [Server Protocol](./protocol.md#accounts) for the API and exactly what
 changes.
 
 | Setting | Default | Meaning |
 |---|---|---|
 | **Account server** | the hosted agent's address, if set; else `https://cloud.voxctrl.com` (0.39.0) | Where the account is, like `vox.example.com`. `https://` only (plain `http://` only to this device or the emulator's host) |
 | **Username**, **Password** | empty | The account's. The password is sent once and never stored; the phone keeps a session token, encrypted |
-| **Sign in** | | For a subscriber, points Settings → Server and the agent at the service and takes the account's agent name. Your own settings are kept |
+| **Sign in** | | For a subscriber, points the agent, and dictation if the account includes it, at the service and takes the account's agent name. Your own settings are kept |
 | **Check now** | | Asks the account for fresh details and credentials. The keyboard also does this by itself every 6 hours or so, and at once when Vox AI refuses its token |
 | **Sign out** | | Ends the session and puts your own server and agent settings back. The agent's name stays |
 | **Change password** | | At least 10 characters. Your other devices are signed out |
 
-While signed in, Settings → Server shows the account's server with no fields,
+While the account runs dictation, the server on **Where dictation runs** is
+**Vox Services**, with no fields; otherwise that page stays yours,
 and Settings → **Vox AI Agent** shows only the agent's name (saved to the account, so
-the desktop app answers to the same name) and the reply settings. **On this
-phone** keeps working as before: on, dictation stays on the phone.
+the desktop app answers to the same name) and the reply settings. With **This phone**
+chosen, dictation stays on the phone.
 
-### Your VoxCtrl server
+### Where dictation runs
+
+One choice (0.44.0; before, the pages *Speech server* and *On this phone*).
+The chosen place shows its settings; the other's are behind **Settings**,
+since a server can still run your agent, reply voices or voice isolation while
+the phone does the dictation, and hands-free dictation to a server needs a
+model on the phone.
+
+| Choice | Meaning |
+|---|---|
+| **This phone** (recommended) | Dictation is transcribed on the phone by the chosen model, once it is downloaded; until then it goes to the server, if there is one. The choice until you make another, as long as no server is set up. Not available on a phone without ARMv8.2 dot-product instructions. See [On-device transcription](./on-device.md) |
+| **My own server** | Dictation goes to your VoxCtrl server |
+| **Vox Services** | In the place of *My own server* while you are signed in to an account that includes dictation. To use your own server, sign out |
+
+**This phone:**
 
 | Setting | Default | Meaning |
 |---|---|---|
-| **Address** | empty | The server's name or address. A bare host is completed the same way the desktop app does it: `homeserver` becomes `http://homeserver:8787/v1`. A full URL is kept as typed (and given `/v1` if it has no path) |
-| **Pairing code** | — | A `vxpair_…` code from `voxctrl-server --pairing-code`. **Pair** reads the port, API key and certificate from it. An address already entered is kept; otherwise the code's own address is used. The code itself is not stored |
-| **API key** | empty | Filled in by pairing. Can be typed by hand for a server without encryption |
-| **Save and test** | | Saves the address and key and checks them against the server |
-| **Remove pairing** | | Shown when a certificate is saved. Forgets it, for going back to a server without encryption |
+| **Download …** | | Downloads the chosen model from Hugging Face; a stopped download resumes |
+| **Other models** | Moonshine Streaming small | Pick, download or delete Moonshine Streaming small, Moonshine Streaming medium or Cohere Transcribe 2 Nano |
+| **CPU threads** (on Model test) | 4 | 1, 2, 4, 6 or 8. Chosen on the Model test page and used by the keyboard |
+
+<a id="your-voxctrl-server"></a>**My own server:**
+
+| Setting | Default | Meaning |
+|---|---|---|
+| **Pairing code or address** | empty | A `vxpair_…` code from `voxctrl-server --pairing-code`, which fills in the address, port, API key and certificate and is not itself stored; or the server's name or address. A bare host is completed the way the desktop app does it: `homeserver` becomes `http://homeserver:8787/v1`. For a paired server a bare host keeps the paired port. A full URL is kept as typed (and given `/v1` if it has no path). If a code names another address than the one saved, the app asks which to use |
+| **Connect** | | Saves the address and key and checks them against the server |
+| **Advanced → API key** | empty | Filled in by pairing. Can be typed by hand for a server without encryption. Opens by itself when the server refuses the key |
+| **Advanced → Remove pairing** | | Shown when a certificate is saved. Forgets it, for going back to a server without encryption |
 
 ### Voice isolation
 
@@ -82,7 +103,7 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 | Setting | Default | Meaning |
 |---|---|---|
 | **Show words as I speak** | on | Live text. Off: the words appear only when you stop, with one request per dictation instead of several a second |
-| **Keep listening after "send"** (beta) | off | Hands-free tap recordings: pause, say "send", pause, and what you said so far is typed while the mic stays on. Needs an On this phone model, which hears the word on the phone; greyed out until one is downloaded. See [Voice commands](./voice-commands.md#hands-free-send) |
+| **Keep listening after "send"** (beta) | off | Hands-free tap recordings: pause, say "send", pause, and what you said so far is typed while the mic stays on. Needs a model on the phone, which hears the word on the phone; greyed out until one is downloaded. See [Voice commands](./voice-commands.md#hands-free-send) |
 | **End my turn after a pause** | off, 1.5 s | In a hands-free conversation with the agent, and in a turn said to it ("Hey Carl, …"), a pause this long (0.5 to 5 s) ends a turn as "send" does; plain dictation still needs "send". See [Voice commands](./voice-commands.md#talking-with-the-agent-hands-free) |
 | **Let me talk over the agent** | on | In a hands-free conversation, record through the phone's echo canceller so talking over a reply stops it; off (or without one), the mic is muted while the agent speaks |
 | **Language** | empty | A language code (`en`, `de`, …) sent with each request. Empty uses the server's own setting. Only whisper.cpp models honour it |
@@ -93,15 +114,6 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 
 Language, names and jargon save when you leave the field or the screen; the
 rest save as you change them.
-
-### On this phone
-
-| Setting | Default | Meaning |
-|---|---|---|
-| **Transcribe on this phone** | off | Dictation is transcribed on the phone by the chosen model instead of the server, once that model is downloaded. Off, or with the model not downloaded, dictation goes to the server. Disabled on a phone without ARMv8.2 dot-product instructions. See [On-device transcription](./on-device.md) |
-| **Model** | Moonshine Streaming small | Moonshine Streaming small, Moonshine Streaming medium or Cohere Transcribe 2 Nano |
-| **Download / Stop / Resume / Delete** | | Per model. Downloads from Hugging Face; a stopped download resumes |
-| **CPU threads** (on Model test) | 4 | 1, 2, 4, 6 or 8. Chosen on the Model test page and used by the keyboard |
 
 ### AI agent
 

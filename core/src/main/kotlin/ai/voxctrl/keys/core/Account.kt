@@ -72,7 +72,7 @@ data class HostedCredentials(val agent: Agent?, val speech: Speech?) {
         override fun toString() = "Speech(url=$url, pinned=${fingerprint != null})" // never the key
     }
 
-    /** The speech server's `/v1` address, as Settings → Server keeps one. */
+    /** The speech server's `/v1` address, as Settings → Where dictation runs keeps one. */
     val speechEndpoint: String? get() = speech?.let { Endpoint.normalize(it.url, encrypted = it.fingerprint != null) }
 
     /** The agent's `/v1` address, as Settings → Vox AI Agent keeps one. */

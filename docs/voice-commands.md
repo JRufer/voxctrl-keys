@@ -62,7 +62,7 @@ next part:
    before it in the same part. Speaking again inside the 0.7 s cancels it;
    the bar shows "Sending…" in that window.
 2. **The island alone says "send".** The burst is transcribed **on the
-   phone** with an On this phone model and must be exactly the word. This is
+   phone** with a downloaded model and must be exactly the word. This is
    why the switch needs a downloaded model; nothing extra leaves the phone.
 3. **Something comes before it.** A "send" said again on its own after a
    part went has nothing to send and is dropped, not typed.

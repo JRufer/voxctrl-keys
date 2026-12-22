@@ -57,7 +57,8 @@ voice sample in the settings and turn on **Only transcribe my voice**.
 ## What you need
 
 - An Android 10 or newer phone.
-- A VoxCtrl server, version 0.9.0 or newer, that the phone can reach. The
+- For dictation on the phone itself, nothing else. To use your own VoxCtrl
+  server: version 0.9.0 or newer, that the phone can reach. The
   recommended way is [Tailscale](https://tailscale.com) on both, so the server
   is never exposed to the internet. See [docs/installation.md](docs/installation.md).
 
@@ -68,8 +69,9 @@ voice sample in the settings and turn on **Only transcribe my voice**.
    artifact of a CI run.)
 2. Open **VoxCtrl Keys**, turn the keyboard on in the system's keyboard list,
    and allow the microphone.
-3. On the server, run `voxctrl-server --pairing-code`. Paste the code into the
-   app and tap **Pair**.
+3. Open **Where dictation runs** and tap **Download** to dictate on the phone
+   itself. Or choose **My own server**, run `voxctrl-server --pairing-code` on
+   it, paste the code into the app and tap **Connect**.
 4. In any app, switch to the VoxCtrl keyboard and tap the microphone.
 
 ## Documentation

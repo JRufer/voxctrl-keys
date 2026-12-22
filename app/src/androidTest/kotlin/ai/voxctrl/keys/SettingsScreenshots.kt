@@ -147,9 +147,8 @@ class SettingsScreenshots {
             main { activity.findViewById<ScrollView>(R.id.home_pane).scrollTo(0, 0) }
 
             for (page in listOf(
-                SettingsActivity.Page.SERVER,
+                SettingsActivity.Page.PLACE,
                 SettingsActivity.Page.DICTATION,
-                SettingsActivity.Page.ON_DEVICE,
                 SettingsActivity.Page.VOICE,
                 SettingsActivity.Page.AGENT,
                 SettingsActivity.Page.MODEL_TEST,
@@ -261,6 +260,60 @@ class SettingsScreenshots {
     }
 
     /**
+     * Settings → Where dictation runs: choosing a place saves it, a pairing
+     * code goes in the same box as an address, and home counts dictation as
+     * ready on the phone alone once its model is here.
+     */
+    @Test
+    fun place() {
+        val prefs = Prefs(context)
+        prefs.endpoint = ""
+        prefs.apiKey = null
+        ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+            lateinit var activity: SettingsActivity
+            scenario.onActivity {
+                activity = it
+                it.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                it.show(SettingsActivity.Page.PLACE)
+                it.currentFocus?.clearFocus()
+            }
+            settle(800)
+            capture("place-no-server")
+            var detail = ""
+            main {
+                detail = activity.findViewById<View>(R.id.check_dictation)
+                    .findViewById<android.widget.TextView>(R.id.check_detail).text.toString()
+            }
+            val model = ai.voxctrl.keys.core.LocalModels.MOONSHINE_SMALL
+            if (LocalEngine.supported) {
+                val expected = if (ModelStore.ready(context, model)) "On this phone" else "Download the speech model"
+                check(detail.startsWith(expected)) { "Home said \"$detail\" with no server" }
+            }
+
+            main { activity.findViewById<View>(R.id.pick_server).performClick() }
+            settle(500)
+            check(!prefs.onDevice) { "Choosing the server was not saved" }
+            // {"h":"homeserver","p":8787,"k":"vx_paired"}
+            val json = "{\"h\":\"homeserver\",\"p\":8787,\"k\":\"vx_paired\"}"
+            val code = "vxpair_" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+            main {
+                activity.findViewById<android.widget.EditText>(R.id.edit_address).setText(code)
+                activity.findViewById<View>(R.id.btn_test).performClick()
+            }
+            val status = {
+                var text = ""
+                main { text = activity.findViewById<android.widget.TextView>(R.id.server_status).text.toString() }
+                text
+            }
+            waitFor("pairing") { status().startsWith("Connected") }
+            check(prefs.endpoint == "http://homeserver:8787/v1" && prefs.apiKey == "vx_paired") { "Paired to ${prefs.endpoint}" }
+            main { activity.currentFocus?.clearFocus() }
+            settle(500)
+            capture("place-server")
+        }
+    }
+
+    /**
      * Settings → Account: signed out, then signed in through the page itself
      * to a stand-in account server (on this device's loopback address, so plain http is allowed),
      * which hands out a speech server and an agent. Checks that signing in
@@ -301,7 +354,7 @@ class SettingsScreenshots {
             check(prefs.hostedName == "Juniper") { "agent name not taken from the account: ${prefs.hostedName}" }
             check(prefs.accountBackup == own) { "the user's own settings were not kept" }
 
-            for (page in listOf(SettingsActivity.Page.SERVER, SettingsActivity.Page.AGENT)) {
+            for (page in listOf(SettingsActivity.Page.PLACE, SettingsActivity.Page.AGENT)) {
                 main {
                     activity.show(page)
                     activity.currentFocus?.clearFocus()

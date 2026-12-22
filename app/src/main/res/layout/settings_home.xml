@@ -69,7 +69,7 @@
 
         <include android:id="@+id/check_keyboard" layout="@layout/settings_check" />
         <include android:id="@+id/check_mic" layout="@layout/settings_check" />
-        <include android:id="@+id/check_server" layout="@layout/settings_check" />
+        <include android:id="@+id/check_dictation" layout="@layout/settings_check" />
     </LinearLayout>
 
     <!-- Try it -->
