@@ -225,12 +225,6 @@ class SettingsActivity : Activity() {
             prefs.clickStrength = Haptics.Strength.values()[it]
         }
 
-        findViewById<TextView>(R.id.version_line).text = getString(
-            R.string.version_line,
-            Updater.currentVersion(this),
-            Compatibility.PROTOCOL_REVISION,
-        )
-
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
         replyVoice = ReplyVoiceSection(this, prefs, network)
         phoneVoice = PhoneVoiceSection(this, prefs, network)
@@ -238,6 +232,7 @@ class SettingsActivity : Activity() {
         agent = AgentSection(this, prefs, network, ::offerSetup, ::show, ::showSummaries)
         account = AccountSection(this, prefs, ::onAccountChanged)
         UpdateSection(this, prefs, network)
+        AboutSection(this, Updater.currentVersion(this))
         onDevice = OnDeviceSection(this, prefs, ::showPlace)
         modelTest = ModelTestSection(this, prefs)
         prefs.listen(prefsListener)

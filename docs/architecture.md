@@ -75,6 +75,7 @@ voxctrl-keys/
         │   ├── Accounts.kt             # Signing in and out of a VoxCtrl account, renewal, the agent's name to the account
         │   ├── AccountSection.kt       # Settings → Account
         │   ├── AgentSection.kt         # Settings → Vox AI Agent and most pages under it, and Phone assistant
+        │   ├── AboutSection.kt         # Settings → Privacy and about: version, privacy in short (docs/privacy.md), connections, credits
         │   ├── MemorySection.kt        # Settings → Vox AI Agent → What it knows about you → Memory: the agent's memory file, Save once edited
         │   ├── SoulSection.kt          # Settings → Vox AI Agent → What it knows about you → Personality: the agent's soul.md, Save once edited
         │   ├── LocalActions.kt         # What a hosted agent may do on the phone after a yes: copy to the clipboard

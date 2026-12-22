@@ -155,6 +155,7 @@ class SettingsScreenshots {
                 SettingsActivity.Page.CONVERSATION,
                 SettingsActivity.Page.CONNECTION,
                 SettingsActivity.Page.MODEL_TEST,
+                SettingsActivity.Page.ABOUT,
             )) {
                 main {
                     activity.show(page)
