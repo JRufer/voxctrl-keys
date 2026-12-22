@@ -119,21 +119,10 @@
     </style>
 
     <!-- Privacy and about: a link out to GitHub. -->
-    <style name="AboutButton">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginEnd">8dp</item>
+    <style name="AboutButton" parent="SettingsButton">
         <item name="android:background">@drawable/bg_about_button</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
-        <item name="android:paddingTop">6dp</item>
-        <item name="android:paddingBottom">6dp</item>
-        <item name="android:stateListAnimator">@null</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">@color/settings_accent</item>
-        <item name="android:textSize">14sp</item>
     </style>
 
     <!-- Privacy and about: the name of a group of open source projects, inside their card. -->
