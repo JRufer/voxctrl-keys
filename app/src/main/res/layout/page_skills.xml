@@ -20,6 +20,7 @@
             android:layout_height="wrap_content"
             android:minHeight="48dp" />
         <TextView android:id="@+id/skill_state" style="@style/SettingsBody" android:visibility="gone" />
+        <Button android:id="@+id/btn_skill_schedule" style="@style/SettingsButton" android:visibility="gone" />
         <LinearLayout
             android:id="@+id/skill_editor"
             android:layout_width="match_parent"
@@ -56,6 +57,12 @@
             <Button android:id="@+id/btn_skills_browse" style="@style/SettingsButton" android:text="@string/skills_browse" android:visibility="gone" />
             <Button android:id="@+id/btn_skills_fetch" style="@style/SettingsButton" android:text="@string/skills_fetch" />
         </ai.voxctrl.keys.ButtonRow>
+    </LinearLayout>
+
+    <!-- Skills that run by themselves, once one has a schedule. -->
+    <LinearLayout android:id="@+id/schedules_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <Switch android:id="@+id/switch_run_schedules" style="@style/SettingsSwitch" android:text="@string/schedule_run_here" />
+        <ai.voxctrl.keys.HelpText android:id="@+id/schedules_note" style="@style/SettingsBody" />
     </LinearLayout>
 
     <!-- Ready-made skills, opened by Browse skills. -->

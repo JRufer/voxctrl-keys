@@ -511,7 +511,9 @@ you had said it at the PC (0.27.0, VoxCtrl 1.0.34).
 Ask the hosted VoxCtrl agent to "remind me at 5 to call mum" or to "set a 10
 minute timer for the pasta". If you don't say when, it asks. It keeps these as
 tasks with a due time. The phone shows a notification when one is due, with
-the alarm sound, and tapping it opens the settings (0.21.0).
+the alarm sound, and tapping it opens the settings (0.21.0). A reminder can
+repeat; ticking it on the [To-dos page](./daily.md#to-dos) moves it to its next
+time (0.47.0).
 
 - The phone fetches the list after every turn, when the keyboard or the
   settings open, and every 15 minutes. Each reminder gets its own alarm, so it
@@ -646,6 +648,9 @@ later); a Hermes there keeps its own and the card shows the server's reason
 instead. Nothing of them is kept on the phone.
 
 <a id="back-up-your-agent"></a>
+
+A skill can also run by itself, at a time you pick (0.47.0): see
+[Skills that run by themselves](./daily.md#skills-that-run-by-themselves).
 
 ## Backup
 

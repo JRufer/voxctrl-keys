@@ -261,8 +261,39 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(HOSTED_TASK_CREATE, false)
         set(value) = prefs.edit().putBoolean(HOSTED_TASK_CREATE, value).apply()
 
+    /** The hosted agent last said to-dos can repeat (`features.task_repeat`). */
+    var hostedTaskRepeat: Boolean
+        get() = prefs.getBoolean(HOSTED_TASK_REPEAT, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_TASK_REPEAT, value).apply()
+
+    /** The hosted agent last said past conversations can be read (`features.conversation_messages`). */
+    var hostedConversationMessages: Boolean
+        get() = prefs.getBoolean(HOSTED_CONVERSATION_MESSAGES, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_CONVERSATION_MESSAGES, value).apply()
+
+    /** The hosted agent last said skills can have a schedule (`features.skill_schedules`). */
+    var hostedSkillSchedules: Boolean
+        get() = prefs.getBoolean(HOSTED_SKILL_SCHEDULES, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_SKILL_SCHEDULES, value).apply()
+
+    /** Skills → Run on this phone: skills with a schedule run here at their time ([SkillSchedules]). */
+    var runSchedules: Boolean
+        get() = prefs.getBoolean(RUN_SCHEDULES, false)
+        set(value) = prefs.edit().putBoolean(RUN_SCHEDULES, value).apply()
+
+    private val hostedReady: Boolean get() = agentOn && agentHosted && agentConfigured
+
     /** Recording notes can be used: the agent is on and said it writes them. */
-    val notesOffered: Boolean get() = agentOn && agentHosted && agentConfigured && hostedRecordingNotes
+    val notesOffered: Boolean get() = hostedReady && hostedRecordingNotes
+
+    /** The to-do list can be shown and changed here. */
+    val todosOffered: Boolean get() = hostedReady && hostedTaskCreate
+
+    /** Past conversations can be read here. */
+    val historyOffered: Boolean get() = hostedReady && hostedConversationMessages
+
+    /** Skills can be given a schedule, and run by this phone. */
+    val schedulesOffered: Boolean get() = hostedReady && hostedSkillSchedules
 
     /** Settings → Vox AI Agent → What it can use → Calls: Vox AI may start a call, after you say yes. */
     var actionCalls: Boolean
@@ -399,6 +430,24 @@ class Prefs(context: Context) {
         }
 
     /**
+     * The hosted agent for a skill that runs by itself, null when there is
+     * none: with conversations of its own, and nothing on this phone it could
+     * change. It may read the calendar and the phone's status when those are
+     * on; Android gives no location to an app nobody is using.
+     */
+    fun scheduledAgent(): HostedAgent? = hostedClient()?.let { client ->
+        HostedAgent(
+            client,
+            ai.voxctrl.keys.core.HostedSessions(),
+            hostedName,
+            phoneSignals = {
+                PhoneReader.offered(app, this).filter { it == PhoneContext.CALENDAR || it == PhoneContext.DEVICE }
+            },
+            readPhone = { kind, query -> PhoneReader.read(app, kind, query) },
+        )
+    }
+
+    /**
      * Saves what an agent said about itself: its name (empty when there is
      * none to talk to) and what its replies may be for.
      */
@@ -414,6 +463,9 @@ class Prefs(context: Context) {
             hostedPhoneActions = it.phoneActions
             hostedRecordingNotes = it.recordingNotes
             hostedTaskCreate = it.taskCreate
+            hostedTaskRepeat = it.taskRepeat
+            hostedConversationMessages = it.conversationMessages
+            hostedSkillSchedules = it.skillSchedules
             hostedDevMode = it.devMode
             hostedSealed = it.sealed
         }
@@ -776,6 +828,10 @@ class Prefs(context: Context) {
         private const val PHONE_CONTACTS = "phone_contacts"
         private const val HOSTED_RECORDING_NOTES = "hosted_recording_notes"
         private const val HOSTED_TASK_CREATE = "hosted_task_create"
+        private const val HOSTED_TASK_REPEAT = "hosted_task_repeat"
+        private const val HOSTED_CONVERSATION_MESSAGES = "hosted_conversation_messages"
+        private const val HOSTED_SKILL_SCHEDULES = "hosted_skill_schedules"
+        private const val RUN_SCHEDULES = "run_schedules"
         private const val HOSTED_PHONE_ACTIONS = "hosted_phone_actions"
         private const val ACTION_CALLS = "action_calls"
         private const val ACTION_TEXTS = "action_texts"

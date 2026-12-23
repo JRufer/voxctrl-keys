@@ -34,7 +34,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
-    <!-- So a recording for notes is transcribed with the screen off. Held only from Record notes until its notes are done. -->
+    <!--
+      So a recording for notes is transcribed with the screen off, held only from Record notes until its
+      notes are done; and so a skill the user scheduled finishes, held for under three minutes.
+    -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!--
@@ -161,13 +164,20 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
-        <!-- A reminder's alarm, the 15-minute check for new ones, and a restart. Not reachable by other apps. -->
+        <!-- Runs a skill at the time the user gave it, with Skills → Run on this phone on. Not reachable by other apps. -->
+        <service
+            android:name=".RunSkillsService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
+        <!-- A reminder's or a scheduled skill's alarm, the 15-minute check for new ones, and a restart. Not reachable by other apps. -->
         <receiver
             android:name=".ReminderReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
 
