@@ -982,6 +982,21 @@ class ServerClient(
     private fun retentionFrom(body: String) = Retention.parse(body)
         ?: throw ServerException(Failure.SERVER_ERROR, "The agent's settings could not be read.")
 
+    /** The word list all the user's devices share: `GET /v1/me/words`. */
+    fun words(): SyncedList = wordsFrom(daily("GET", "me/words"))
+
+    /** Replaces it: `PUT /v1/me/words`. Null when another device saved since [version]. */
+    fun saveWords(words: List<String>, version: Long): SyncedList? {
+        requireUsable()
+        val response = hosted("PUT", "me/words", Json.write(mapOf("words" to words, "expected_version" to version)))
+        if (response.status == 409) return null
+        if (response.status !in 200..299) throw errorFor(response)
+        return wordsFrom(response.body)
+    }
+
+    private fun wordsFrom(body: String) = SyncedList.parse(body)
+        ?: throw ServerException(Failure.SERVER_ERROR, "The agent's word list could not be read.")
+
     private fun daily(method: String, path: String, body: String? = null): String {
         requireUsable()
         val response = hosted(method, path, body)

@@ -134,6 +134,32 @@ class Prefs(context: Context) {
         get() = prefs.getString(VOCABULARY, "") ?: ""
         set(value) = prefs.edit().putString(VOCABULARY, value.trim()).apply()
 
+    /** Dictation → Sync with my account: [vocabulary] is the same on all the user's devices ([SyncedWords]). */
+    var syncVocabulary: Boolean
+        get() = prefs.getBoolean(SYNC_VOCABULARY, false)
+        set(value) = prefs.edit().putBoolean(SYNC_VOCABULARY, value).apply()
+
+    /** Why the last sync of [vocabulary] did not work; empty when it did. */
+    var syncProblem: String
+        get() = prefs.getString(SYNC_PROBLEM, "") ?: ""
+        set(value) = prefs.edit().putString(SYNC_PROBLEM, value).apply()
+
+    /** Whose list [vocabulary] is synced with. */
+    val wordsAccount: String get() = "$hostedEndpoint|${accountInfo?.username.orEmpty()}"
+
+    /** The list last agreed with [account]; none with another one, so nothing is removed on its word. */
+    fun syncedWords(account: String): ai.voxctrl.keys.core.SyncedList =
+        prefs.getString(SYNCED_WORDS, null).takeIf { prefs.getString(SYNCED_WITH, null) == account }
+            .let { ai.voxctrl.keys.core.SyncedList.parse(it) } ?: ai.voxctrl.keys.core.SyncedList()
+
+    /** The list after a sync and what was agreed, together: one without the other would undo words. */
+    fun keepSyncedWords(vocabulary: String, account: String, agreed: ai.voxctrl.keys.core.SyncedList) =
+        prefs.edit().putString(VOCABULARY, vocabulary).putString(SYNCED_WITH, account)
+            .putString(SYNCED_WORDS, agreed.toJson()).apply()
+
+    fun forgetSyncedWords() =
+        prefs.edit().remove(SYNCED_WORDS).remove(SYNCED_WITH).remove(SYNC_PROBLEM).apply()
+
     /**
      * The recognition prompt for a dictation typed with the keyboard: names
      * and jargon, led by the wake phrases and the agent's name while commands
@@ -276,6 +302,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(HOSTED_SKILL_SCHEDULES, false)
         set(value) = prefs.edit().putBoolean(HOSTED_SKILL_SCHEDULES, value).apply()
 
+    /** The hosted agent last said it keeps one word list for all devices (`features.words_api`). */
+    var hostedWords: Boolean
+        get() = prefs.getBoolean(HOSTED_WORDS, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_WORDS, value).apply()
+
     /** Skills → Run on this phone: skills with a schedule run here at their time ([SkillSchedules]). */
     var runSchedules: Boolean
         get() = prefs.getBoolean(RUN_SCHEDULES, false)
@@ -294,6 +325,9 @@ class Prefs(context: Context) {
 
     /** Skills can be given a schedule, and run by this phone. */
     val schedulesOffered: Boolean get() = hostedReady && hostedSkillSchedules
+
+    /** Names and jargon can be synced with the user's other devices. */
+    val wordsOffered: Boolean get() = hostedReady && hostedWords
 
     /** Settings → Vox AI Agent → What it can use → Calls: Vox AI may start a call, after you say yes. */
     var actionCalls: Boolean
@@ -466,6 +500,7 @@ class Prefs(context: Context) {
             hostedTaskRepeat = it.taskRepeat
             hostedConversationMessages = it.conversationMessages
             hostedSkillSchedules = it.skillSchedules
+            hostedWords = it.words
             hostedDevMode = it.devMode
             hostedSealed = it.sealed
         }
@@ -832,6 +867,11 @@ class Prefs(context: Context) {
         private const val HOSTED_CONVERSATION_MESSAGES = "hosted_conversation_messages"
         private const val HOSTED_SKILL_SCHEDULES = "hosted_skill_schedules"
         private const val RUN_SCHEDULES = "run_schedules"
+        private const val HOSTED_WORDS = "hosted_words"
+        private const val SYNC_VOCABULARY = "sync_vocabulary"
+        private const val SYNC_PROBLEM = "sync_vocabulary_problem"
+        private const val SYNCED_WORDS = "synced_words"
+        private const val SYNCED_WITH = "synced_words_account"
         private const val HOSTED_PHONE_ACTIONS = "hosted_phone_actions"
         private const val ACTION_CALLS = "action_calls"
         private const val ACTION_TEXTS = "action_texts"

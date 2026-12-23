@@ -244,6 +244,9 @@ object Accounts {
                 // Signed out here either way; the session runs out on the server.
             }
         }
+        // The next account's words are not mixed with this one's unasked.
+        prefs.syncVocabulary = false
+        prefs.forgetSyncedWords()
         prefs.accountBackup?.let { prefs.applyHostedSettings(it) }
         prefs.accountBackup = null
         prefs.accountManagesSpeech = false

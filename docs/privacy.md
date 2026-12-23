@@ -326,6 +326,7 @@ In the app's private preferences (`voxctrl_keys`), readable by this app only:
 | Account session token, and the copy of your own settings kept while signed in | **Encrypted**, the same way |
 | Who is signed in (username, name, email, plan) | Plain text, while signed in |
 | Live text on/off, language, names and jargon, microphone position | Plain text |
+| Names and jargon as last synced, and with which account, while **Sync with my account** is on | Plain text |
 | Where dictation runs, the chosen model, its thread count | Plain text |
 | Reminders' alarms: the agent's task ids and due times, and which were shown | Plain text, in `reminder_alarms`. The reminder's words are held only by Android's alarm until it goes off |
 
@@ -380,6 +381,12 @@ Only with a hosted agent, and all of it goes to that agent alone (0.47.0):
   service.
 
 See [Daily](./daily.md).
+
+- **Sync with my account** (off until you turn it on) sends your names and
+  jargon to your agent's service, which keeps the list encrypted with your
+  account's key for your other devices. The agent's model is not shown it.
+
+See [Synced words](./synced-words.md).
 
 ## Permissions
 

@@ -6,6 +6,7 @@ import com.sun.net.httpserver.HttpServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -134,7 +135,7 @@ class SealedSessionTest {
                     ex.reply(200, stream.toString(), "text/event-stream")
                 }
                 path == "/v1/me/usage" -> ex.reply(200, frame(l, innerJson(429, """{"error":{"message":"Your plan's turns are used up.","type":"rate_limited"}}""")))
-                path.startsWith("/v1/tasks") || path.startsWith("/v1/conversations") || path == "/v1/me/settings" ->
+                path.startsWith("/v1/tasks") || path.startsWith("/v1/conversations") || path.startsWith("/v1/me/") ->
                     ex.reply(200, frame(l, daily(method, path)))
                 else -> ex.reply(200, frame(l, innerJson(200, """{"status":"completed","output":"From status."}""")))
             }
@@ -147,6 +148,8 @@ class SealedSessionTest {
             path.startsWith("/v1/tasks") -> innerJson(200, """{"tasks":[{"id":"t1","title":"Call mum","status":"open"}]}""")
             path == "/v1/conversations" -> innerJson(200, """{"conversations":[{"session_id":"s1","preview":"Hi"}]}""")
             path == "/v1/me/settings" -> innerJson(200, """{"message_retention_days":7,"max_message_retention_days":90}""")
+            path == "/v1/me/words" && method == "PUT" -> innerJson(409, """{"error":{"message":"Changed on another device."}}""")
+            path == "/v1/me/words" -> innerJson(200, """{"words":["Kenz"],"version":3,"max_words":500}""")
             else -> innerJson(200, """{"messages":[{"seq":1,"role":"user","content":"Hi"}],"before":null}""")
         }
 
@@ -246,6 +249,8 @@ class SealedSessionTest {
         client.deleteConversation("s1")
         assertEquals(Retention(7, 90), client.retention())
         client.setRetention(7)
+        assertEquals(SyncedList(listOf("Kenz"), 3), client.words())
+        assertNull(client.saveWords(listOf("Kenz", "Waylin"), 2))
         assertEquals(
             listOf(
                 "GET /v1/tasks?status=open ",
@@ -259,6 +264,8 @@ class SealedSessionTest {
                 "DELETE /v1/conversations/s1 ",
                 "GET /v1/me/settings ",
                 """PUT /v1/me/settings {"message_retention_days":7}""",
+                "GET /v1/me/words ",
+                """PUT /v1/me/words {"words":["Kenz","Waylin"],"expected_version":2}""",
             ),
             inner.map { (method, path, body) -> "$method $path $body" },
         )

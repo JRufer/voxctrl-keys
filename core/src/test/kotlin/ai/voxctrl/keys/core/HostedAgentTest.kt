@@ -1098,10 +1098,10 @@ class HostedAgentTest {
     @Test
     fun `what the agent offers daily is read from its capabilities and skills`() {
         val caps = HostedCapabilities.parse(
-            CAPS_DEV.replace("\"skills_api\"", "\"task_repeat\":true,\"conversation_messages\":true,\"skill_schedules\":true,\"skills_api\""),
+            CAPS_DEV.replace("\"skills_api\"", "\"task_repeat\":true,\"conversation_messages\":true,\"skill_schedules\":true,\"words_api\":true,\"skills_api\""),
         )!!
-        assertTrue(caps.taskRepeat && caps.conversationMessages && caps.skillSchedules)
-        assertFalse(HostedCapabilities.parse(CAPS_DEV)!!.let { it.taskRepeat || it.conversationMessages || it.skillSchedules })
+        assertTrue(caps.taskRepeat && caps.conversationMessages && caps.skillSchedules && caps.words)
+        assertFalse(HostedCapabilities.parse(CAPS_DEV)!!.let { it.taskRepeat || it.conversationMessages || it.skillSchedules || it.words })
         val list = AgentSkills.parseList(
             """{"skills":[{"id":"a","name":"brief","schedule":"0 8 * * 1-5"},{"id":"b","name":"x","schedule":null}],"scheduled_limit":10}""",
         )!!

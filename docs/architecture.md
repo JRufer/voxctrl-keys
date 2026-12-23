@@ -89,6 +89,7 @@ voxctrl-keys/
         │   ├── TodosSection.kt         # To-dos: the agent's list, by when each is due (docs/daily.md)
         │   ├── HistorySection.kt       # Past conversations: read, continue, delete, how long they are kept
         │   ├── SkillSchedules.kt       # Which skills this phone runs by itself, and the alarm for the next
+        │   ├── SyncedWords.kt          # Names and jargon, the same on all the user's devices
         │   ├── RunSkillsService.kt     # Runs a scheduled skill with the phone locked, and notifies
         │   ├── UpdateSection.kt        # Settings → Updates
         │   ├── LocalEngine.kt          # On-device transcription: the loaded model, one run at a time (JNI)

@@ -573,6 +573,8 @@ when there is no path.
 | `GET /v1/conversations/{id}/messages` | Reading one | `messages` (array of `role`, `content`), oldest first, and `before`: pass it as `?before=` for the ones before them, null when there are none |
 | `DELETE /v1/conversations/{id}` | Deleting one | 2xx; 404 counts as done |
 | `GET /v1/me/settings`, `PUT /v1/me/settings` | Keep conversations for (0.47.0) | `message_retention_days`, `max_message_retention_days`; `PUT` sends the first |
+| `GET /v1/me/words` | Sync with my account (0.48.0), when `features.words_api` is true | `words` (array of strings), `version` (0 when none was saved), `max_words` (500 if missing) |
+| `PUT /v1/me/words` | The same, when this phone's list differs | Body `{"words", "expected_version"}`, the version it was read at; answers the same shape. 409 when another device saved since: read again, combined and retried, four times at most. Words over 60 characters are not sent, and nothing is when there are more than `max_words` |
 | `POST /v1/me/export` | Export all (0.30.0) | The export JSON (`format` starting `voxagent-export-`, with `soul`, `memory`, `memories`, `tasks`, `skills` with `skill_md`, `settings`, `conversations`), saved to the file the user chose as it came. Anything else is "not an export". 404 or 405: "too old to export the agent" |
 | `POST /v1/me/import` | Import (0.30.0) | Body: the chosen file's export without `conversations` (at most 1 MB, else refused on the phone; a file that is not an export is never sent). Answers `{"imported": {"soul", "settings", "memory", "memories", "tasks", "skills_added", "skills_updated"}, "skipped": ["…"]}`; each `skipped` reason is shown. 404 or 405: "too old to import" |
 

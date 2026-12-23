@@ -185,6 +185,12 @@
     <string name="language_hint">Leave empty for the server\'s setting (e.g. en)</string>
     <string name="vocabulary">Names and jargon</string>
     <string name="vocabulary_hint">Words to listen for, separated by commas</string>
+    <string name="words_left_out">Only the first %1$d are used, because the speech model can\'t take more. Put the ones you need most first.</string>
+    <string name="sync_words">Sync with my account</string>
+    <string name="sync_words_note_short">The same list on all your devices.</string>
+    <string name="sync_words_note">Turn it on on each device. The first time, the lists are combined. After that, a word you add or remove on one changes the others. Your account keeps the list encrypted.</string>
+    <string name="sync_words_problem">Not synced right now. %1$s</string>
+    <string name="words_too_many">Your devices have %1$d different words together, and at most %2$d can be synced. Remove some to go on.</string>
     <string name="mic_position">Microphone position on wide screens</string>
     <string-array name="mic_positions">
         <item>Left</item>
