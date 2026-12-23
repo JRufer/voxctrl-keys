@@ -144,9 +144,12 @@ What Settings → Privacy and about says about the Vox AI service, and its limit
 - **Stored encrypted.** Conversations, memory and skills are encrypted with a
   key only your devices keep.
 - **What goes further.** The enclave sends the request to a language model run
-  by another provider (Chutes), on a server listed as a secure enclave; Vox AI
-  does not yet verify that enclave itself. Web searches go to a search provider.
-  Neither gets your account details, but each gets the words themselves.
+  by another provider (Chutes). From server build d9f474f on, Vox AI first checks
+  that machine's hardware proof with Intel and NVIDIA and encrypts the request to
+  it, and sends nothing if the check fails; on most of these machines, which
+  software runs inside is still the provider's word. Older builds only relied on
+  the provider listing it as an enclave. Web searches go to a search provider,
+  which gets the words of the search. Neither gets your account details.
 - **Not covered.** Your account's name, email, plan and usage counts, commands
   for your PC ([below](#voxctrl-account)), and dictation sent to a speech server,
   which is outside the enclave. Dictation on the phone leaves nothing to cover.
