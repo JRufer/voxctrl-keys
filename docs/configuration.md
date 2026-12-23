@@ -112,6 +112,7 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 | **Keep listening after "send"** (beta) | off | Hands-free tap recordings: pause, say "send", pause, and what you said so far is typed while the mic stays on. Needs a model on the phone, which hears the word on the phone; greyed out until one is downloaded. See [Voice commands](./voice-commands.md#hands-free-send) |
 | **Language** | empty | A language code (`en`, `de`, …) sent with each request. Empty uses the server's own setting. Only whisper.cpp models honour it |
 | **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Vox Control" and "Hey" with the agent's name ("Hey Vox" for an agent with no name) are sent ahead of them without being listed here. Only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it |
+| **Sync with my account** | off | Keeps names and jargon the same on all your devices ([Synced words](./synced-words.md), 0.48.0). Shown when the agent offers it. Signing out turns it off |
 | **Microphone position on wide screens** | Centre | Where the microphone pill sits when the keyboard is 600 dp or wider: Left, Centre or Right. See [The Keyboard Bar](./ui.md#layout-rules) |
 | **Key click** | Firm | The vibration when you touch a key, a suggestion or a bar button. Firm is Android's heavy click; Standard is its ordinary click, close to the system's key tap. The phone's touch-vibration setting still applies to both. See [The Typing Keyboard](./typing.md#touch-feedback) |
 | **Typing keyboard on wide screens** | Right-handed | Which edge the typing keyboard sits against when the keyboard is 600 dp or wider: Right-handed or Left-handed. Narrower screens always get a full-width keyboard. See [The Keyboard Bar](./ui.md#the-typing-keyboard) |
@@ -213,6 +214,8 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `agent_pause_send`, `agent_pause_ms` | boolean and int (ms, 500 to 5000, default 2000): **Send after a pause** (0.34.0). From 0.45.0 also in hands-free conversations; `hands_free_pause_end` and `hands_free_pause_ms`, which held that before, are merged into these once and removed |
 | `hands_free_echo_cancel` | boolean, default true: **Let me talk over the agent** (0.32.0) |
 | `language`, `vocabulary` | strings |
+| `sync_vocabulary` | boolean: **Sync with my account** (0.48.0) |
+| `synced_words`, `synced_words_account`, `sync_vocabulary_problem` | The list as last agreed with the account (JSON: `words`, `version`), which agent and account that was, and why the last sync failed |
 | `pill_position` | `left`, `center` or `right` |
 | `keyboard_hand` | `right` or `left` |
 | `key_click_strength` | `heavy` (Firm, the default) or `standard` |

@@ -383,6 +383,8 @@ data class HostedCapabilities(
     val conversationMessages: Boolean = false,
     /** It keeps a skill's schedule, for a device to run ([Cron]). */
     val skillSchedules: Boolean = false,
+    /** It keeps one word list for all the user's devices (`/v1/me/words`). */
+    val words: Boolean = false,
     /** This phone's calls to it go through an encrypted session ([SealedSession]). */
     val sealed: Boolean = false,
     /** Its hardware attestation was checked. False until voxagent M7: test quotes prove the session, not the machine. */
@@ -406,6 +408,7 @@ data class HostedCapabilities(
                 taskRepeat = on("task_repeat"),
                 conversationMessages = on("conversation_messages"),
                 skillSchedules = on("skill_schedules"),
+                words = on("words_api"),
                 phoneContext = (features["phone_context"] as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
                 phoneActions = (features["phone_actions"] as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
             )

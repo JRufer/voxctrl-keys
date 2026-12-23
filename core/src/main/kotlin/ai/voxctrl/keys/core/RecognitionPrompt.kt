@@ -35,17 +35,26 @@ object RecognitionPrompt {
         val agent = agentName?.trim().orEmpty()
         if (agent.isEmpty()) return vocabulary.trim().ifEmpty { null }
 
-        val terms = ArrayList<String>()
-        var budget = VOCABULARY_BUDGET
-        for (raw in vocabulary.split(',', '\n')) {
-            val term = raw.trim().trimEnd('.')
-            if (term.isEmpty() || terms.any { it.equals(term, ignoreCase = true) }) continue
-            // +2 for the ", " this term adds.
-            if (term.length + 2 > budget) break
-            budget -= term.length + 2
-            terms.add(term)
-        }
+        val terms = fitting(terms(vocabulary))
         val opening = VoxCommands.recognitionOpening(agent) ?: WAKE_PHRASES
         return if (terms.isEmpty()) opening else "$opening Vocabulary: ${terms.joinToString(", ")}."
+    }
+
+    /** How many of the words are sent with the wake phrases when not all of them fit; null when they do. */
+    fun sentOf(vocabulary: String): Int? {
+        val all = terms(vocabulary)
+        return fitting(all).size.takeIf { it < all.size }
+    }
+
+    private fun terms(vocabulary: String): List<String> =
+        vocabulary.split(',', '\n').map { it.trim().trimEnd('.') }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+
+    private fun fitting(terms: List<String>): List<String> {
+        var budget = VOCABULARY_BUDGET
+        // +2 for the ", " each term adds.
+        return terms.takeWhile { term ->
+            budget -= term.length + 2
+            budget >= 0
+        }
     }
 }
