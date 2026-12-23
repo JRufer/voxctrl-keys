@@ -134,6 +134,32 @@ class Prefs(context: Context) {
         get() = prefs.getString(VOCABULARY, "") ?: ""
         set(value) = prefs.edit().putString(VOCABULARY, value.trim()).apply()
 
+    /** Dictation → Sync with my account: [vocabulary] is the same on all the user's devices ([SyncedWords]). */
+    var syncVocabulary: Boolean
+        get() = prefs.getBoolean(SYNC_VOCABULARY, false)
+        set(value) = prefs.edit().putBoolean(SYNC_VOCABULARY, value).apply()
+
+    /** Why the last sync of [vocabulary] did not work; empty when it did. */
+    var syncProblem: String
+        get() = prefs.getString(SYNC_PROBLEM, "") ?: ""
+        set(value) = prefs.edit().putString(SYNC_PROBLEM, value).apply()
+
+    /** Whose list [vocabulary] is synced with. */
+    val wordsAccount: String get() = "$hostedEndpoint|${accountInfo?.username.orEmpty()}"
+
+    /** The list last agreed with [account]; none with another one, so nothing is removed on its word. */
+    fun syncedWords(account: String): ai.voxctrl.keys.core.SyncedList =
+        prefs.getString(SYNCED_WORDS, null).takeIf { prefs.getString(SYNCED_WITH, null) == account }
+            .let { ai.voxctrl.keys.core.SyncedList.parse(it) } ?: ai.voxctrl.keys.core.SyncedList()
+
+    /** The list after a sync and what was agreed, together: one without the other would undo words. */
+    fun keepSyncedWords(vocabulary: String, account: String, agreed: ai.voxctrl.keys.core.SyncedList) =
+        prefs.edit().putString(VOCABULARY, vocabulary).putString(SYNCED_WITH, account)
+            .putString(SYNCED_WORDS, agreed.toJson()).apply()
+
+    fun forgetSyncedWords() =
+        prefs.edit().remove(SYNCED_WORDS).remove(SYNCED_WITH).remove(SYNC_PROBLEM).apply()
+
     /**
      * The recognition prompt for a dictation typed with the keyboard: names
      * and jargon, led by the wake phrases and the agent's name while commands
@@ -261,8 +287,47 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(HOSTED_TASK_CREATE, false)
         set(value) = prefs.edit().putBoolean(HOSTED_TASK_CREATE, value).apply()
 
+    /** The hosted agent last said to-dos can repeat (`features.task_repeat`). */
+    var hostedTaskRepeat: Boolean
+        get() = prefs.getBoolean(HOSTED_TASK_REPEAT, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_TASK_REPEAT, value).apply()
+
+    /** The hosted agent last said past conversations can be read (`features.conversation_messages`). */
+    var hostedConversationMessages: Boolean
+        get() = prefs.getBoolean(HOSTED_CONVERSATION_MESSAGES, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_CONVERSATION_MESSAGES, value).apply()
+
+    /** The hosted agent last said skills can have a schedule (`features.skill_schedules`). */
+    var hostedSkillSchedules: Boolean
+        get() = prefs.getBoolean(HOSTED_SKILL_SCHEDULES, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_SKILL_SCHEDULES, value).apply()
+
+    /** The hosted agent last said it keeps one word list for all devices (`features.words_api`). */
+    var hostedWords: Boolean
+        get() = prefs.getBoolean(HOSTED_WORDS, false)
+        set(value) = prefs.edit().putBoolean(HOSTED_WORDS, value).apply()
+
+    /** Skills → Run on this phone: skills with a schedule run here at their time ([SkillSchedules]). */
+    var runSchedules: Boolean
+        get() = prefs.getBoolean(RUN_SCHEDULES, false)
+        set(value) = prefs.edit().putBoolean(RUN_SCHEDULES, value).apply()
+
+    private val hostedReady: Boolean get() = agentOn && agentHosted && agentConfigured
+
     /** Recording notes can be used: the agent is on and said it writes them. */
-    val notesOffered: Boolean get() = agentOn && agentHosted && agentConfigured && hostedRecordingNotes
+    val notesOffered: Boolean get() = hostedReady && hostedRecordingNotes
+
+    /** The to-do list can be shown and changed here. */
+    val todosOffered: Boolean get() = hostedReady && hostedTaskCreate
+
+    /** Past conversations can be read here. */
+    val historyOffered: Boolean get() = hostedReady && hostedConversationMessages
+
+    /** Skills can be given a schedule, and run by this phone. */
+    val schedulesOffered: Boolean get() = hostedReady && hostedSkillSchedules
+
+    /** Names and jargon can be synced with the user's other devices. */
+    val wordsOffered: Boolean get() = hostedReady && hostedWords
 
     /** Settings → Vox AI Agent → What it can use → Calls: Vox AI may start a call, after you say yes. */
     var actionCalls: Boolean
@@ -399,6 +464,24 @@ class Prefs(context: Context) {
         }
 
     /**
+     * The hosted agent for a skill that runs by itself, null when there is
+     * none: with conversations of its own, and nothing on this phone it could
+     * change. It may read the calendar and the phone's status when those are
+     * on; Android gives no location to an app nobody is using.
+     */
+    fun scheduledAgent(): HostedAgent? = hostedClient()?.let { client ->
+        HostedAgent(
+            client,
+            ai.voxctrl.keys.core.HostedSessions(),
+            hostedName,
+            phoneSignals = {
+                PhoneReader.offered(app, this).filter { it == PhoneContext.CALENDAR || it == PhoneContext.DEVICE }
+            },
+            readPhone = { kind, query -> PhoneReader.read(app, kind, query) },
+        )
+    }
+
+    /**
      * Saves what an agent said about itself: its name (empty when there is
      * none to talk to) and what its replies may be for.
      */
@@ -414,6 +497,10 @@ class Prefs(context: Context) {
             hostedPhoneActions = it.phoneActions
             hostedRecordingNotes = it.recordingNotes
             hostedTaskCreate = it.taskCreate
+            hostedTaskRepeat = it.taskRepeat
+            hostedConversationMessages = it.conversationMessages
+            hostedSkillSchedules = it.skillSchedules
+            hostedWords = it.words
             hostedDevMode = it.devMode
             hostedSealed = it.sealed
         }
@@ -776,6 +863,15 @@ class Prefs(context: Context) {
         private const val PHONE_CONTACTS = "phone_contacts"
         private const val HOSTED_RECORDING_NOTES = "hosted_recording_notes"
         private const val HOSTED_TASK_CREATE = "hosted_task_create"
+        private const val HOSTED_TASK_REPEAT = "hosted_task_repeat"
+        private const val HOSTED_CONVERSATION_MESSAGES = "hosted_conversation_messages"
+        private const val HOSTED_SKILL_SCHEDULES = "hosted_skill_schedules"
+        private const val RUN_SCHEDULES = "run_schedules"
+        private const val HOSTED_WORDS = "hosted_words"
+        private const val SYNC_VOCABULARY = "sync_vocabulary"
+        private const val SYNC_PROBLEM = "sync_vocabulary_problem"
+        private const val SYNCED_WORDS = "synced_words"
+        private const val SYNCED_WITH = "synced_words_account"
         private const val HOSTED_PHONE_ACTIONS = "hosted_phone_actions"
         private const val ACTION_CALLS = "action_calls"
         private const val ACTION_TEXTS = "action_texts"

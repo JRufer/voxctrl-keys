@@ -185,6 +185,12 @@
     <string name="language_hint">Leave empty for the server\'s setting (e.g. en)</string>
     <string name="vocabulary">Names and jargon</string>
     <string name="vocabulary_hint">Words to listen for, separated by commas</string>
+    <string name="words_left_out">Only the first %1$d are used, because the speech model can\'t take more. Put the ones you need most first.</string>
+    <string name="sync_words">Sync with my account</string>
+    <string name="sync_words_note_short">The same list on all your devices.</string>
+    <string name="sync_words_note">Turn it on on each device. The first time, the lists are combined. After that, a word you add or remove on one changes the others. Your account keeps the list encrypted.</string>
+    <string name="sync_words_problem">Not synced right now. %1$s</string>
+    <string name="words_too_many">Your devices have %1$d different words together, and at most %2$d can be synced. Remove some to go on.</string>
     <string name="mic_position">Microphone position on wide screens</string>
     <string-array name="mic_positions">
         <item>Left</item>
@@ -456,6 +462,8 @@
     <string name="page_personality">Personality</string>
     <string name="page_skills">Skills</string>
     <string name="page_notes">Recording notes</string>
+    <string name="page_todos">To-dos</string>
+    <string name="page_history">Past conversations</string>
     <string name="page_can_use">What it can use</string>
     <string name="page_devices">Devices and backup</string>
     <string name="page_connection">Connection</string>
@@ -501,6 +509,8 @@
         <item quantity="one">%1$d note on this phone</item>
         <item quantity="other">%1$d notes on this phone</item>
     </plurals>
+    <string name="sum_todos">Your list, reminders and repeats</string>
+    <string name="sum_history">Read, go on with or delete them</string>
     <string name="sum_skills">Things you taught it to do</string>
     <string name="sum_can_use_phone">This phone</string>
     <string name="sum_can_use_both">This phone and your PC</string>
@@ -870,4 +880,88 @@
     <string name="notes_recording_channel_description">Shows while a meeting or memo is being recorded, with a Stop button.</string>
     <string name="notes_ready_channel">Notes ready</string>
     <string name="notes_ready_channel_description">When the notes on a recording are written.</string>
+
+    <!-- Skills that run by themselves, to-dos and past conversations (docs/daily.md) -->
+    <string name="schedule_set">Set a schedule…</string>
+    <string name="schedule_now">Scheduled: %1$s</string>
+    <string name="schedule_every_day">every day at %1$s</string>
+    <string name="schedule_weekdays">weekdays at %1$s</string>
+    <string name="schedule_some_days">%1$s at %2$s</string>
+    <string name="schedule_other">at set times (see its schedule line)</string>
+    <string name="schedule_days_title">Run %1$s on</string>
+    <string name="schedule_pick_time">Pick a time</string>
+    <string name="schedule_off">Don\'t run</string>
+    <string name="schedule_saved">%1$s runs %2$s on this phone.</string>
+    <string name="schedule_saved_not_here">%1$s is set to run %2$s. Turn on Run on this phone below, or on your computer, for it to happen.</string>
+    <string name="schedule_removed">%1$s no longer runs by itself.</string>
+    <string name="schedule_run_here">Run on this phone</string>
+    <string name="schedule_note_short">Skills with a schedule run here at their time, and you get a notification.</string>
+    <string name="schedule_note">It works with the phone locked. Tap the notification to open the whole reply and hear it. Each run uses one of your plan\'s turns, so turn this on on one device only. Nobody is there to say yes, so anything that needs your approval is left out. If the phone is off or offline, a skill still runs up to an hour late; after that it waits for its next time.</string>
+    <string name="schedule_no_notifications">Notifications are off for VoxCtrl Keys, so you won\'t see the replies. Allow them in Android\'s settings.</string>
+
+    <string name="daily_running">Running your scheduled skill…</string>
+    <string name="daily_running_channel">Running a scheduled skill</string>
+    <string name="daily_running_channel_description">Shows for the moments a skill you scheduled is running.</string>
+    <string name="daily_channel">Scheduled skills</string>
+    <string name="daily_channel_description">What a skill you scheduled has to say, such as a morning briefing.</string>
+    <string name="daily_run_failed">It could not run this time. %1$s</string>
+    <string name="daily_run_slow">This is taking longer than usual. Tap to see it when it is done.</string>
+    <string name="daily_not_allowed">Android did not let it start. Allow alarms and reminders for VoxCtrl Keys in Android\'s settings.</string>
+    <string name="daily_day_and_time">%1$s, %2$s</string>
+
+    <string name="todos_intro">The same list on all your devices. Your agent adds to it when you ask, and this phone reminds you when something is due.</string>
+    <string name="todos_loading">Asking your agent for your to-dos…</string>
+    <string name="todos_none">Nothing to do.</string>
+    <string name="todos_overdue">Overdue</string>
+    <string name="todos_today">Today</string>
+    <string name="todos_later">Later</string>
+    <string name="todos_no_date">No date</string>
+    <string name="todo_new">New to-do</string>
+    <string name="todo_edit">Change to-do</string>
+    <string name="todo_title_label">What is there to do?</string>
+    <string name="todo_notes_label">Notes</string>
+    <string name="todo_due_label">Remind me</string>
+    <string name="todo_no_due">Pick a date and time</string>
+    <string name="todo_remove_due">No reminder</string>
+    <string name="todo_repeat_label">Repeat (needs a date and time)</string>
+    <string name="todo_repeat_never">Never</string>
+    <string name="todo_repeat_daily">Every day</string>
+    <string name="todo_repeat_weekdays">Weekdays</string>
+    <string name="todo_repeat_weekly">Every week</string>
+    <string name="todo_repeat_monthly">Every month</string>
+    <string name="todo_save">Save</string>
+    <string name="todo_cancel">Cancel</string>
+    <string name="todo_done">Done: %1$s</string>
+    <string name="todo_done_once">Done this time: %1$s</string>
+    <string name="todo_delete_title">Delete this to-do?</string>
+    <string name="todo_delete_message">It goes from your list on all your devices.</string>
+    <string name="todo_delete_message_repeat">It goes from your list on all your devices and does not come back. To finish only this time, tick it instead.</string>
+
+    <string name="history_intro">What you said to your agent and what it answered. Your agent\'s service keeps these with your account; nothing is kept on this phone.</string>
+    <string name="history_search">Search</string>
+    <string name="history_loading">Asking your agent for your conversations…</string>
+    <string name="history_loading_one">Fetching the conversation…</string>
+    <string name="history_none">No conversations yet.</string>
+    <string name="history_not_found">None found.</string>
+    <string name="history_untitled">Conversation</string>
+    <string name="history_scheduled">%1$s (scheduled)</string>
+    <string name="history_back">All conversations</string>
+    <string name="history_continue">Continue</string>
+    <string name="history_continuing">The next thing you say to %1$s goes on from here.</string>
+    <string name="history_read">Read the reply aloud</string>
+    <string name="history_stop_reading">Stop reading</string>
+    <string name="history_not_read">The reply could not be read aloud.</string>
+    <string name="history_earlier">Show earlier messages</string>
+    <string name="history_you">You</string>
+    <string name="history_delete_title">Delete this conversation?</string>
+    <string name="history_delete_message">It is deleted for good, on all your devices.</string>
+    <string name="history_keep_label">Keep conversations for</string>
+    <string name="history_keep_title">Keep conversations for</string>
+    <plurals name="history_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="history_shorten_title">Keep only %1$s?</string>
+    <string name="history_shorten_message">Messages older than %1$s are deleted for good, on all your devices.</string>
+    <string name="history_shorten">Shorten</string>
 </resources>

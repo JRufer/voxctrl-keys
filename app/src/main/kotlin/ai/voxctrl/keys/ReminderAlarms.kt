@@ -46,6 +46,7 @@ object ReminderAlarms {
                 }
                 if (list != null) schedule(app, list)
                 keepChecking(app, list?.isNotEmpty() == true || prefs.agentOn)
+                SkillSchedules.sync(app)
             } finally {
                 done()
             }
@@ -161,7 +162,7 @@ object ReminderAlarms {
     }
 }
 
-/** A reminder's alarm going off, the 15-minute check, and a restart (alarms do not survive one). */
+/** A reminder's or a scheduled skill's alarm going off, the 15-minute check, and a restart (alarms do not survive one). */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -171,7 +172,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 intent.getStringExtra(EXTRA_TITLE).orEmpty(),
                 intent.getStringExtra(EXTRA_BODY).orEmpty(),
             )
-            CHECK, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+            RUN_SKILLS -> RunSkillsService.start(context)
+            // A new time zone moves every skill's time.
+            CHECK, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 val pending = goAsync()
                 ReminderAlarms.sync(context) { pending.finish() }
             }
@@ -181,6 +184,9 @@ class ReminderReceiver : BroadcastReceiver() {
     companion object {
         const val SHOW = "ai.voxctrl.keys.REMINDER"
         const val CHECK = "ai.voxctrl.keys.REMINDER_CHECK"
+
+        /** A skill's scheduled time ([SkillSchedules]). */
+        const val RUN_SKILLS = "ai.voxctrl.keys.RUN_SKILLS"
         const val EXTRA_KEY = "key"
         const val EXTRA_TITLE = "title"
         const val EXTRA_BODY = "body"

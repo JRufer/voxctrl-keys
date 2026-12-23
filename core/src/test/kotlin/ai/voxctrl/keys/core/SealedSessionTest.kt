@@ -6,6 +6,7 @@ import com.sun.net.httpserver.HttpServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -134,8 +135,22 @@ class SealedSessionTest {
                     ex.reply(200, stream.toString(), "text/event-stream")
                 }
                 path == "/v1/me/usage" -> ex.reply(200, frame(l, innerJson(429, """{"error":{"message":"Your plan's turns are used up.","type":"rate_limited"}}""")))
+                path.startsWith("/v1/tasks") || path.startsWith("/v1/conversations") || path.startsWith("/v1/me/") ->
+                    ex.reply(200, frame(l, daily(method, path)))
                 else -> ex.reply(200, frame(l, innerJson(200, """{"status":"completed","output":"From status."}""")))
             }
+        }
+
+        fun daily(method: String, path: String): String = when {
+            method == "DELETE" && path.endsWith("gone") -> innerJson(404, """{"error":{"message":"Not found."}}""")
+            method == "DELETE" -> innerJson(204, "")
+            path.contains("full") -> innerJson(429, """{"error":{"message":"You have 500 to-dos."}}""")
+            path.startsWith("/v1/tasks") -> innerJson(200, """{"tasks":[{"id":"t1","title":"Call mum","status":"open"}]}""")
+            path == "/v1/conversations" -> innerJson(200, """{"conversations":[{"session_id":"s1","preview":"Hi"}]}""")
+            path == "/v1/me/settings" -> innerJson(200, """{"message_retention_days":7,"max_message_retention_days":90}""")
+            path == "/v1/me/words" && method == "PUT" -> innerJson(409, """{"error":{"message":"Changed on another device."}}""")
+            path == "/v1/me/words" -> innerJson(200, """{"words":["Kenz"],"version":3,"max_words":500}""")
+            else -> innerJson(200, """{"messages":[{"seq":1,"role":"user","content":"Hi"}],"before":null}""")
         }
 
         fun frame(l: Live, plaintext: String): String {
@@ -213,6 +228,54 @@ class SealedSessionTest {
             assertFalse(line, line.contains(key))
             assertFalse(line, line.contains("secret"))
             assertTrue(line, line.contains("auth=null"))
+        }
+    }
+
+    @Test
+    fun `to-dos and past conversations go through the enclave`() {
+        val (agent, session) = start(Enclave())
+        val http = server!!.address.port
+        agent.status()
+        val client = ServerClient(ServerConfig("http://127.0.0.1:$http/v1", key, null), readTimeoutMs = 5_000, sealed = session)
+        inner.clear()
+        assertEquals("Call mum", client.todos().single().title)
+        client.saveTodo(null, Todo.body("Buy milk", "", null, null, editing = false, repeats = true))
+        client.saveTodo("t1", Todo.body("Call dad", "", null, null, editing = true, repeats = true))
+        client.finishTodo("t1")
+        client.deleteTodo("t1")
+        client.deleteTodo("gone")
+        assertEquals("s1", client.conversations().single().id)
+        assertEquals("Hi", client.conversationMessages("s1", before = 5).messages.single().text)
+        client.deleteConversation("s1")
+        assertEquals(Retention(7, 90), client.retention())
+        client.setRetention(7)
+        assertEquals(SyncedList(listOf("Kenz"), 3), client.words())
+        assertNull(client.saveWords(listOf("Kenz", "Waylin"), 2))
+        assertEquals(
+            listOf(
+                "GET /v1/tasks?status=open ",
+                """POST /v1/tasks {"title":"Buy milk","notes":""}""",
+                """PATCH /v1/tasks/t1 {"title":"Call dad","notes":"","repeat":null}""",
+                """PATCH /v1/tasks/t1 {"status":"done"}""",
+                "DELETE /v1/tasks/t1 ",
+                "DELETE /v1/tasks/gone ",
+                "GET /v1/conversations ",
+                "GET /v1/conversations/s1/messages?before=5 ",
+                "DELETE /v1/conversations/s1 ",
+                "GET /v1/me/settings ",
+                """PUT /v1/me/settings {"message_retention_days":7}""",
+                "GET /v1/me/words ",
+                """PUT /v1/me/words {"words":["Kenz","Waylin"],"expected_version":2}""",
+            ),
+            inner.map { (method, path, body) -> "$method $path $body" },
+        )
+        for (call in listOf({ client.deleteTodo("../me") }, { client.finishTodo("full") })) {
+            try {
+                call()
+                fail()
+            } catch (e: ServerException) {
+                assertTrue(e.message!!, e.message == "That is not an id." || e.message!!.contains("500 to-dos"))
+            }
         }
     }
 

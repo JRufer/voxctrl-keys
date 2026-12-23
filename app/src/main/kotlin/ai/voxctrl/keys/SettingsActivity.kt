@@ -12,6 +12,7 @@ import ai.voxctrl.keys.core.PairingException
 import ai.voxctrl.keys.core.PhoneEngine
 import ai.voxctrl.keys.core.Phonon
 import ai.voxctrl.keys.core.PocketTts
+import ai.voxctrl.keys.core.RecognitionPrompt
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerBox
 import ai.voxctrl.keys.core.ServerException
@@ -81,6 +82,8 @@ class SettingsActivity : Activity() {
     private lateinit var onDevice: OnDeviceSection
     private lateinit var modelTest: ModelTestSection
     private lateinit var notes: NotesSection
+    private lateinit var todos: TodosSection
+    private lateinit var history: HistorySection
 
     /** True once the user has refused the microphone in a way the system will not ask again about. */
     private var micRefused = false
@@ -110,6 +113,8 @@ class SettingsActivity : Activity() {
         CONNECTION(R.id.page_connection, R.string.page_connection, R.drawable.ic_link, R.id.group_agent_yours, AGENT),
         ASSISTANT(R.id.page_assistant, R.string.page_assistant, R.drawable.ic_assistant, R.id.group_agent),
         NOTES(R.id.page_notes, R.string.page_notes, R.drawable.ic_notes, R.id.group_agent),
+        TODOS(R.id.page_todos, R.string.page_todos, R.drawable.ic_check_circle, R.id.group_agent),
+        HISTORY(R.id.page_history, R.string.page_history, R.drawable.ic_history, R.id.group_agent),
         UPDATES(R.id.page_updates, R.string.page_updates, R.drawable.ic_update, R.id.group_app),
         MODEL_TEST(R.id.page_model_test, R.string.page_model_test, R.drawable.ic_model_test, R.id.group_app),
         ABOUT(R.id.page_about, R.string.page_about, R.drawable.ic_privacy, R.id.group_app),
@@ -139,7 +144,12 @@ class SettingsActivity : Activity() {
 
     /** Keeps home's summaries in step with every change, wherever it is made. */
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        if (!isDestroyed) runOnUiThread { showPlace() }
+        if (!isDestroyed) {
+            runOnUiThread {
+                showPlace()
+                showWords()
+            }
+        }
     }
 
     // ── The server's state, for home ──────────────────────────────────────────
@@ -213,9 +223,18 @@ class SettingsActivity : Activity() {
         language.setText(prefs.language)
         language.setOnFocusChangeListener { _, focused -> if (!focused) prefs.language = language.text.toString() }
 
-        val vocabulary = findViewById<EditText>(R.id.edit_vocabulary)
+        vocabulary = findViewById(R.id.edit_vocabulary)
         vocabulary.setText(prefs.vocabulary)
-        vocabulary.setOnFocusChangeListener { _, focused -> if (!focused) prefs.vocabulary = vocabulary.text.toString() }
+        shownWords = prefs.vocabulary
+        vocabulary.setOnFocusChangeListener { _, focused -> if (!focused) saveWords() }
+        findViewById<Switch>(R.id.switch_sync_words).setOnCheckedChangeListener { _, on ->
+            if (on != prefs.syncVocabulary) {
+                saveWords()
+                SyncedWords.turn(this, on)
+                showWords()
+            }
+        }
+        showWords()
 
         onSelected(R.id.spinner_position, prefs.pillPosition.ordinal) {
             prefs.pillPosition = BarLayout.Position.values()[it]
@@ -229,6 +248,8 @@ class SettingsActivity : Activity() {
         replyVoice = ReplyVoiceSection(this, prefs, network)
         phoneVoice = PhoneVoiceSection(this, prefs, network)
         notes = NotesSection(this, prefs, ::showSummaries)
+        todos = TodosSection(this, prefs, network)
+        history = HistorySection(this, prefs, network)
         agent = AgentSection(this, prefs, network, ::offerSetup, ::show, ::showSummaries)
         account = AccountSection(this, prefs, ::onAccountChanged)
         UpdateSection(this, prefs, network)
@@ -247,6 +268,7 @@ class SettingsActivity : Activity() {
         if (savedInstanceState == null) {
             takeSetupLink(intent)
             takeNote(intent)
+            takeConversation(intent)
         }
     }
 
@@ -287,6 +309,8 @@ class SettingsActivity : Activity() {
     /** Back: to the page this one was opened from, or home. */
     private fun back() {
         if (current == Page.NOTES && notes.closeNote()) return
+        if (current == Page.TODOS && todos.close()) return
+        if (current == Page.HISTORY && history.close()) return
         show(current?.parent)
     }
 
@@ -296,6 +320,8 @@ class SettingsActivity : Activity() {
      */
     private fun allowed(page: Page?): Page? = when {
         page == Page.NOTES && !notes.shown() -> null
+        page == Page.TODOS && !prefs.todosOffered -> null
+        page == Page.HISTORY && !prefs.historyOffered -> null
         page?.parent == null -> page
         !prefs.agentUnlocked -> Page.AGENT
         page == Page.CAN_USE && !prefs.agentHosted -> Page.AGENT
@@ -319,6 +345,9 @@ class SettingsActivity : Activity() {
         }
         if (target == Page.MODEL_TEST && target != current) modelTest.refreshModels()
         if (current == Page.MODEL_TEST && target != current) modelTest.stop()
+        if (target == Page.TODOS && target != current) todos.load()
+        if (target == Page.HISTORY && target != current) history.load()
+        if (current == Page.HISTORY && target != current) history.pause()
         current = target
         target?.let { pageTitle.setText(it.title) }
         // Beside the page, home marks the row it was reached from.
@@ -372,6 +401,8 @@ class SettingsActivity : Activity() {
         notes.refresh()
         // An agent that writes notes, or notes made before.
         rows[Page.NOTES]?.visibility = if (notes.shown()) View.VISIBLE else View.GONE
+        rows[Page.TODOS]?.visibility = if (prefs.todosOffered) View.VISIBLE else View.GONE
+        rows[Page.HISTORY]?.visibility = if (prefs.historyOffered) View.VISIBLE else View.GONE
     }
 
     private fun summary(page: Page): String = when (page) {
@@ -443,6 +474,8 @@ class SettingsActivity : Activity() {
         Page.MODEL_TEST -> getString(R.string.sum_model_test)
         Page.ASSISTANT -> if (!prefs.agentUnlocked) getString(R.string.sum_agent_locked) else getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
         Page.NOTES -> notes.rowSummary()
+        Page.TODOS -> getString(R.string.sum_todos)
+        Page.HISTORY -> getString(R.string.sum_history)
         Page.UPDATES -> when {
             prefs.updateAvailable.isNotEmpty() -> getString(R.string.sum_updates_available, prefs.updateAvailable)
             prefs.autoUpdateCheck -> getString(R.string.sum_updates_auto, Updater.currentVersion(this))
@@ -479,6 +512,7 @@ class SettingsActivity : Activity() {
         super.onNewIntent(intent)
         takeSetupLink(intent)
         takeNote(intent)
+        takeConversation(intent)
     }
 
     /** Opened from a recording's notification: its page, and the note when it is finished. */
@@ -486,6 +520,13 @@ class SettingsActivity : Activity() {
         val id = intent?.getStringExtra(EXTRA_NOTE) ?: return
         show(Page.NOTES)
         notes.openNote(id)
+    }
+
+    /** Opened from the notification of a skill that ran by itself: its conversation, read aloud. */
+    private fun takeConversation(intent: Intent?) {
+        val id = intent?.getStringExtra(EXTRA_CONVERSATION) ?: return
+        show(Page.HISTORY)
+        if (current == Page.HISTORY) history.openConversation(id, aloud = true)
     }
 
     // ── Setup links ───────────────────────────────────────────────────────────
@@ -565,10 +606,53 @@ class SettingsActivity : Activity() {
         phoneVoice.attach(true)
         agent.refresh()
         account.resume()
+        SyncedWords.syncIfDue(this)
         onDevice.attach(true)
         notes.attach(true)
+        // Something may have been added by voice or on another device.
+        if (current == Page.TODOS) todos.load()
+        if (current == Page.HISTORY) history.load()
         reminders()
         showHandsFree()
+    }
+
+    /** Names and jargon, and the list as the field last showed it. */
+    private lateinit var vocabulary: EditText
+    private var shownWords = ""
+
+    private fun saveWords() {
+        SyncedWords.save(this, shownWords, vocabulary.text.toString())
+        // What was typed is saved now, so the field may show the list as it is.
+        shownWords = vocabulary.text.toString().trim()
+        showWords()
+    }
+
+    /** The list as it is, unless the user is changing it, and whether it is synced. */
+    private fun showWords() {
+        val now = prefs.vocabulary
+        if (now != shownWords && vocabulary.text.toString().trim() == shownWords) {
+            vocabulary.setText(now)
+            shownWords = now
+        }
+        val sync = prefs.syncVocabulary
+        val shown = if (sync || prefs.wordsOffered) View.VISIBLE else View.GONE
+        findViewById<Switch>(R.id.switch_sync_words).apply {
+            visibility = shown
+            isChecked = sync
+        }
+        findViewById<HelpText>(R.id.sync_words_note).apply {
+            visibility = shown
+            set(
+                getString(R.string.sync_words_note_short),
+                getString(R.string.sync_words_note),
+                prefs.syncProblem.takeIf { sync && it.isNotEmpty() }?.let { getString(R.string.sync_words_problem, it) },
+            )
+        }
+        val sent = if (prefs.agentUsable) RecognitionPrompt.sentOf(now) else null
+        findViewById<TextView>(R.id.words_left_out).apply {
+            visibility = if (sent == null) View.GONE else View.VISIBLE
+            text = sent?.let { getString(R.string.words_left_out, it) }
+        }
     }
 
     /** Hands-free needs a model on the phone to hear "send"; without one the switch says so. */
@@ -701,7 +785,7 @@ class SettingsActivity : Activity() {
     override fun onPause() {
         // Fields that save on losing focus may still have it when the app is left.
         prefs.language = findViewById<EditText>(R.id.edit_language).text.toString()
-        prefs.vocabulary = findViewById<EditText>(R.id.edit_vocabulary).text.toString()
+        saveWords()
         voiceIsolation.pause()
         replyVoice.pause()
         phoneVoice.pause()
@@ -709,6 +793,7 @@ class SettingsActivity : Activity() {
         agent.pause()
         onDevice.attach(false)
         notes.attach(false)
+        history.pause()
         modelTest.stop()
         super.onPause()
     }
@@ -717,6 +802,7 @@ class SettingsActivity : Activity() {
         prefs.stopListening(prefsListener)
         replyVoice.release()
         phoneVoice.release()
+        history.release()
         network.shutdownNow()
         super.onDestroy()
     }
@@ -1044,6 +1130,9 @@ class SettingsActivity : Activity() {
 
         /** Set by a recording's notifications: the note to show, or "" for the page. */
         const val EXTRA_NOTE = "note"
+
+        /** Set by a scheduled skill's notification: the conversation its reply is in. */
+        const val EXTRA_CONVERSATION = "conversation"
         private const val REQUEST_MIC = 1
         private const val REQUEST_NOTIFICATIONS = 2
         private const val STATE_PAGE = "page"

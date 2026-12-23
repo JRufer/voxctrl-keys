@@ -78,6 +78,49 @@ class HostedAgent(
     ): AgentEvent.Done {
         val (sessionId, fresh) = sessions.forTurn(newConversation)
         val (composed, plain) = HostedPrompt.compose(input, delivery, fieldAccess, context)
+        return run(sessionId, fresh, composed, plain, onEvent)
+    }
+
+    /**
+     * Runs the skill called [skill] by itself, in a conversation of its own.
+     * What asks for an approval is denied: nobody is there. [onStarted] is
+     * called once the agent has taken it on.
+     */
+    fun runScheduled(skill: String, onStarted: (sessionId: String) -> Unit = {}): ScheduledRun {
+        val sessionId = "voxctrl-" + RunsApi.randomHex(16)
+        var runId: String? = null
+        val done = try {
+            run(sessionId, true, PastConversation.SCHEDULED + skill, HostedPrompt.scheduled()) { event ->
+                when (event) {
+                    is AgentEvent.Started -> if (runId == null) {
+                        runId = event.runId
+                        onStarted(sessionId)
+                    }
+                    is AgentEvent.Approval -> runId?.let {
+                        try {
+                            approval(it, event.requestId, event.generation, approve = false)
+                        } catch (_: ServerException) {
+                            // The run gives up waiting, which is a no as well.
+                        }
+                    }
+                    else -> Unit
+                }
+                true
+            }
+        } catch (e: ServerException) {
+            return ScheduledRun(sessionId, runId != null, null, e.message)
+        }
+        val reply = done.text.trim().takeIf { done.status == "completed" && it.isNotEmpty() }
+        return ScheduledRun(sessionId, runId != null, reply, if (reply == null) done.error ?: "$name gave no answer." else null)
+    }
+
+    private fun run(
+        sessionId: String,
+        fresh: Boolean,
+        composed: String,
+        plain: String,
+        onEvent: (AgentEvent) -> Boolean,
+    ): AgentEvent.Done {
         val instructions = HostedPrompt.named(name, plain).let { base -> field?.let { "$base\n\n${it.line()}" } ?: base }
         val targets = if (localActions) (localTargets + moreTargets()).distinctBy { it.name }.take(MAX_TARGETS) else emptyList()
         val offered = phoneSignals()
@@ -298,6 +341,19 @@ class HostedSessions(
         id = null
     }
 
+    /** The next turn goes on with the past conversation [past]. */
+    @Synchronized
+    fun resume(past: String) {
+        id = past
+        lastUsed = clock()
+    }
+
+    /** The past conversation [past] was deleted, so it is not gone on with. */
+    @Synchronized
+    fun forget(past: String) {
+        if (id == past) id = null
+    }
+
     companion object {
         const val IDLE_MS = 30 * 60 * 1000L
     }
@@ -321,6 +377,14 @@ data class HostedCapabilities(
     val recordingNotes: Boolean = false,
     /** A to-do can be added without a turn (`POST /v1/tasks`). */
     val taskCreate: Boolean = false,
+    /** To-dos can repeat (`repeat` in `/v1/tasks`). */
+    val taskRepeat: Boolean = false,
+    /** Past conversations can be read (`GET /v1/conversations/{id}/messages`). */
+    val conversationMessages: Boolean = false,
+    /** It keeps a skill's schedule, for a device to run ([Cron]). */
+    val skillSchedules: Boolean = false,
+    /** It keeps one word list for all the user's devices (`/v1/me/words`). */
+    val words: Boolean = false,
     /** This phone's calls to it go through an encrypted session ([SealedSession]). */
     val sealed: Boolean = false,
     /** Its hardware attestation was checked. False until voxagent M7: test quotes prove the session, not the machine. */
@@ -341,6 +405,10 @@ data class HostedCapabilities(
                 localActions = on("local_actions"),
                 recordingNotes = on("recording_notes"),
                 taskCreate = on("task_create"),
+                taskRepeat = on("task_repeat"),
+                conversationMessages = on("conversation_messages"),
+                skillSchedules = on("skill_schedules"),
+                words = on("words_api"),
                 phoneContext = (features["phone_context"] as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
                 phoneActions = (features["phone_actions"] as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
             )

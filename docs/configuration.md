@@ -26,6 +26,8 @@ The app opens on **home**:
 | Agent | **Vox AI Agent** | [Vox AI Agent](#vox-ai-agent), and rows to the pages under it |
 | Agent | **Phone assistant** | [Phone assistant](#phone-assistant) |
 | Agent | **Recording notes** | Record a meeting or memo, and the notes kept on this phone ([Recording notes](./recording-notes.md)). Shown when the agent writes notes (0.46.0) |
+| Agent | **To-dos** | The agent's to-do list, to tick, change and add to, with repeats ([Daily](./daily.md#to-dos)). Shown when the agent offers it (0.47.0) |
+| Agent | **Past conversations** | Read, continue and delete them, and how long they are kept ([Daily](./daily.md#past-conversations)). Shown when the agent offers it (0.47.0) |
 | App | **Updates** | [Updates](#updates) |
 | App | **Model test** | A debug page: speed, CPU, memory and accuracy of each downloaded model ([On-device transcription](./on-device.md#model-test-debug)) |
 | App | **Privacy and about** | The version, what happens to your data, what the app connects to, and the open source it is built on |
@@ -110,6 +112,7 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 | **Keep listening after "send"** (beta) | off | Hands-free tap recordings: pause, say "send", pause, and what you said so far is typed while the mic stays on. Needs a model on the phone, which hears the word on the phone; greyed out until one is downloaded. See [Voice commands](./voice-commands.md#hands-free-send) |
 | **Language** | empty | A language code (`en`, `de`, …) sent with each request. Empty uses the server's own setting. Only whisper.cpp models honour it |
 | **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Vox Control" and "Hey" with the agent's name ("Hey Vox" for an agent with no name) are sent ahead of them without being listed here. Only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it |
+| **Sync with my account** | off | Keeps names and jargon the same on all your devices ([Synced words](./synced-words.md), 0.48.0). Shown when the agent offers it. Signing out turns it off |
 | **Microphone position on wide screens** | Centre | Where the microphone pill sits when the keyboard is 600 dp or wider: Left, Centre or Right. See [The Keyboard Bar](./ui.md#layout-rules) |
 | **Key click** | Firm | The vibration when you touch a key, a suggestion or a bar button. Firm is Android's heavy click; Standard is its ordinary click, close to the system's key tap. The phone's touch-vibration setting still applies to both. See [The Typing Keyboard](./typing.md#touch-feedback) |
 | **Typing keyboard on wide screens** | Right-handed | Which edge the typing keyboard sits against when the keyboard is 600 dp or wider: Right-handed or Left-handed. Narrower screens always get a full-width keyboard. See [The Keyboard Bar](./ui.md#the-typing-keyboard) |
@@ -142,6 +145,8 @@ The pages under it:
 | **Conversation** | **Reply window (seconds)** | 15 | How long after a reply the next dictation goes back to the agent. 0 to 120; 0 turns it off |
 | **Conversation** | **Let me talk over the agent** | on | In a hands-free conversation, record through the phone's echo canceller so talking over a reply stops it; off (or without one), the mic is muted while the agent speaks |
 | **What it knows about you** | **Memory**, **Personality**, **Skills** | the agent's own | Editors for what the agent keeps: [Memory](./agent.md#memory), [Personality](./agent.md#personality), [Skills](./agent.md#skills) |
+| **Skills → Set a schedule** | not scheduled | Days and a time for a skill to run by itself; kept with the skill, for all your devices ([Daily](./daily.md), 0.47.0) |
+| **Skills → Run on this phone** | off | Skills with a schedule run on this phone at their time, one turn each. Shown once a skill has one |
 | **What it can use** | **It can look up**, **It can do** | off | Shown for a hosted agent: [Phone info](./agent.md#phone-info) and [Phone actions](./agent.md#phone-actions) |
 | **What it can use** | **Run commands on my PC** | off | Shown while signed in to an account that provides the agent. Lets the agent use the commands of the account's PC, each approved here (0.27.0). See [Commands on your PC](./agent.md#commands-on-your-pc) |
 | **Devices and backup** | **Devices**, **Recovery code**, **Backup** | | [Devices](./agent.md#devices) and [Backup](./agent.md#backup) |
@@ -209,6 +214,8 @@ In the app's private shared preferences, file `voxctrl_keys`:
 | `agent_pause_send`, `agent_pause_ms` | boolean and int (ms, 500 to 5000, default 2000): **Send after a pause** (0.34.0). From 0.45.0 also in hands-free conversations; `hands_free_pause_end` and `hands_free_pause_ms`, which held that before, are merged into these once and removed |
 | `hands_free_echo_cancel` | boolean, default true: **Let me talk over the agent** (0.32.0) |
 | `language`, `vocabulary` | strings |
+| `sync_vocabulary` | boolean: **Sync with my account** (0.48.0) |
+| `synced_words`, `synced_words_account`, `sync_vocabulary_problem` | The list as last agreed with the account (JSON: `words`, `version`), which agent and account that was, and why the last sync failed |
 | `pill_position` | `left`, `center` or `right` |
 | `keyboard_hand` | `right` or `left` |
 | `key_click_strength` | `heavy` (Firm, the default) or `standard` |

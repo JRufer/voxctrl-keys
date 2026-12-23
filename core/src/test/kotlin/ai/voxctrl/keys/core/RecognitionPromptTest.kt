@@ -41,5 +41,7 @@ class RecognitionPromptTest {
         val vocabulary = prompt.substringAfter("Vocabulary: ")
         assertTrue(vocabulary.length <= RecognitionPrompt.VOCABULARY_BUDGET + 1)
         assertTrue(vocabulary.startsWith("word1, word2"))
+        assertEquals(vocabulary.split(", ").size, RecognitionPrompt.sentOf(long))
+        assertEquals(null, RecognitionPrompt.sentOf("Tauri, Svelte"))
     }
 }

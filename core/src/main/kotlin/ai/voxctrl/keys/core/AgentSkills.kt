@@ -17,12 +17,14 @@ data class SkillInfo(
     val version: Long,
     /** The gallery skill it was copied from; null for one the user wrote. */
     val gallerySlug: String?,
+    /** When it runs by itself, a five-field cron line ([Cron]); null when it does not. */
+    val schedule: String? = null,
 ) {
     val fromGallery: Boolean get() = gallerySlug != null
 }
 
-/** The user's skills, and the plan's limit on how many they may keep (null: none said). */
-data class SkillList(val skills: List<SkillInfo>, val limit: Int?) {
+/** The user's skills, and the plan's limits on how many they may keep and how many may have a schedule (null: none said). */
+data class SkillList(val skills: List<SkillInfo>, val limit: Int?, val scheduledLimit: Int? = null) {
     val atLimit: Boolean get() = limit != null && skills.size >= limit
 }
 
@@ -59,6 +61,7 @@ object AgentSkills {
         return SkillList(
             skills = skills.mapNotNull { info(it as? Map<*, *>) },
             limit = (fields["limit"] as? Double)?.toInt(),
+            scheduledLimit = (fields["scheduled_limit"] as? Double)?.toInt(),
         )
     }
 
@@ -101,6 +104,7 @@ object AgentSkills {
             enabled = fields["enabled"] != false,
             version = (fields["version"] as? Double)?.toLong() ?: 0,
             gallerySlug = (fields["gallery_slug"] as? String)?.ifEmpty { null },
+            schedule = (fields["schedule"] as? String)?.ifBlank { null },
         )
     }
 

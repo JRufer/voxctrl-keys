@@ -34,5 +34,8 @@
             android:hint="@string/vocabulary_hint"
             android:importantForAutofill="no"
             android:inputType="textMultiLine|textNoSuggestions" />
+        <TextView android:id="@+id/words_left_out" style="@style/SettingsBody" android:visibility="gone" />
+        <Switch android:id="@+id/switch_sync_words" style="@style/SettingsSwitch" android:text="@string/sync_words" android:visibility="gone" />
+        <ai.voxctrl.keys.HelpText android:id="@+id/sync_words_note" style="@style/SettingsBody" android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

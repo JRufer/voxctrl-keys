@@ -144,9 +144,12 @@ What Settings → Privacy and about says about the Vox AI service, and its limit
 - **Stored encrypted.** Conversations, memory and skills are encrypted with a
   key only your devices keep.
 - **What goes further.** The enclave sends the request to a language model run
-  by another provider (Chutes), on a server listed as a secure enclave; Vox AI
-  does not yet verify that enclave itself. Web searches go to a search provider.
-  Neither gets your account details, but each gets the words themselves.
+  by another provider (Chutes). From server build d9f474f on, Vox AI first checks
+  that machine's hardware proof with Intel and NVIDIA and encrypts the request to
+  it, and sends nothing if the check fails; on most of these machines, which
+  software runs inside is still the provider's word. Older builds only relied on
+  the provider listing it as an enclave. Web searches go to a search provider,
+  which gets the words of the search. Neither gets your account details.
 - **Not covered.** Your account's name, email, plan and usage counts, commands
   for your PC ([below](#voxctrl-account)), and dictation sent to a speech server,
   which is outside the enclave. Dictation on the phone leaves nothing to cover.
@@ -326,6 +329,7 @@ In the app's private preferences (`voxctrl_keys`), readable by this app only:
 | Account session token, and the copy of your own settings kept while signed in | **Encrypted**, the same way |
 | Who is signed in (username, name, email, plan) | Plain text, while signed in |
 | Live text on/off, language, names and jargon, microphone position | Plain text |
+| Names and jargon as last synced, and with which account, while **Sync with my account** is on | Plain text |
 | Where dictation runs, the chosen model, its thread count | Plain text |
 | Reminders' alarms: the agent's task ids and due times, and which were shown | Plain text, in `reminder_alarms`. The reminder's words are held only by Android's alarm until it goes off |
 
@@ -361,6 +365,32 @@ Only when you tap **Record notes** (0.46.0), and until you tap Stop:
 A recording holds other people's words, so tell them. See
 [Recording notes](./recording-notes.md).
 
+<a id="daily"></a>
+
+## Scheduled skills, to-dos and past conversations
+
+Only with a hosted agent, and all of it goes to that agent alone (0.47.0):
+
+- **Run on this phone** (off until you turn it on) sends one turn to your agent
+  at the times you set, with nobody using the phone. The turn holds the skill's
+  name. If **Calendar** or **Phone's status** is on, the agent may read those
+  during it, as during any question. The reply is shown in a notification,
+  which Android hides on the lock screen if you hide sensitive notifications
+  there. The phone keeps each scheduled skill's id, name, schedule and last
+  time, and not the replies.
+- **To-dos** and **Past conversations** are read from the agent when you open
+  the page and are not stored on the phone. Search happens on the phone.
+- **Keep conversations for** and **Delete** remove messages from the agent's
+  service.
+
+See [Daily](./daily.md).
+
+- **Sync with my account** (off until you turn it on) sends your names and
+  jargon to your agent's service, which keeps the list encrypted with your
+  account's key for your other devices. The agent's model is not shown it.
+
+See [Synced words](./synced-words.md).
+
 ## Permissions
 
 | Permission | Why |
@@ -370,17 +400,17 @@ A recording holds other people's words, so tell them. See
 | `SYSTEM_ALERT_WINDOW` ("Display over other apps") | Only for the floating reply bubble. Not granted until you turn that on and allow it on Android's own screen; without it replies show in the keyboard's panel |
 | `REQUEST_INSTALL_PACKAGES` | To hand a downloaded, verified update to Android, which asks you before installing it |
 | `VIBRATE` | The keys' touch feedback, which is a stronger click than Android's own key tap (see [The Typing Keyboard](./typing.md#touch-feedback)). Granted at install, with no prompt |
-| `POST_NOTIFICATIONS` | Reminders and timers you asked the agent to set (0.21.0). Asked for once, on Android 13 and later, the first time the settings open with the agent on. Also the notification with Stop while recording for notes, and the one when they are ready (0.46.0) |
-| `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (Android 12 only) | So a reminder goes off on time rather than minutes late. Granted at install |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Only while the phone-assistant sheet is listening (0.35.1): without a microphone service Android gives the sheet silence when no keyboard is up. It stops when the sheet stops listening (see [The phone assistant](./assistant.md#the-microphone)). Also from **Record notes** until its notes are done (0.46.0), so recording carries on with the screen off. Granted at install |
-| `WAKE_LOCK` | Only from **Record notes** until its notes are done (0.46.0), so the recording is turned into text with the screen off. Granted at install |
+| `POST_NOTIFICATIONS` | Reminders and timers you asked the agent to set (0.21.0). Asked for once, on Android 13 and later, the first time the settings open with the agent on. Also the notification with Stop while recording for notes, and the one when they are ready (0.46.0), and what a scheduled skill has to say (0.47.0) |
+| `USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM` (Android 12 only) | So a reminder goes off, and a scheduled skill runs, on time rather than minutes late. Granted at install |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Only while the phone-assistant sheet is listening (0.35.1): without a microphone service Android gives the sheet silence when no keyboard is up. It stops when the sheet stops listening (see [The phone assistant](./assistant.md#the-microphone)). Also from **Record notes** until its notes are done (0.46.0), so recording carries on with the screen off; and, without the microphone, while a scheduled skill runs (0.47.0). Granted at install |
+| `WAKE_LOCK` | Only from **Record notes** until its notes are done (0.46.0), so the recording is turned into text with the screen off; and while a scheduled skill runs, under three minutes (0.47.0). Granted at install |
 | `ACCESS_COARSE_LOCATION` | Only with **What it can use → Location** on (0.40.0): the phone's approximate location, read when Vox AI asks for it to answer a question, while the keyboard or assistant sheet is open. Asked for when you turn the switch on. No precise or background location is requested |
 | `READ_CALENDAR` | Only with **What it can use → Calendar** on (0.42.0): the events in the range Vox AI asks for, read when a question needs them. Asked for when you turn the switch on. Nothing is written |
 | `READ_CONTACTS` | Only with **What it can use → Contacts** on (0.42.0): the contacts matching a name Vox AI asks for. Asked for when you turn the switch on. Nothing is written |
 | `CALL_PHONE` | Only with **Phone actions → Calls** on (0.43.0): to start a call Vox AI asked for, after you say yes. Asked for when you turn the switch on; without it the dialer opens with the number instead |
 | `WRITE_CALENDAR` (with `READ_CALENDAR`) | Only with **Phone actions → Calendar events** on (0.43.0): to add an event Vox AI asked for to your main calendar, after you say yes, and to find which calendar that is. Asked for when you turn the switch on; without it the calendar app opens with the event filled in instead |
 | `ACCESS_NETWORK_STATE` | Only for **What it can use → Phone's status** (0.41.0): whether the phone is on Wi-Fi, mobile data or offline. Granted at install |
-| `RECEIVE_BOOT_COMPLETED` | Alarms do not survive a restart: after one, the app fetches the agent's reminders and sets their alarms again. Nothing else runs at boot |
+| `RECEIVE_BOOT_COMPLETED` | Alarms do not survive a restart: after one, the app fetches the agent's reminders, and its skills if **Run on this phone** is on, and sets their alarms again. Nothing else runs at boot |
 
 That is the whole list. There is no storage or contacts permission, and
 location is approximate and only with its switch on. Besides the keyboard itself, which Android runs only while

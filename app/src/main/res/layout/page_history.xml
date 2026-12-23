@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Past conversations with the agent: the list, one of them, and how long they are kept. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_history"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout android:id="@+id/history_card" style="@style/SettingsPageCard">
+        <TextView style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/history_intro" />
+        <EditText
+            android:id="@+id/edit_history_search"
+            style="@style/SettingsField"
+            android:layout_marginTop="10dp"
+            android:hint="@string/history_search"
+            android:importantForAutofill="no"
+            android:inputType="text" />
+        <TextView
+            android:id="@+id/history_message"
+            style="@style/SettingsBody"
+            android:layout_marginTop="10dp"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/history_state"
+            style="@style/SettingsBody"
+            android:layout_marginTop="14dp"
+            android:accessibilityLiveRegion="polite" />
+        <LinearLayout
+            android:id="@+id/history_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+        <Button android:id="@+id/btn_history_fetch" style="@style/SettingsButton" android:text="@string/skills_fetch" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/history_keep_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/btn_history_keep" android:text="@string/history_keep_label" />
+        <Button android:id="@+id/btn_history_keep" style="@style/SettingsButton" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/conversation_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <Button android:id="@+id/btn_conversation_back" style="@style/SettingsButton" android:text="@string/history_back" />
+        <TextView android:id="@+id/conversation_title" style="@style/SettingsTitle" android:layout_marginTop="12dp" android:textSize="20sp" />
+        <TextView android:id="@+id/conversation_date" style="@style/SettingsBody" />
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_conversation_continue" style="@style/SettingsButton" android:text="@string/history_continue" />
+            <Button android:id="@+id/btn_conversation_read" style="@style/SettingsButton" android:text="@string/history_read" />
+            <Button android:id="@+id/btn_conversation_delete" style="@style/SettingsButton" android:text="@string/notes_delete" />
+        </ai.voxctrl.keys.ButtonRow>
+        <TextView
+            android:id="@+id/conversation_result"
+            style="@style/SettingsBody"
+            android:layout_marginTop="10dp"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+        <Button android:id="@+id/btn_conversation_earlier" style="@style/SettingsButton" android:text="@string/history_earlier" android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/conversation_messages"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+</LinearLayout>
