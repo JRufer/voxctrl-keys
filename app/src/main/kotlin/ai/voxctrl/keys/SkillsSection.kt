@@ -5,8 +5,12 @@ import ai.voxctrl.keys.core.AgentSkills
 import ai.voxctrl.keys.core.GallerySkill
 import ai.voxctrl.keys.core.SkillInfo
 import ai.voxctrl.keys.core.SkillList
+import ai.voxctrl.keys.core.SkillSchedule
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.TimePickerDialog
+import android.os.Build
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -16,8 +20,11 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
+import java.text.DateFormatSymbols
 import java.text.NumberFormat
+import java.util.Calendar
 import java.util.concurrent.ExecutorService
 
 /**
@@ -28,7 +35,9 @@ import java.util.concurrent.ExecutorService
  * template in the box. Browse skills lists the agent's ready-made ones, to
  * copy into the user's own. Delete skill (under the box while nothing is
  * changed) asks first, then removes the picked skill for good. A save names the version the skill was opened at, so
- * one changed elsewhere since is refused rather than overwritten. The agent
+ * one changed elsewhere since is refused rather than overwritten. Schedule
+ * makes a skill run by itself on some days at a time, on the devices where
+ * that is on (Run on this phone, [SkillSchedules]). The agent
  * keeps them (per account, shared with the desktop app); nothing is kept on
  * the phone. See docs/agent.md.
  */
@@ -53,6 +62,10 @@ class SkillsSection(
     private val browse: Button = activity.findViewById(R.id.btn_skills_browse)
     private val galleryCard: View = activity.findViewById(R.id.gallery_card)
     private val galleryList: ViewGroup = activity.findViewById(R.id.gallery_list)
+    private val schedule: Button = activity.findViewById(R.id.btn_skill_schedule)
+    private val schedulesCard: View = activity.findViewById(R.id.schedules_card)
+    private val runHere: Switch = activity.findViewById(R.id.switch_run_schedules)
+    private val schedulesNote: HelpText = activity.findViewById(R.id.schedules_note)
 
     private var backend: AgentBackend? = null
     private var skills: SkillList? = null
@@ -113,6 +126,9 @@ class SkillsSection(
             notAdded = null
             render()
         }
+        schedule.setOnClickListener { pickDays() }
+        runHere.isChecked = prefs.runSchedules
+        runHere.setOnCheckedChangeListener { _, on -> runOnThisPhone(on) }
         render()
     }
 
@@ -149,8 +165,11 @@ class SkillsSection(
     private fun fetchList(agent: AgentBackend, keep: String?, done: String? = null) {
         val known = gallery
         run({
+            val mine = agent.skills()
+            // A schedule set here or elsewhere is planned at once.
+            SkillSchedules.update(activity.applicationContext, mine.skills)
             // Without the gallery the user's own skills still show.
-            agent.skills() to known.ifEmpty { runCatching { agent.gallery() }.getOrDefault(emptyList()) }
+            mine to known.ifEmpty { runCatching { agent.gallery() }.getOrDefault(emptyList()) }
         }) { found, error ->
             val list = found?.first
             found?.let { gallery = it.second }
@@ -256,6 +275,103 @@ class SkillsSection(
             close()
             fetchList(agent, null, activity.getString(R.string.skills_deleted, name, agentName))
         }
+    }
+
+    // ── Running by themselves ─────────────────────────────────────────────────
+
+    private fun current(): SkillInfo? = open?.id?.let { id -> skills?.skills?.firstOrNull { it.id == id } }
+
+    /** The days a skill runs on, then the time. */
+    private fun pickDays() {
+        val skill = current() ?: return
+        val from = skill.schedule?.let(SkillSchedule::fromCron) ?: SkillSchedule.DEFAULT
+        val days = from.days.toMutableSet()
+        // The week starts where it does for the user; 0 is Sunday.
+        val first = Calendar.getInstance().firstDayOfWeek - 1
+        val order = List(7) { (first + it) % 7 }
+        val names = DateFormatSymbols.getInstance().weekdays
+        val builder = AlertDialog.Builder(activity)
+            .setTitle(activity.getString(R.string.schedule_days_title, skill.name))
+            .setMultiChoiceItems(order.map { names[it + 1] }.toTypedArray(), order.map { it in days }.toBooleanArray()) { dialog, at, on ->
+                if (on) days += order[at] else days -= order[at]
+                (dialog as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = days.isNotEmpty()
+            }
+            .setPositiveButton(R.string.schedule_pick_time) { _, _ ->
+                TimePickerDialog(activity, { _, hour, minute ->
+                    setSchedule(skill, SkillSchedule(days.toSet(), hour, minute).toCron())
+                }, from.hour, from.minute, android.text.format.DateFormat.is24HourFormat(activity)).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+        if (skill.schedule != null) builder.setNeutralButton(R.string.schedule_off) { _, _ -> setSchedule(skill, null) }
+        builder.show()
+    }
+
+    /** The schedule is a line of the skill's text, so it is saved as an edit of it. */
+    private fun setSchedule(skill: SkillInfo, cron: String?) {
+        val agent = backend ?: return
+        if (busy || changed) return
+        run({
+            val now = agent.skill(skill.id)
+            agent.saveSkill(skill.id, SkillSchedule.inSkill(now.skillMd, cron), now.skill.version)
+        }) { saved, error ->
+            if (saved == null) {
+                show(error, ok = false)
+                return@run
+            }
+            val done = when {
+                cron == null -> activity.getString(R.string.schedule_removed, saved.name)
+                prefs.runSchedules -> activity.getString(R.string.schedule_saved, saved.name, scheduleText(cron))
+                else -> activity.getString(R.string.schedule_saved_not_here, saved.name, scheduleText(cron))
+            }
+            fetchList(agent, saved.id, done)
+        }
+    }
+
+    /** "Weekdays at 8:00 AM". */
+    private fun scheduleText(cron: String): String {
+        val at = SkillSchedule.fromCron(cron) ?: return activity.getString(R.string.schedule_other)
+        val time = android.text.format.DateFormat.getTimeFormat(activity).format(
+            Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, at.hour)
+                set(Calendar.MINUTE, at.minute)
+            }.time,
+        )
+        return when {
+            at.everyDay -> activity.getString(R.string.schedule_every_day, time)
+            at.onWeekdays -> activity.getString(R.string.schedule_weekdays, time)
+            else -> {
+                val names = DateFormatSymbols.getInstance().shortWeekdays
+                activity.getString(R.string.schedule_some_days, at.days.sorted().joinToString(", ") { names[it + 1] }, time)
+            }
+        }
+    }
+
+    private fun runOnThisPhone(on: Boolean) {
+        if (on == prefs.runSchedules) return
+        prefs.runSchedules = on
+        val context = activity.applicationContext
+        val known = skills?.skills.orEmpty()
+        network.execute { SkillSchedules.update(context, known) }
+        if (on && !ReminderAlarms.allowed(activity) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFY)
+        }
+        render()
+    }
+
+    private fun showSchedules() {
+        val skill = current()
+        val offered = prefs.schedulesOffered
+        schedule.visibility = if (offered && skill?.enabled == true && !changed) View.VISIBLE else View.GONE
+        schedule.isEnabled = !busy
+        schedule.text = skill?.schedule?.let { activity.getString(R.string.schedule_now, scheduleText(it)) }
+            ?: activity.getString(R.string.schedule_set)
+        val any = skills?.skills.orEmpty().any { it.schedule != null }
+        schedulesCard.visibility = if (offered && (any || prefs.runSchedules)) View.VISIBLE else View.GONE
+        schedulesNote.set(
+            activity.getString(R.string.schedule_note_short),
+            activity.getString(R.string.schedule_note),
+            warning = if (prefs.runSchedules && !ReminderAlarms.allowed(activity)) activity.getString(R.string.schedule_no_notifications) else null,
+        )
     }
 
     /** Copies a ready-made skill into the user's own, and opens it. */
@@ -376,6 +492,7 @@ class SkillsSection(
 
     private fun render() {
         showGallery()
+        showSchedules()
         val known = skills
         val edit = open
         summary.text = when {
@@ -429,5 +546,9 @@ class SkillsSection(
         } else if (known?.atLimit != true && result.text.toString() == atLimit) {
             result.visibility = View.GONE
         }
+    }
+
+    private companion object {
+        const val REQUEST_NOTIFY = 72
     }
 }

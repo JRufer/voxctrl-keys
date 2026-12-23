@@ -19,6 +19,7 @@ contacted.
 | [Voice commands](./voice-commands.md) | The rules for wake phrases and commands: VoxCtrl's own code (`voxctrl-commands`), built into the keyboard |
 | [The phone assistant](./assistant.md) | Using VoxCtrl Keys as Android's digital assistant, so the assistant shortcut goes straight to the agent |
 | [Recording notes](./recording-notes.md) | Recording a meeting or memo for a summary, decisions and to-dos: how it works, what is kept, limits |
+| [Daily briefing, to-dos and past conversations](./daily.md) | Skills that run by themselves at a set time, the to-do list with repeats, reading and continuing past conversations |
 | [On-device transcription and reply voice](./on-device.md) | Transcribing on the phone with a downloaded model (Moonshine Streaming, Cohere Nano), speaking replies on the phone (Phonon, or Pocket TTS with voices made on the phone) and your own voice, downloads, the Model test page |
 | [Updates](./updates.md) | Checking GitHub for a newer release and installing it, what is verified, what GitHub sees |
 | [Privacy & Security](./privacy.md) | What leaves the phone and where it goes, permissions, how to verify it |

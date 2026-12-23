@@ -26,6 +26,8 @@ The app opens on **home**:
 | Agent | **Vox AI Agent** | [Vox AI Agent](#vox-ai-agent), and rows to the pages under it |
 | Agent | **Phone assistant** | [Phone assistant](#phone-assistant) |
 | Agent | **Recording notes** | Record a meeting or memo, and the notes kept on this phone ([Recording notes](./recording-notes.md)). Shown when the agent writes notes (0.46.0) |
+| Agent | **To-dos** | The agent's to-do list, to tick, change and add to, with repeats ([Daily](./daily.md#to-dos)). Shown when the agent offers it (0.47.0) |
+| Agent | **Past conversations** | Read, continue and delete them, and how long they are kept ([Daily](./daily.md#past-conversations)). Shown when the agent offers it (0.47.0) |
 | App | **Updates** | [Updates](#updates) |
 | App | **Model test** | A debug page: speed, CPU, memory and accuracy of each downloaded model ([On-device transcription](./on-device.md#model-test-debug)) |
 | App | **Privacy and about** | The version, what happens to your data, what the app connects to, and the open source it is built on |
@@ -142,6 +144,8 @@ The pages under it:
 | **Conversation** | **Reply window (seconds)** | 15 | How long after a reply the next dictation goes back to the agent. 0 to 120; 0 turns it off |
 | **Conversation** | **Let me talk over the agent** | on | In a hands-free conversation, record through the phone's echo canceller so talking over a reply stops it; off (or without one), the mic is muted while the agent speaks |
 | **What it knows about you** | **Memory**, **Personality**, **Skills** | the agent's own | Editors for what the agent keeps: [Memory](./agent.md#memory), [Personality](./agent.md#personality), [Skills](./agent.md#skills) |
+| **Skills → Set a schedule** | not scheduled | Days and a time for a skill to run by itself; kept with the skill, for all your devices ([Daily](./daily.md), 0.47.0) |
+| **Skills → Run on this phone** | off | Skills with a schedule run on this phone at their time, one turn each. Shown once a skill has one |
 | **What it can use** | **It can look up**, **It can do** | off | Shown for a hosted agent: [Phone info](./agent.md#phone-info) and [Phone actions](./agent.md#phone-actions) |
 | **What it can use** | **Run commands on my PC** | off | Shown while signed in to an account that provides the agent. Lets the agent use the commands of the account's PC, each approved here (0.27.0). See [Commands on your PC](./agent.md#commands-on-your-pc) |
 | **Devices and backup** | **Devices**, **Recovery code**, **Backup** | | [Devices](./agent.md#devices) and [Backup](./agent.md#backup) |

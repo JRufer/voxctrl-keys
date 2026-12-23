@@ -81,6 +81,8 @@ class SettingsActivity : Activity() {
     private lateinit var onDevice: OnDeviceSection
     private lateinit var modelTest: ModelTestSection
     private lateinit var notes: NotesSection
+    private lateinit var todos: TodosSection
+    private lateinit var history: HistorySection
 
     /** True once the user has refused the microphone in a way the system will not ask again about. */
     private var micRefused = false
@@ -110,6 +112,8 @@ class SettingsActivity : Activity() {
         CONNECTION(R.id.page_connection, R.string.page_connection, R.drawable.ic_link, R.id.group_agent_yours, AGENT),
         ASSISTANT(R.id.page_assistant, R.string.page_assistant, R.drawable.ic_assistant, R.id.group_agent),
         NOTES(R.id.page_notes, R.string.page_notes, R.drawable.ic_notes, R.id.group_agent),
+        TODOS(R.id.page_todos, R.string.page_todos, R.drawable.ic_check_circle, R.id.group_agent),
+        HISTORY(R.id.page_history, R.string.page_history, R.drawable.ic_history, R.id.group_agent),
         UPDATES(R.id.page_updates, R.string.page_updates, R.drawable.ic_update, R.id.group_app),
         MODEL_TEST(R.id.page_model_test, R.string.page_model_test, R.drawable.ic_model_test, R.id.group_app),
         ABOUT(R.id.page_about, R.string.page_about, R.drawable.ic_privacy, R.id.group_app),
@@ -229,6 +233,8 @@ class SettingsActivity : Activity() {
         replyVoice = ReplyVoiceSection(this, prefs, network)
         phoneVoice = PhoneVoiceSection(this, prefs, network)
         notes = NotesSection(this, prefs, ::showSummaries)
+        todos = TodosSection(this, prefs, network)
+        history = HistorySection(this, prefs, network)
         agent = AgentSection(this, prefs, network, ::offerSetup, ::show, ::showSummaries)
         account = AccountSection(this, prefs, ::onAccountChanged)
         UpdateSection(this, prefs, network)
@@ -247,6 +253,7 @@ class SettingsActivity : Activity() {
         if (savedInstanceState == null) {
             takeSetupLink(intent)
             takeNote(intent)
+            takeConversation(intent)
         }
     }
 
@@ -287,6 +294,8 @@ class SettingsActivity : Activity() {
     /** Back: to the page this one was opened from, or home. */
     private fun back() {
         if (current == Page.NOTES && notes.closeNote()) return
+        if (current == Page.TODOS && todos.close()) return
+        if (current == Page.HISTORY && history.close()) return
         show(current?.parent)
     }
 
@@ -296,6 +305,8 @@ class SettingsActivity : Activity() {
      */
     private fun allowed(page: Page?): Page? = when {
         page == Page.NOTES && !notes.shown() -> null
+        page == Page.TODOS && !prefs.todosOffered -> null
+        page == Page.HISTORY && !prefs.historyOffered -> null
         page?.parent == null -> page
         !prefs.agentUnlocked -> Page.AGENT
         page == Page.CAN_USE && !prefs.agentHosted -> Page.AGENT
@@ -319,6 +330,9 @@ class SettingsActivity : Activity() {
         }
         if (target == Page.MODEL_TEST && target != current) modelTest.refreshModels()
         if (current == Page.MODEL_TEST && target != current) modelTest.stop()
+        if (target == Page.TODOS && target != current) todos.load()
+        if (target == Page.HISTORY && target != current) history.load()
+        if (current == Page.HISTORY && target != current) history.pause()
         current = target
         target?.let { pageTitle.setText(it.title) }
         // Beside the page, home marks the row it was reached from.
@@ -372,6 +386,8 @@ class SettingsActivity : Activity() {
         notes.refresh()
         // An agent that writes notes, or notes made before.
         rows[Page.NOTES]?.visibility = if (notes.shown()) View.VISIBLE else View.GONE
+        rows[Page.TODOS]?.visibility = if (prefs.todosOffered) View.VISIBLE else View.GONE
+        rows[Page.HISTORY]?.visibility = if (prefs.historyOffered) View.VISIBLE else View.GONE
     }
 
     private fun summary(page: Page): String = when (page) {
@@ -443,6 +459,8 @@ class SettingsActivity : Activity() {
         Page.MODEL_TEST -> getString(R.string.sum_model_test)
         Page.ASSISTANT -> if (!prefs.agentUnlocked) getString(R.string.sum_agent_locked) else getString(if (prefs.assistantEnabled) R.string.sum_assistant_on else R.string.sum_off)
         Page.NOTES -> notes.rowSummary()
+        Page.TODOS -> getString(R.string.sum_todos)
+        Page.HISTORY -> getString(R.string.sum_history)
         Page.UPDATES -> when {
             prefs.updateAvailable.isNotEmpty() -> getString(R.string.sum_updates_available, prefs.updateAvailable)
             prefs.autoUpdateCheck -> getString(R.string.sum_updates_auto, Updater.currentVersion(this))
@@ -479,6 +497,7 @@ class SettingsActivity : Activity() {
         super.onNewIntent(intent)
         takeSetupLink(intent)
         takeNote(intent)
+        takeConversation(intent)
     }
 
     /** Opened from a recording's notification: its page, and the note when it is finished. */
@@ -486,6 +505,13 @@ class SettingsActivity : Activity() {
         val id = intent?.getStringExtra(EXTRA_NOTE) ?: return
         show(Page.NOTES)
         notes.openNote(id)
+    }
+
+    /** Opened from the notification of a skill that ran by itself: its conversation, read aloud. */
+    private fun takeConversation(intent: Intent?) {
+        val id = intent?.getStringExtra(EXTRA_CONVERSATION) ?: return
+        show(Page.HISTORY)
+        if (current == Page.HISTORY) history.openConversation(id, aloud = true)
     }
 
     // ── Setup links ───────────────────────────────────────────────────────────
@@ -567,6 +593,9 @@ class SettingsActivity : Activity() {
         account.resume()
         onDevice.attach(true)
         notes.attach(true)
+        // Something may have been added by voice or on another device.
+        if (current == Page.TODOS) todos.load()
+        if (current == Page.HISTORY) history.load()
         reminders()
         showHandsFree()
     }
@@ -709,6 +738,7 @@ class SettingsActivity : Activity() {
         agent.pause()
         onDevice.attach(false)
         notes.attach(false)
+        history.pause()
         modelTest.stop()
         super.onPause()
     }
@@ -717,6 +747,7 @@ class SettingsActivity : Activity() {
         prefs.stopListening(prefsListener)
         replyVoice.release()
         phoneVoice.release()
+        history.release()
         network.shutdownNow()
         super.onDestroy()
     }
@@ -1044,6 +1075,9 @@ class SettingsActivity : Activity() {
 
         /** Set by a recording's notifications: the note to show, or "" for the page. */
         const val EXTRA_NOTE = "note"
+
+        /** Set by a scheduled skill's notification: the conversation its reply is in. */
+        const val EXTRA_CONVERSATION = "conversation"
         private const val REQUEST_MIC = 1
         private const val REQUEST_NOTIFICATIONS = 2
         private const val STATE_PAGE = "page"

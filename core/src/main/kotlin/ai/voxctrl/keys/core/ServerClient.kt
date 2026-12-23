@@ -940,10 +940,64 @@ class ServerClient(
 
     /** Adds a to-do to the hosted agent's list: `POST /v1/tasks`. No turn is used. */
     fun addTask(title: String) {
-        requireUsable()
-        val response = hosted("POST", "tasks", Json.write(mapOf("title" to title)))
-        if (response.status !in 200..299) throw errorFor(response)
+        daily("POST", "tasks", Json.write(mapOf("title" to title)))
     }
+
+    /** The hosted agent's open to-dos: `GET /v1/tasks?status=open`. */
+    fun todos(): List<Todo> =
+        Todo.parseList(daily("GET", "tasks?status=open"))
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's to-dos could not be read.")
+
+    /** Adds a to-do, or changes the one called [id]; [body] is [Todo.body]. */
+    fun saveTodo(id: String?, body: String) {
+        if (id == null) daily("POST", "tasks", body) else daily("PATCH", "tasks/${plainPart(id)}", body)
+    }
+
+    /** Ticks a to-do. One that repeats moves to its next time. */
+    fun finishTodo(id: String) {
+        daily("PATCH", "tasks/${plainPart(id)}", """{"status":"done"}""")
+    }
+
+    fun deleteTodo(id: String) = forget("tasks/${plainPart(id)}")
+
+    /** The past conversations with the hosted agent, newest first: `GET /v1/conversations`. */
+    fun conversations(): List<PastConversation> =
+        PastConversation.parseList(daily("GET", "conversations"))
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's list of conversations could not be read.")
+
+    /** The newest messages of a conversation, or the ones [before] a message. */
+    fun conversationMessages(id: String, before: Long? = null): PastMessages =
+        PastMessages.parse(daily("GET", "conversations/${plainPart(id)}/messages" + (before?.let { "?before=$it" } ?: "")))
+            ?: throw ServerException(Failure.SERVER_ERROR, "The agent's conversation could not be read.")
+
+    fun deleteConversation(id: String) = forget("conversations/${plainPart(id)}")
+
+    /** How long the hosted agent keeps messages: `GET /v1/me/settings`. */
+    fun retention(): Retention = retentionFrom(daily("GET", "me/settings"))
+
+    /** Keeps them for [days]; the service deletes older ones. */
+    fun setRetention(days: Int): Retention =
+        retentionFrom(daily("PUT", "me/settings", Json.write(mapOf("message_retention_days" to days))))
+
+    private fun retentionFrom(body: String) = Retention.parse(body)
+        ?: throw ServerException(Failure.SERVER_ERROR, "The agent's settings could not be read.")
+
+    private fun daily(method: String, path: String, body: String? = null): String {
+        requireUsable()
+        val response = hosted(method, path, body)
+        if (response.status !in 200..299) throw errorFor(response)
+        return response.body
+    }
+
+    /** Deletes something; already gone is what was wanted. */
+    private fun forget(path: String) {
+        requireUsable()
+        val response = hosted("DELETE", path)
+        if (response.status !in 200..299 && response.status != 404) throw errorFor(response)
+    }
+
+    private fun plainPart(id: String): String =
+        id.takeIf(::plainId) ?: throw ServerException(Failure.SERVER_ERROR, "That is not an id.")
 
     /**
      * The skills of the hosted agent behind this VoxCtrl server:

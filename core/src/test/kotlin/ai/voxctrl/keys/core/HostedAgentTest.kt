@@ -1046,6 +1046,69 @@ class HostedAgentTest {
         assertEquals("fix it\n\nTEXT TO CHANGE:\n<<<\nteh\n>>>", whole)
     }
 
+    @Test
+    fun `a skill that runs by itself gets its own conversation and no approvals`() {
+        val agent = start(
+            events = { ex, _ ->
+                ex.reply(
+                    200,
+                    sse(
+                        """{"event":"run.started","run_id":"r_abc-1","conversation_new":true}""",
+                        """{"event":"approval.request","request_id":"p1","execution_generation":2,"command":"delete it","description":"Delete?"}""",
+                        """{"event":"run.completed","output":"Two meetings today."}""",
+                    ),
+                    "text/event-stream",
+                )
+            },
+        )
+        val started = mutableListOf<String>()
+        val run = agent.runScheduled("morning-briefing") { started += it }
+        assertEquals(ScheduledRun(started.single(), true, "Two meetings today."), run)
+        val body = Json.parseObject(seen.first { it.path == "/v1/runs" }.body)!!
+        assertEquals("Scheduled: morning-briefing", body["input"])
+        assertEquals(run.sessionId, body["session_id"])
+        assertTrue("not the conversation the person is in", run.sessionId != "voxctrl-session1")
+        assertTrue((body["instructions"] as String).endsWith(HostedPrompt.SCHEDULED_INSTRUCTIONS))
+        val answer = Json.parseObject(seen.single { it.path.endsWith("/approval") }.body)!!
+        assertEquals("deny", answer["choice"])
+    }
+
+    @Test
+    fun `a skill the agent would not start says why and can be tried again`() {
+        val refused = start(create = { it.reply(429, """{"error":{"message":"You have used this month's turns."}}""") })
+        val run = refused.runScheduled("morning-briefing")
+        assertFalse(run.started)
+        assertNull(run.reply)
+        assertTrue(run.error!!, run.error!!.contains("this month's turns"))
+    }
+
+    @Test
+    fun `a past conversation is gone on with until it is deleted`() {
+        var made = 0
+        val sessions = HostedSessions(newId = { "new${++made}" })
+        assertEquals("new1" to true, sessions.forTurn(false))
+        sessions.resume("old")
+        assertEquals("old" to false, sessions.forTurn(false))
+        sessions.forget("another")
+        assertEquals("old" to false, sessions.forTurn(false))
+        sessions.forget("old")
+        assertEquals("new2" to true, sessions.forTurn(false))
+    }
+
+    @Test
+    fun `what the agent offers daily is read from its capabilities and skills`() {
+        val caps = HostedCapabilities.parse(
+            CAPS_DEV.replace("\"skills_api\"", "\"task_repeat\":true,\"conversation_messages\":true,\"skill_schedules\":true,\"skills_api\""),
+        )!!
+        assertTrue(caps.taskRepeat && caps.conversationMessages && caps.skillSchedules)
+        assertFalse(HostedCapabilities.parse(CAPS_DEV)!!.let { it.taskRepeat || it.conversationMessages || it.skillSchedules })
+        val list = AgentSkills.parseList(
+            """{"skills":[{"id":"a","name":"brief","schedule":"0 8 * * 1-5"},{"id":"b","name":"x","schedule":null}],"scheduled_limit":10}""",
+        )!!
+        assertEquals(listOf("0 8 * * 1-5", null), list.skills.map { it.schedule })
+        assertEquals(10, list.scheduledLimit)
+    }
+
     private companion object {
         const val GALLERY = """{"skills":[
             {"slug":"email-reply","version":1,"name":"email-reply","description":"Use when…","schedule":null,"skill_md":"---"},

@@ -9,7 +9,8 @@ package ai.voxctrl.keys.core
  * Every text here is copied from `crates/voxctrl-agent/src/lib.rs` in the
  * VoxCtrl repository (`DEFAULT_INSTRUCTIONS`, `TYPE_INSTRUCTIONS`,
  * `REWRITE_INSTRUCTIONS`, `FieldAccess::instructions`, `FieldContext::describe`,
- * `Deliver::compose`, `turn_instructions`). Change both together
+ * `Deliver::compose`, `turn_instructions`) and `schedule.rs` beside it
+ * (`SCHEDULED_INSTRUCTIONS`). Change both together
  * (docs/sync-with-voxctrl.md). The sentence naming the agent is not copied:
  * it comes from the shared `voxctrl-commands` crate ([VoxCommands.identity]).
  */
@@ -29,6 +30,14 @@ object HostedPrompt {
         "puts it into their text field in place of the text marked TEXT TO CHANGE. Reply with only the new text that " +
         "replaces it: no greeting, no explanation, no quotation marks around it, and no markdown unless the text " +
         "already used it. Keep everything the request does not ask you to change."
+
+    /** Added for a run nobody is there for: `SCHEDULED_INSTRUCTIONS` in `schedule.rs`. */
+    const val SCHEDULED_INSTRUCTIONS = "VoxCtrl started this turn by itself because the skill's scheduled time has " +
+        "come. Follow the skill now. Nobody is there to answer a question or approve anything, so ask nothing and leave " +
+        "out what needs an approval. The user reads your reply later, or has it read aloud."
+
+    /** The instructions of a skill that runs by itself. */
+    fun scheduled(): String = "$DEFAULT_INSTRUCTIONS\n\n$SCHEDULED_INSTRUCTIONS"
 
     /** What the agent is told about the field on a spoken turn, or null when this device cannot type. */
     fun fieldAccess(access: Set<String>): String? {
