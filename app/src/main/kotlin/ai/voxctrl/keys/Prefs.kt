@@ -394,7 +394,10 @@ class Prefs(context: Context) {
 
     /** The encrypted session with the hosted agent, holding this phone's device key. */
     private fun hostedSealed() =
-        HostedConversation.sealed.forService(hostedEndpoint, hostedKey, hostedTrustTestQuote, deviceKey())
+        HostedConversation.sealed.forService(
+            hostedEndpoint, hostedKey, hostedTrustTestQuote, deviceKey(),
+            ai.voxctrl.keys.core.Approvals(java.io.File(app.filesDir, "voxagent-approvals.txt")),
+        )
 
     /** The hosted agent's client, for Settings → Vox AI Agent → Devices and backup; null when no hosted agent is set. */
     fun hostedClient(readTimeoutMs: Int = ServerClient.READ_TIMEOUT_MS): ServerClient? =

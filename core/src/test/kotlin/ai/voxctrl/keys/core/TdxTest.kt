@@ -14,9 +14,9 @@ class TdxTest {
     private fun resource(name: String): ByteArray =
         TdxTest::class.java.getResourceAsStream("/tdx/$name")!!.use { it.readBytes() }
 
-    private val quote = resource("tdx_quote")
+    internal val quote = resource("tdx_quote")
 
-    private fun collateral(): Tdx.Collateral {
+    internal fun collateral(): Tdx.Collateral {
         val c = Json.parseObject(resource("tdx_quote_collateral.json").toString(Charsets.UTF_8))!!
         fun s(k: String) = c[k] as String
         fun b(k: String) = Tdx.unhex(s(k))!!
@@ -34,7 +34,13 @@ class TdxTest {
     }
 
     /** Just after the QE identity was issued: inside every piece's validity. */
-    private val now = java.time.OffsetDateTime.parse("2025-06-19T10:33:27Z").toEpochSecond()
+    internal val now = java.time.OffsetDateTime.parse("2025-06-19T10:33:27Z").toEpochSecond()
+
+    /** The sample quote's own image. */
+    internal fun sampleImage(): Tdx.Measurement {
+        val td = Tdx.verify(quote, collateral(), now).report
+        return Tdx.Measurement("sample", Tdx.hex(td.mrtd), Tdx.hex(td.rtmr0), Tdx.hex(td.rtmr1), Tdx.hex(td.rtmr2))
+    }
 
     private fun refused(block: () -> Unit): String {
         try {
@@ -75,7 +81,7 @@ class TdxTest {
     @Test
     fun theQuoteMustMatchThePublishedListAndTheSession() {
         val td = Tdx.verify(quote, collateral(), now).report
-        val m = Tdx.Measurement("sample", Tdx.hex(td.mrtd), Tdx.hex(td.rtmr0), Tdx.hex(td.rtmr1), Tdx.hex(td.rtmr2))
+        val m = sampleImage()
         val session = td.reportData.copyOfRange(0, 32)
         val policy = Tdx.Policy(listOf(m), setOf("UpToDate"))
         if (td.reportData.copyOfRange(32, 64).all { it.toInt() == 0 }) {

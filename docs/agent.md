@@ -735,11 +735,11 @@ What changes with a hosted agent:
   hardware what code it runs, and the phone checks that proof before it
   sends anything: Intel's signatures (with Intel's public certificates and
   revocation lists, fetched from Intel), an up-to-date platform, and a server
-  image on the list published with this app version
+  build this app trusts: one published with this app version, or from 0.49.0
+  one approved since on a signed public list
   ([protocol.md](protocol.md#sealed-transport), "Hardware attestation"). A
   service that fails any of it is not sent anything, and the reason is shown;
-  a service updated to an image this version does not list needs a newer
-  VoxCtrl Keys. A development service proves itself only with a test proof,
+  neither the service nor GitHub, where the list is, can add a build to it. A development service proves itself only with a test proof,
   which anyone between the phone and the service could fake. So it is not
   sent anything unless **Trust a test server** is turned on in Settings →
   **Vox AI Agent** → **Connection** → **Advanced** (off by default, as in the desktop app; only for a test

@@ -33,8 +33,8 @@ class TdxException(message: String) : Exception(message)
  *    default).
  * 3. The TD is not a debug TD.
  * 4. MRTD and RTMR0-2 (and RTMR3 when the entry names it) match one of the
- *    published images: the list in this app ([published]), never one the
- *    server hands out.
+ *    published images: the list in this app ([published]) or a signed
+ *    approval ([Approvals]), never one the server hands out.
  * 5. On dstack, when that entry names a compose hash: the event log the
  *    server sends replays to the quote's RTMR3 (each digest recomputed from
  *    the event's name and payload), and the `compose-hash` event logged before
@@ -154,6 +154,34 @@ object Tdx {
             throw TdxException("the server's platform is not up to date (TCB status ${verified.status})")
         }
         checkReport(policy, verified.report, eventLog, reportData)
+    }
+
+    /**
+     * [check], also trusting what [approvals] approves and refusing what it
+     * withdraws. [fetch] gets the published list; it is asked when the kept
+     * one is old, and when the quote fails, which is then checked again if
+     * that brought a newer list.
+     */
+    fun check(
+        policy: Policy,
+        approvals: Approvals,
+        fetch: () -> String?,
+        raw: ByteArray,
+        eventLog: String?,
+        reportData: ByteArray,
+        collateral: Collateral,
+        nowSecs: Long,
+    ) {
+        fun judge() = check(
+            Policy(approvals.apply(policy.measurements), policy.acceptedTcb), raw, eventLog, reportData, collateral, nowSecs,
+        )
+        approvals.refresh(unknown = false, fetch)
+        try {
+            judge()
+        } catch (e: TdxException) {
+            if (!approvals.refresh(unknown = true, fetch)) throw e
+            judge()
+        }
     }
 
     /** Steps 4 to 6 on a verified report. */
