@@ -17,7 +17,7 @@ import java.util.concurrent.ExecutorService
 import kotlin.math.roundToInt
 
 /**
- * Settings → Voice isolation: record a voice sample, then turn on "Only
+ * Settings → Your voice: record a voice sample, then turn on "Only
  * transcribe my voice". The switch stays disabled until the server offers
  * voice isolation and either already holds this keyboard's sample or a good
  * one has just been recorded.
