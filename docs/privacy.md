@@ -120,7 +120,7 @@ When the service offers an end-to-end encrypted session (from 0.9.0; see
 key included, are sealed on the phone for the service's enclave: whoever
 carries or terminates the connection sees only ciphertext and the size and
 timing of requests. Before it sends anything the phone checks the service's
-Intel TDX proof (0.39.0) against the published server builds. A service that proves itself only with a test attestation is not
+Intel TDX proof (0.39.0) against the published and the signed, approved server builds (0.49.0). A service that proves itself only with a test attestation is not
 sent anything, not even the key, unless you turn on **Trust a test
 server** (off by default); then it is shown as **encrypted, not
 attested**. A service
@@ -220,9 +220,15 @@ Every turn also carries the phone's language and region (`locale`, such as
 `en-US`), so replies and search results fit where you are; it has no switch,
 and says less than the time zone already sent.
 
-**GitHub** hears from the app only for updates: one request to
+**GitHub** hears from the app for updates: one request to
 `api.github.com` per check, and the download when you press Install. See
-[Updates](./updates.md#what-github-sees).
+[Updates](./updates.md#what-github-sees). From 0.49.0 it also hears from the
+app when it checks a hosted agent's TDX proof: one request to
+`raw.githubusercontent.com` for the public, signed list of approved server
+builds, at most twice a day unless the server runs a build the app doesn't
+know. It carries only a `User-Agent` with the app's name, and nothing about
+you or your account. See [protocol.md](./protocol.md#sealed-transport),
+"Signed approvals".
 
 **Hugging Face** hears from the app only when it downloads a model: when you
 press **Download** on the Where dictation runs page or for the reply voice, turn on
@@ -396,7 +402,7 @@ See [Synced words](./synced-words.md).
 | Permission | Why |
 |---|---|
 | `RECORD_AUDIO` | To record a dictation, or a recording for notes |
-| `INTERNET` | To reach your server (or your account's), a hosted agent, Intel to check its hardware proof, GitHub for updates and Hugging Face for model downloads. Android has no narrower permission |
+| `INTERNET` | To reach your server (or your account's), a hosted agent, Intel to check its hardware proof, GitHub for updates and the approved server builds, and Hugging Face for model downloads. Android has no narrower permission |
 | `SYSTEM_ALERT_WINDOW` ("Display over other apps") | Only for the floating reply bubble. Not granted until you turn that on and allow it on Android's own screen; without it replies show in the keyboard's panel |
 | `REQUEST_INSTALL_PACKAGES` | To hand a downloaded, verified update to Android, which asks you before installing it |
 | `VIBRATE` | The keys' touch feedback, which is a stronger click than Android's own key tap (see [The Typing Keyboard](./typing.md#touch-feedback)). Granted at install, with no prompt |
@@ -432,7 +438,8 @@ phone (see [Talking to the agent](./agent.md#putting-answers-in-your-text)).
 
 - **Read the code.** Network access is in two classes in `core`:
   `ServerClient.kt` (your server, a hosted agent you entered, the
-  account server you sign in to, and Intel for a TDX proof's collateral; a
+  account server you sign in to, and for a TDX proof Intel's collateral and
+  the signed list of approved builds on GitHub; a
   hosted agent's sealed session, `SealedSession.kt`, posts through it too)
   and `UpdateCheck.kt` (GitHub, for updates), and one more for model
   downloads, `ModelDownload.kt` (Hugging Face, only on Download).

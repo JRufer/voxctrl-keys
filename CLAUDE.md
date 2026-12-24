@@ -21,7 +21,8 @@ Rules that are easy to break:
   (`HostedAgent`, docs/protocol.md "Hosted agents") and to the account server
   the user signs in to (docs/protocol.md "Accounts"), and to Intel's PCS for
   the public collateral that checks a hosted agent's TDX quote
-  (docs/protocol.md "Hardware attestation"); `UpdateCheck` (GitHub)
+  (docs/protocol.md "Hardware attestation") and to GitHub for the signed list
+  of approved server builds (docs/protocol.md "Signed approvals"); `UpdateCheck` (GitHub)
   and `ModelDownload` (Hugging Face, on-device models, docs/on-device.md) are
   the only others. No analytics, no logging of audio or text. Multi-user server logic
   (accounts, plans, metering) never goes in this public repository: it

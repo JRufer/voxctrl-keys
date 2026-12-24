@@ -41,6 +41,7 @@ voxctrl-keys/
 │       ├── HostedPrompt.kt     # What a hosted agent is told: the desktop app's instructions, word for word
 │       ├── AgentMemory.kt      # The agent's memory file as the service answers it; the body of a save
 │       ├── AgentSoul.kt        # The agent's soul.md as the service answers it; the length it counts; the body of a save
+│       ├── Approvals.kt        # Signed public list of server builds approved after this app was released
 │       ├── SealedSession.kt    # A hosted agent's end-to-end encrypted session: handshake, sealed requests and events
 │       ├── SetupLink.kt        # voxkeys://setup#vxsetup_…: a hosted agent (and server) in one link, read and checked
 │       ├── DictationPlace.kt   # Where dictation runs, when it is ready, and what the server's one box means

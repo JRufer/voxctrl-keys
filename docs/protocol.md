@@ -905,8 +905,8 @@ desktop app's `voxagent_client::tdx`). A TDX quote is trusted when:
 3. The TD is not a debug TD, cannot be migrated and sets SEPT_VE_DISABLE.
 4. MRTD and RTMR0-2 (and RTMR3 when given) match an entry of
    `core/src/main/resources/voxagent/measurements.json`, the list published
-   with the app (a copy of the `voxagent-client` crate's). The server never
-   supplies the list.
+   with the app (a copy of the `voxagent-client` crate's), or of the signed
+   list below. The server never supplies either.
 5. When that entry has a `compose_hash` (dstack, Phala Cloud): the event log
    replays to the quote's RTMR3, each digest recomputed from the event's name
    and payload, and the `compose-hash` event logged before `system-ready` is
@@ -915,6 +915,36 @@ desktop app's `voxagent_client::tdx`). A TDX quote is trusted when:
 
 The session is then marked attested. Only version 4 quotes (TDX 1.0 report
 bodies) are read.
+
+**Signed approvals** (0.49.0, `core/Approvals.kt`, the same rules as the
+desktop app's `voxagent_client::approvals`). Builds newer than the app are
+approved in one public file,
+`https://raw.githubusercontent.com/JRufer/voxagent-client/main/approvals/current.txt`,
+so a server update needs no new VoxCtrl Keys:
+
+- The file is JSON followed by an SSH signature (`ssh-keygen -Y sign`,
+  namespace `voxagent-approvals`, SHA-512) over its exact text. The JSON:
+  `{"version": 1, "serial", "issued", "expires", "builds": [...],
+  "withdrawn": [...]}`. `builds` are entries as in `measurements.json`, each
+  with a `compose_hash`; `withdrawn` are compose hashes.
+- It counts only when signed by a key in
+  `core/src/main/resources/voxagent/approval_keys.txt` (a copy of the crate's):
+  `ssh-ed25519`, or `sk-ssh-ed25519@openssh.com` (a security key) with its
+  touch flag set. With no key in that file nothing is fetched or approved.
+- It approves its builds until `expires`, at most 120 days after `issued`.
+- A withdrawn build is refused, also when it is in the app, and also after the
+  list has expired.
+- The newest list is kept in the app's private files (`voxagent-approvals.txt`)
+  and only replaced by one with a higher `serial`. One issued more than a day
+  in the future is ignored.
+- It is fetched during a hardware check: when the last one is over 12 hours
+  old (after a failure, an hour later), and at once when a quote fails, at most
+  every 30 seconds; the quote is then checked again. Without an answer within a
+  few seconds, the builds in the app and the kept list decide.
+
+The file must stay at that address: apps already installed look only there.
+How a list is made and signed:
+[voxagent-client, approvals](https://github.com/JRufer/voxagent-client/tree/main/approvals).
 
 Device keys and wrapped
 content keys (`wrapped_keys_api`): the formats are implemented and pass the
@@ -1091,13 +1121,15 @@ Deliberate, and the reason for each:
 
 ## Not the server: GitHub
 
-The updater ([Updates](./updates.md)) is the one thing that contacts anything
-else, and only when asked to:
+The updater ([Updates](./updates.md)) contacts GitHub only when asked to. The
+hardware check of a hosted agent also fetches one public file from it
+("Signed approvals" above):
 
 | Request | When | Sends |
 |---|---|---|
 | `GET https://api.github.com/repos/JRufer/voxctrl-keys/releases/latest` | "Check for updates", or once a day with automatic checks on | `User-Agent: VoxCtrlKeys/<version>` |
 | The release's `.apk` and `.apk.sha256` from `https://github.com/JRufer/voxctrl-keys/…`, following GitHub's redirect to its file store | "Install" | The same |
+| `GET https://raw.githubusercontent.com/JRufer/voxagent-client/main/approvals/current.txt` | Checking a hosted agent's hardware proof, at most twice a day unless it runs an unknown build | `User-Agent: voxctrl-keys` |
 
-It relies on `tag_name`, `draft`, `prerelease`, `body`, `html_url` and each
+The updater relies on `tag_name`, `draft`, `prerelease`, `body`, `html_url` and each
 asset's `name`, `size` and `browser_download_url`.
