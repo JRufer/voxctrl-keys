@@ -54,13 +54,17 @@ tap, the green waveform while it listens, and the agent's panel above it.
   conversation stays on the server, and the keyboard or the desktop app can
   carry it on.
 
-If the server is not set up, the microphone is not allowed, or the server has
-no agent, the sheet says which.
+Your voice is turned into words where your dictation is (Settings → **Where
+dictation runs**): on this phone, or by your server. Before 0.49.1 the sheet
+always used the server.
+
+If dictation is not set up, the microphone is not allowed, or there is no
+agent, the sheet says which.
 
 ## What it needs
 
-- A VoxCtrl server with an agent set up, as for
-  [Talking to the agent](./agent.md).
+- An agent, as for [Talking to the agent](./agent.md).
+- Dictation set up: a model on this phone, or a VoxCtrl server.
 - The microphone permission, which the keyboard already asks for. The sheet
   cannot ask for it itself; it tells you to open the app.
 
@@ -89,7 +93,7 @@ Android's standard assistant hooks, in `AssistantService.kt` and
 |---|---|
 | `AssistantService` | A `VoiceInteractionService`: what makes the app selectable. It does nothing itself |
 | `AssistantSessionService` | Makes one `AssistantSession` each time the assistant is called up |
-| `AssistantSession` | The sheet: records, sends the recording to the server for the words, and gives them to an `AgentConversation` with `"source": "assistant"` |
+| `AssistantSession` | The sheet: records, gets the words from the phone's model or the server (`ModelStore.forDictation`), and gives them to an `AgentConversation` with `"source": "assistant"` |
 | `AssistantMicService` | A foreground service of type microphone, run only while the sheet listens, so Android gives the sheet real sound (see [The microphone](#the-microphone)) |
 | `AssistantRecognitionService` | Android only lists an assistant that names a speech recognition service. This one tells any other app that asks that it has none: recognition here is the sheet's own |
 
@@ -101,4 +105,4 @@ The sheet uses the same `Recorder`, `ServerClient`, `KeyboardBar` (the
 voice bar, through `assistantBar`), `AgentPanel` and `ReplyPlayer` as the
 keyboard, and the same rules: the microphone is open only
 while the sheet shows it is listening, recordings are held in memory, and
-they go to your server and nowhere else.
+they stay on the phone or go to your server, and nowhere else.
