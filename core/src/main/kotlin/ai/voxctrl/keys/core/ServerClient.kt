@@ -1465,6 +1465,41 @@ class ServerClient(
         }
 
         override fun tdxCollateral(quote: ByteArray): Tdx.Collateral = intelCollateral(quote)
+
+        override fun approvedBuilds(): String? = approvedBuildsList()
+    }
+
+    /**
+     * The signed list of approved server builds ([Approvals.URL], docs/protocol.md
+     * "Signed approvals"): a public file on GitHub, asked for without any key
+     * or account detail. Null when it can't be had soon; the check goes on
+     * with what is known.
+     */
+    private fun approvedBuildsList(): String? {
+        val connection = URI(Approvals.URL).toURL().openConnection() as HttpURLConnection
+        return try {
+            connection.connectTimeout = APPROVALS_TIMEOUT_MS
+            connection.readTimeout = APPROVALS_TIMEOUT_MS
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            connection.setRequestProperty("User-Agent", USER_AGENT)
+            if (connection.responseCode != 200) return null
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(8 * 1024)
+            connection.inputStream.use { input ->
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > Approvals.MAX_BYTES) return null
+                }
+            }
+            String(out.toByteArray(), Charsets.UTF_8)
+        } catch (_: IOException) {
+            null
+        } finally {
+            connection.disconnect()
+        }
     }
 
     /**
@@ -1807,6 +1842,9 @@ class ServerClient(
 
         /** Intel's collateral is kept at most this long in memory. */
         private const val COLLATERAL_KEEP_MS = 6 * 60 * 60 * 1000L
+
+        /** For [Approvals]: a check waits this long at most for GitHub to connect, and to answer. */
+        private const val APPROVALS_TIMEOUT_MS = 4_000
 
         private const val INTEL_MAX_BYTES = 2 * 1024 * 1024
 

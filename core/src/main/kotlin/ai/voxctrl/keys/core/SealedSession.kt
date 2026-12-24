@@ -21,6 +21,9 @@ interface SealedHttp {
     fun tdxCollateral(quote: ByteArray): Tdx.Collateral =
         throw SealedException("This connection cannot check hardware attestation.")
 
+    /** The signed list of approved builds ([Approvals]), from GitHub by [ServerClient]; null without an answer. */
+    fun approvedBuilds(): String? = null
+
     class Reply(val status: Int, val contentType: String?, val body: String) {
         val isStream: Boolean get() = status == 200 && contentType?.startsWith("text/event-stream") == true
     }
@@ -50,7 +53,7 @@ class InnerResponse(val status: Int, val body: String)
  * Quotes: a production service sends an Intel TDX quote, checked in full
  * before the key is sent ([Tdx]: Intel's signatures with collateral from
  * Intel's PCS, an up-to-date platform, an image on the list published with
- * this app and, on dstack, its compose hash). [attested] is then true.
+ * this app or approved since ([Approvals]) and, on dstack, its compose hash). [attested] is then true.
  * The development `test` quote proves the session is bound to the enclave key
  * the service sent, not what hardware runs it: anyone between the phone and
  * the service could make one. So it is refused unless the user turned on
@@ -66,6 +69,8 @@ class SealedSession(
     private val trustTestQuote: Boolean = false,
     /** How TDX quotes are judged: the published images, an up-to-date platform. */
     private val tdxPolicy: Tdx.Policy = Tdx.Policy(),
+    /** The signed approvals to trust beside them; null trusts only the published images. */
+    private val approvals: Approvals? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val random: SecureRandom = SecureRandom(),
 ) {
@@ -332,12 +337,18 @@ class SealedSession(
     ) {
         if (kind == TDX_QUOTE) {
             try {
-                Tdx.check(tdxPolicy, raw, eventLog, reportData, http.tdxCollateral(raw), clock() / 1000)
+                val collateral = http.tdxCollateral(raw)
+                val now = clock() / 1000
+                if (approvals == null) {
+                    Tdx.check(tdxPolicy, raw, eventLog, reportData, collateral, now)
+                } else {
+                    Tdx.check(tdxPolicy, approvals, http::approvedBuilds, raw, eventLog, reportData, collateral, now)
+                }
             } catch (e: TdxException) {
                 throw ServerException(
                     Failure.INCOMPATIBLE,
                     "This agent's hardware attestation did not check out: ${e.message}. Nothing was sent. " +
-                        "If the service was just updated, update VoxCtrl Keys.",
+                        "If the service was just updated, try again in a few minutes, then update VoxCtrl Keys.",
                 )
             }
             return
@@ -426,6 +437,7 @@ class SealedSessions {
         accessToken: String?,
         trustTestQuote: Boolean = false,
         device: DeviceKey? = null,
+        approvals: Approvals? = null,
     ): SealedSession {
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest((accessToken ?: "").toByteArray())
         val id = endpoint + "\n" + digest.joinToString("") { "%02x".format(it) } + "\n" + trustTestQuote +
@@ -433,7 +445,7 @@ class SealedSessions {
         session?.takeIf { service == id }?.let { return it }
         session?.forgetKeys()
         service = id
-        return SealedSession(accessToken ?: "", trustTestQuote = trustTestQuote).also {
+        return SealedSession(accessToken ?: "", trustTestQuote = trustTestQuote, approvals = approvals).also {
             it.device = device
             session = it
         }
