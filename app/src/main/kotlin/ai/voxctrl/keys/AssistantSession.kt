@@ -25,8 +25,8 @@ import java.util.concurrent.Executors
  * only the pill: see [assistantBar].
  *
  * As everywhere in this app, the microphone is open only while the sheet
- * shows that it is listening, the recording lives in memory, and it goes to
- * the user's own server and nowhere else.
+ * shows that it is listening, and the recording lives in memory. It is turned
+ * into text where dictation is: on this phone, or by the user's own server.
  */
 class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     private val prefs = Prefs(context)
@@ -71,7 +71,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         bar?.agentPanel?.render(conversation.ui)
         ready()
         when {
-            !prefs.agentConfig().configured -> say(R.string.assistant_needs_server)
+            ModelStore.forDictation(context, prefs) == null && !prefs.agentConfig().configured -> say(R.string.assistant_needs_server)
             context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
                 say(R.string.assistant_needs_mic)
             else -> checkAgentThenListen()
@@ -216,7 +216,8 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
             return
         }
         val session = generation
-        val wav = recording.snapshotWav()
+        val onPhone = ModelStore.forDictation(context, prefs)
+        val pcm = recording.snapshotPcm()
         val client = ServerClient(prefs.agentConfig(), readTimeoutMs = ServerClient.DICTATION_READ_TIMEOUT_MS)
         val prompt = prefs.vocabulary
         val language = prefs.language
@@ -224,15 +225,20 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         bar?.show(BarState.Finishing)
         network.execute {
             val text: String? = try {
-                client.transcribe(wav, prompt, language)
-            } catch (_: Exception) {
+                if (onPhone != null) {
+                    val file = ModelStore.file(context, onPhone)
+                    LocalEngine.transcribeWith(onPhone, file, prefs.localThreads, Wav.toFloats(pcm), language)
+                } else {
+                    client.transcribe(Wav.encode(pcm), prompt, language)
+                }
+            } catch (_: Throwable) {
                 null
             }
             main.post {
                 busy = false
                 if (session != generation) return@post
                 when {
-                    text == null -> say(R.string.cant_reach_server)
+                    text == null -> say(if (onPhone != null) R.string.local_failed else R.string.cant_reach_server)
                     text.isEmpty() -> {
                         conversation.resumeReplyWindow()
                         ready(context.getString(R.string.nothing_heard))

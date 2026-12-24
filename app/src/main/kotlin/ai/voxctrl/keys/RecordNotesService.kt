@@ -2,7 +2,6 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.Failure
 import ai.voxctrl.keys.core.LocalModel
-import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.NoteCutter
 import ai.voxctrl.keys.core.RecognitionPrompt
 import ai.voxctrl.keys.core.RecordedNote
@@ -317,8 +316,7 @@ class RecordNotesService : Service() {
             /** Null when dictation is not set up. */
             fun of(context: Context): Ear? {
                 val prefs = Prefs(context)
-                val model = LocalModels.find(prefs.localModel)
-                    ?.takeIf { prefs.onDevice && LocalEngine.supported && ModelStore.ready(context, it) }
+                val model = ModelStore.forDictation(context, prefs)
                 return if (model != null || prefs.serverConfig().configured) Ear(context.applicationContext, model) else null
             }
         }

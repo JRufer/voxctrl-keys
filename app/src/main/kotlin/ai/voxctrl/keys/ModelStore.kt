@@ -1,6 +1,7 @@
 package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.LocalModel
+import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.ModelDownload
 import ai.voxctrl.keys.core.ModelFile
 import ai.voxctrl.keys.core.ModelPack
@@ -53,6 +54,10 @@ object ModelStore {
     private fun whole(context: Context, file: ModelFile) = file(context, file).length() == file.bytes
 
     fun ready(context: Context, model: ModelPack): Boolean = model.files.all { whole(context, it) }
+
+    /** The model that turns speech into text on this phone, or null when the server does it. */
+    fun forDictation(context: Context, prefs: Prefs): LocalModel? =
+        LocalModels.find(prefs.localModel)?.takeIf { prefs.onDevice && LocalEngine.supported && ready(context, it) }
 
     /** Bytes of [model] on the phone: whole files and parts. */
     private fun have(context: Context, model: ModelPack): Long =
