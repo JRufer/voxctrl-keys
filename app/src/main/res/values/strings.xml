@@ -452,7 +452,7 @@
     <string name="page_account">Account</string>
     <string name="page_place">Where dictation runs</string>
     <string name="page_dictation">Dictation</string>
-    <string name="page_voice">Voice</string>
+    <string name="page_voice">Your voice</string>
     <string name="page_keyboard">Keyboard</string>
     <string name="page_agent">Vox AI Agent</string>
     <string name="page_reply_voice">Reply voice</string>

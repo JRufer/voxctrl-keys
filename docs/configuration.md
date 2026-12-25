@@ -21,7 +21,7 @@ The app opens on **home**:
 | Connection | **Account** | [Account](#account): sign in to a VoxCtrl account for hosted speech and agent |
 | Connection | **Where dictation runs** | [Where dictation runs](#where-dictation-runs): this phone, your own server, or Vox Services |
 | Dictation and typing | **Dictation** | [Dictation](#dictation): live text, hands-free, language, names and jargon |
-| Dictation and typing | **Voice** | [Voice isolation](#voice-isolation): only your voice is transcribed, and the sample it learns from |
+| Dictation and typing | **Your voice** | [Voice isolation](#voice-isolation): only your voice is transcribed, and the sample it learns from |
 | Dictation and typing | **Keyboard** | Microphone position, typing keyboard hand, key click |
 | Agent | **Vox AI Agent** | [Vox AI Agent](#vox-ai-agent), and rows to the pages under it |
 | Agent | **Phone assistant** | [Phone assistant](#phone-assistant) |

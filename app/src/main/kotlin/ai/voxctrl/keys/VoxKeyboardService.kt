@@ -1138,11 +1138,7 @@ class VoxKeyboardService : InputMethodService() {
     // ── On this phone ─────────────────────────────────────────────────────────
 
     /** The model to transcribe with on the phone, or null to use the server. */
-    private fun localModel(): LocalModel? {
-        if (!prefs.onDevice) return null
-        val model = LocalModels.find(prefs.localModel) ?: return null
-        return model.takeIf { LocalEngine.supported && ModelStore.ready(this, it) }
-    }
+    private fun localModel(): LocalModel? = ModelStore.forDictation(this, prefs)
 
     private fun preload(model: LocalModel) {
         if (LocalEngine.current == model) return
