@@ -1,6 +1,7 @@
 package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.AccountVoices
+import ai.voxctrl.keys.core.NeuTts
 import ai.voxctrl.keys.core.PhoneEngine
 import ai.voxctrl.keys.core.Phonon
 import ai.voxctrl.keys.core.PocketTts
@@ -8,6 +9,7 @@ import ai.voxctrl.keys.core.ReplyVoice
 import ai.voxctrl.keys.core.Wav
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
@@ -40,6 +42,11 @@ import kotlin.math.roundToInt
  * the user's own from the same Record or Choose file buttons, on the phone
  * ([PhoneVoice.makeOwnVoice]), signed in or not. Its voices are this phone's
  * only.
+ *
+ * NeuTTS, experimental, does the same in seven languages, but needs the
+ * words said in the recording: speech recognition fills them in, the user
+ * checks them, and **Make the voice** makes it ([NeuVoice]). Its licence is
+ * shown, and agreed to, before it can be picked.
  */
 class PhoneVoiceSection(
     private val activity: Activity,
@@ -65,6 +72,12 @@ class PhoneVoiceSection(
     private val record: Button = activity.findViewById(R.id.btn_record_own_voice)
     private val pickFile: Button = activity.findViewById(R.id.btn_own_voice_file)
     private val recordProgress: ProgressBar = activity.findViewById(R.id.own_voice_progress)
+    private val languageRow: View = activity.findViewById(R.id.own_voice_language_row)
+    private val language: Spinner = activity.findViewById(R.id.spinner_own_voice_language)
+    private val wordsCard: View = activity.findViewById(R.id.own_voice_words)
+    private val words: EditText = activity.findViewById(R.id.edit_own_voice_words)
+    private val wordsState: TextView = activity.findViewById(R.id.own_voice_words_state)
+    private val makeButton: Button = activity.findViewById(R.id.btn_make_own_voice)
     private val serverViews = listOf(
         activity.findViewById<View>(R.id.server_voice_heading),
         activity.findViewById<View>(R.id.server_voice_card),
@@ -77,6 +90,10 @@ class PhoneVoiceSection(
     private var own: AccountVoices? = null
     private var ownHere: List<PhoneVoice.OwnVoice> = emptyList()
     private var shown = 0
+
+    /** NeuTTS: the recording waiting for its words to be checked. */
+    private var sample: FloatArray? = null
+    private val languages = NeuTts.LANGUAGES.keys.toList()
     private var busy = false
     private var recorder: Recorder? = null
     private var testing = false
@@ -98,6 +115,11 @@ class PhoneVoiceSection(
     )
 
     private val pocket: Boolean get() = prefs.phoneEngine == PhoneEngine.POCKET
+    private val neu: Boolean get() = prefs.phoneEngine == PhoneEngine.NEUTTS
+
+    /** Voices of the user's own are made on this phone, not by the account. */
+    private val madeHere: Boolean get() = pocket || neu
+    private val engines = PhoneEngine.entries.filter { it != PhoneEngine.NEUTTS || NeuVoice.supported }
 
     private fun model() = PhoneVoice.model(prefs.phoneEngine)
 
@@ -109,27 +131,33 @@ class PhoneVoiceSection(
             if (on && PhoneVoice.supported) ModelStore.download(activity, model())
             render()
         }
-        val engines = listOf(PhoneEngine.PHONON, PhoneEngine.POCKET)
         engine.adapter = ArrayAdapter(
             activity,
             android.R.layout.simple_spinner_item,
-            listOf(activity.getString(R.string.phone_engine_phonon), activity.getString(R.string.phone_engine_pocket)),
+            engines.map {
+                activity.getString(
+                    when (it) {
+                        PhoneEngine.PHONON -> R.string.phone_engine_phonon
+                        PhoneEngine.POCKET -> R.string.phone_engine_pocket
+                        PhoneEngine.NEUTTS -> R.string.phone_engine_neutts
+                    },
+                )
+            },
         ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         engine.setSelection(engines.indexOf(prefs.phoneEngine))
         engine.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
                 val picked = engines[index]
                 if (picked == prefs.phoneEngine) return
-                prefs.phoneEngine = picked
-                // One model in memory at a time: the next sentence loads the new one.
-                network.execute { PhoneVoice.release() }
-                if (PhoneVoice.supported && (prefs.signedIn || prefs.phoneVoice)) ModelStore.download(activity, model())
-                result.text = ""
-                fill()
+                if (picked == PhoneEngine.NEUTTS && prefs.neuTerms != NeuTts.TERMS) askTerms() else pickEngine(picked)
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
+        language.adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, languages.map { NeuTts.LANGUAGES.getValue(it) })
+            .apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        language.setSelection(languages.indexOf(NeuTts.language(prefs.language)))
+        makeButton.setOnClickListener { makeWithWords() }
         modelButton.setOnClickListener {
             when (ModelStore.state(activity, model())) {
                 is ModelStore.State.Downloading -> ModelStore.cancel(model())
@@ -157,6 +185,30 @@ class PhoneVoiceSection(
             engine.isEnabled = false
         }
         fill()
+    }
+
+    private fun pickEngine(picked: PhoneEngine, download: Boolean = prefs.signedIn || prefs.phoneVoice) {
+        prefs.phoneEngine = picked
+        sample = null
+        // One model in memory at a time: the next sentence loads the new one.
+        network.execute { PhoneVoice.release() }
+        if (PhoneVoice.supported && download) ModelStore.download(activity, model())
+        result.text = ""
+        fill()
+    }
+
+    /** NeuTTS's own licence, in full, before it can be picked or downloaded. */
+    private fun askTerms() {
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.neutts_terms_title)
+            .setMessage(activity.getString(R.string.neutts_terms_intro) + "\n\n" + NeuVoice.licence(activity))
+            .setPositiveButton(R.string.neutts_terms_agree) { _, _ ->
+                prefs.neuTerms = NeuTts.TERMS
+                pickEngine(PhoneEngine.NEUTTS, download = true)
+            }
+            .setNegativeButton(android.R.string.cancel) { dialog, _ -> dialog.cancel() }
+            .setOnCancelListener { engine.setSelection(engines.indexOf(prefs.phoneEngine)) }
+            .show()
     }
 
     /** Called when the page is shown, and after signing in or out. */
@@ -188,23 +240,31 @@ class PhoneVoiceSection(
 
     /**
      * The picker's entries. Phonon: the model's own, the account's voices,
-     * then the catalog. Pocket TTS: the voices made on this phone, then
-     * Kyutai's.
+     * then the catalog. Pocket TTS and NeuTTS: the voices made on this
+     * phone, then the model's.
      */
     private fun fill() {
         note.set(
             activity.getString(R.string.phone_voice_note_short),
-            if (pocket) activity.getString(R.string.phone_voice_note_pocket, PocketTts.sizeLabel) else activity.getString(R.string.phone_voice_note, Phonon.sizeLabel),
+            when (prefs.phoneEngine) {
+                PhoneEngine.PHONON -> activity.getString(R.string.phone_voice_note, Phonon.sizeLabel)
+                PhoneEngine.POCKET -> activity.getString(R.string.phone_voice_note_pocket, PocketTts.sizeLabel)
+                PhoneEngine.NEUTTS -> activity.getString(R.string.phone_voice_note_neutts, NeuTts.sizeLabel)
+            },
         )
         ownNote.set(
-            activity.getString(if (pocket) R.string.own_voice_note_pocket_short else R.string.own_voice_note_short),
-            activity.getString(if (pocket) R.string.own_voice_note_pocket else R.string.own_voice_note),
+            activity.getString(if (neu) R.string.own_voice_note_neutts_short else if (pocket) R.string.own_voice_note_pocket_short else R.string.own_voice_note_short),
+            activity.getString(if (neu) R.string.own_voice_note_neutts else if (pocket) R.string.own_voice_note_pocket else R.string.own_voice_note),
         )
         val list = mutableListOf<Choice>()
-        if (pocket) {
-            ownHere = PhoneVoice.ownVoices(activity)
+        if (madeHere) {
+            ownHere = if (neu) NeuVoice.ownVoices(activity) else PhoneVoice.ownVoices(activity)
             ownHere.forEach { list += Choice(activity.getString(R.string.phone_voice_own, it.name), it.setting) }
-            PocketTts.VOICES.forEach { list += Choice("${it.name} (${it.gender})", it.name) }
+            if (neu) {
+                NeuTts.VOICES.forEach { list += Choice("${it.name} (${NeuTts.LANGUAGES[it.language]}, ${it.gender})", it.name) }
+            } else {
+                PocketTts.VOICES.forEach { list += Choice("${it.name} (${it.gender})", it.name) }
+            }
         } else {
             list += Choice(activity.getString(R.string.phone_voice_default), "")
             if (prefs.signedIn) own?.voices?.forEach { list += Choice(activity.getString(R.string.phone_voice_own, it.name), it.setting) }
@@ -214,8 +274,9 @@ class PhoneVoiceSection(
         picker.adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, list.map { it.label }).apply {
             setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         }
-        val now = current().ifEmpty { if (pocket) PocketTts.DEFAULT_VOICE.name else "" }
-        shown = list.indexOfFirst { it.setting.equals(now, ignoreCase = true) }.coerceAtLeast(0)
+        val fallback = if (neu) NeuTts.DEFAULT_VOICE.name else if (pocket) PocketTts.DEFAULT_VOICE.name else ""
+        fun at(setting: String) = list.indexOfFirst { it.setting.equals(setting, ignoreCase = true) }
+        shown = at(current().ifEmpty { fallback }).takeIf { it >= 0 } ?: at(fallback).coerceAtLeast(0)
         picker.setSelection(shown)
         render()
     }
@@ -231,6 +292,7 @@ class PhoneVoiceSection(
             !supported -> activity.getString(R.string.phone_voice_unsupported)
             inUse && !ready -> activity.getString(R.string.phone_voice_status_waiting)
             inUse && pocket -> activity.getString(R.string.phone_voice_status_pocket)
+            inUse && neu -> activity.getString(R.string.phone_voice_status_neutts)
             signedIn -> activity.getString(R.string.phone_voice_status_account)
             prefs.phoneVoice -> activity.getString(R.string.phone_voice_status_on)
             else -> activity.getString(R.string.phone_voice_status_off)
@@ -267,20 +329,45 @@ class PhoneVoiceSection(
         test.isEnabled = testing || (supported && ready && !busy && recorder == null)
         test.setText(if (testing) R.string.voice_stop else R.string.reply_voice_test)
         val selected = choices.getOrNull(picker.selectedItemPosition)
-        val removable = if (pocket) PocketTts.ownVoiceId(selected?.setting) != null else signedIn && Phonon.ownVoiceId(selected?.setting) != null
+        val removable = if (madeHere) PocketTts.ownVoiceId(selected?.setting) != null else signedIn && Phonon.ownVoiceId(selected?.setting) != null
         removeOwn.visibility = if (removable) View.VISIBLE else View.GONE
         removeOwn.isEnabled = !busy
-        val offered = if (pocket) supported && PocketTts.cloningAllowed(signedIn, prefs.accountInfo?.subscriber == true) else signedIn && supported && own?.cloning == true
-        // Pocket TTS makes the voice with the model, so it has to be here first.
-        val canMake = offered && (!pocket || ready)
+        val offered = if (madeHere) supported && PocketTts.cloningAllowed(signedIn, prefs.accountInfo?.subscriber == true) else signedIn && supported && own?.cloning == true
+        // The voice is made with the model, so it has to be here first.
+        val canMake = offered && (!madeHere || ready)
         ownCard.visibility = if (offered) View.VISIBLE else View.GONE
         record.isEnabled = canMake && !busy
         pickFile.isEnabled = canMake && !busy && recorder == null
         ownName.isEnabled = !busy && recorder == null
+        languageRow.visibility = if (neu) View.VISIBLE else View.GONE
+        language.isEnabled = !busy && recorder == null && sample == null
+        wordsCard.visibility = if (neu && sample != null) View.VISIBLE else View.GONE
+        words.isEnabled = !busy
+        makeButton.isEnabled = !busy && recorder == null
+        if (neu) renderEncoder()
         record.setText(if (recorder != null) R.string.voice_stop else R.string.reply_voice_record)
         recordProgress.visibility = if (recorder != null) View.VISIBLE else View.GONE
         // Signed in, the server's voices are never used for replies.
         serverViews.forEach { it.visibility = if (signedIn && supported) View.GONE else View.VISIBLE }
+    }
+
+    /** NeuTTS's voice maker is a second download, shown in [result] while it runs. */
+    private var encoderAsked = false
+
+    private fun renderEncoder() {
+        if (!encoderAsked) return
+        when (val state = ModelStore.state(activity, NeuTts.ENCODER_PACK)) {
+            is ModelStore.State.Downloading -> result.text = activity.getString(R.string.own_voice_encoder_progress, size(state.done), size(state.total))
+            is ModelStore.State.Failed -> {
+                encoderAsked = false
+                result.text = activity.getString(R.string.own_voice_encoder_failed, state.message)
+            }
+            ModelStore.State.Ready -> {
+                encoderAsked = false
+                result.setText(R.string.model_ready)
+            }
+            else -> encoderAsked = false
+        }
     }
 
     private fun startTest() {
@@ -293,8 +380,8 @@ class PhoneVoiceSection(
 
     private fun pick(index: Int) {
         val choice = choices.getOrNull(index) ?: return
-        if (pocket) {
-            prefs.pocketVoiceName = choice.setting
+        if (madeHere) {
+            savePick(choice.setting)
             return
         }
         if (!prefs.signedIn) {
@@ -312,12 +399,17 @@ class PhoneVoiceSection(
         }
     }
 
+    /** Keeps the voice picked for Pocket TTS or NeuTTS, on this phone. */
+    private fun savePick(setting: String) {
+        if (neu) prefs.neuVoiceName = setting else prefs.pocketVoiceName = setting
+    }
+
     private fun removeSelected() {
-        if (pocket) {
+        if (madeHere) {
             val setting = choices.getOrNull(picker.selectedItemPosition)?.setting
             val id = PocketTts.ownVoiceId(setting) ?: return
-            PhoneVoice.deleteOwnVoice(activity, id)
-            if (prefs.pocketVoiceName == setting) prefs.pocketVoiceName = ""
+            if (neu) NeuVoice.deleteOwnVoice(activity, id) else PhoneVoice.deleteOwnVoice(activity, id)
+            if (current() == setting) savePick("")
             result.text = ""
             fill()
             return
@@ -340,8 +432,14 @@ class PhoneVoiceSection(
             result.setText(R.string.own_voice_needs_consent)
             return null
         }
-        if (!pocket && own?.full == true) {
+        if (!madeHere && own?.full == true) {
             result.setText(R.string.own_voice_full)
+            return null
+        }
+        if (neu && !ModelStore.ready(activity, NeuTts.ENCODER_PACK)) {
+            result.text = activity.getString(R.string.own_voice_encoder_needed, NeuTts.encoderSizeLabel)
+            encoderAsked = true
+            ModelStore.download(activity, NeuTts.ENCODER_PACK)
             return null
         }
         val name = AccountVoices.cleanName(ownName.text.toString())
@@ -355,7 +453,8 @@ class PhoneVoiceSection(
             return
         }
         ready() ?: return
-        val total = ReplyVoice.RECORD_SECONDS * Wav.SAMPLE_RATE
+        sample = null
+        val total = (if (neu) NeuTts.MAX_SECONDS else ReplyVoice.RECORD_SECONDS) * Wav.SAMPLE_RATE
         recordProgress.max = total
         val rec = Recorder(
             onChunk = { samples, _, _ ->
@@ -443,6 +542,7 @@ class PhoneVoiceSection(
     }
 
     private fun make(name: String, recording: ByteArray) {
+        if (neu) return writeWords(recording)
         if (pocket) return makeHere(name, recording)
         busy = true
         result.setText(R.string.own_voice_making)
@@ -470,6 +570,64 @@ class PhoneVoiceSection(
                     prefs.pocketVoiceName = it.setting
                     consent.isChecked = false
                     result.text = activity.getString(R.string.own_voice_made, name)
+                }
+                made.onFailure { result.text = activity.getString(R.string.own_voice_cant_make, it.message ?: it.javaClass.simpleName) }
+                fill()
+            }
+        }
+    }
+
+    /** NeuTTS, first step: keep the recording and let speech recognition fill in its words. */
+    private fun writeWords(recording: ByteArray) {
+        busy = true
+        sample = null
+        result.setText(R.string.own_voice_transcribing)
+        val spoken = languages[language.selectedItemPosition]
+        val app = activity.applicationContext
+        render()
+        network.execute {
+            val heard = runCatching { NeuVoice.sample(recording) }
+            val text = heard.getOrNull()?.let { runCatching { NeuVoice.transcribe(app, prefs, it, spoken) }.getOrNull() }.orEmpty()
+            activity.runOnUiThread {
+                if (activity.isDestroyed) return@runOnUiThread
+                busy = false
+                heard.onSuccess {
+                    // Unless another model was picked meanwhile.
+                    if (neu) sample = it
+                    words.setText(text)
+                    result.text = ""
+                    wordsState.setText(if (text.isEmpty()) R.string.own_voice_type_words else R.string.own_voice_check_words)
+                }
+                heard.onFailure { result.text = activity.getString(R.string.own_voice_cant_make, it.message ?: it.javaClass.simpleName) }
+                render()
+            }
+        }
+    }
+
+    /** NeuTTS, second step: the words are checked. */
+    private fun makeWithWords() {
+        val pcm = sample ?: return
+        val name = ready() ?: return
+        val said = NeuTts.cleanLine(words.text.toString())
+        if (said.isEmpty()) {
+            wordsState.setText(R.string.own_voice_needs_words)
+            return
+        }
+        busy = true
+        result.setText(R.string.own_voice_making_here)
+        val info = NeuTts.OwnInfo(name, languages[language.selectedItemPosition], said)
+        val app = activity.applicationContext
+        render()
+        network.execute {
+            val made = runCatching { NeuVoice.makeOwnVoice(app, info, pcm) }
+            activity.runOnUiThread {
+                if (activity.isDestroyed) return@runOnUiThread
+                busy = false
+                made.onSuccess {
+                    prefs.neuVoiceName = it.voice.setting
+                    consent.isChecked = false
+                    sample = null
+                    result.text = activity.getString(if (it.doubtful) R.string.own_voice_doubtful else R.string.own_voice_made, name)
                 }
                 made.onFailure { result.text = activity.getString(R.string.own_voice_cant_make, it.message ?: it.javaClass.simpleName) }
                 fill()

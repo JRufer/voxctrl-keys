@@ -2,6 +2,7 @@ package ai.voxctrl.keys
 
 import ai.voxctrl.keys.core.ModelDownload
 import ai.voxctrl.keys.core.ModelPack
+import ai.voxctrl.keys.core.NeuTts
 import ai.voxctrl.keys.core.PhoneEngine
 import ai.voxctrl.keys.core.Phonon
 import ai.voxctrl.keys.core.PocketTts
@@ -28,6 +29,9 @@ import kotlin.concurrent.withLock
  * 236 MB, [PocketTts.MODEL]), the same library loading another checkpoint:
  * it speaks in Kyutai's voices or in voices of the user's own, made on the
  * phone from a sample ([makeOwnVoice]) and never uploaded.
+ *
+ * NeuTTS, the experimental third choice, is a library of its own
+ * ([NeuVoice]); speech is passed on to it from here.
  *
  * One model is kept loaded once used, and one sentence is spoken at a time.
  */
@@ -60,7 +64,11 @@ object PhoneVoice {
     }
 
     /** The download for [engine]. */
-    fun model(engine: PhoneEngine): ModelPack = if (engine == PhoneEngine.POCKET) PocketTts.MODEL else Phonon.MODEL
+    fun model(engine: PhoneEngine): ModelPack = when (engine) {
+        PhoneEngine.PHONON -> Phonon.MODEL
+        PhoneEngine.POCKET -> PocketTts.MODEL
+        PhoneEngine.NEUTTS -> NeuTts.MODEL
+    }
 
     fun modelReady(context: Context, engine: PhoneEngine): Boolean = ModelStore.ready(context, model(engine))
 
@@ -72,11 +80,12 @@ object PhoneVoice {
 
     /**
      * The voice replies are spoken in. With Phonon: the account's when
-     * signed in, else the phone's own pick. With Pocket TTS: always this
-     * phone's pick, as its voices exist only here.
+     * signed in, else the phone's own pick. With Pocket TTS or NeuTTS: always
+     * this phone's pick, as their voices exist only here.
      */
     fun setting(prefs: Prefs): String = when {
         prefs.phoneEngine == PhoneEngine.POCKET -> prefs.pocketVoiceName
+        prefs.phoneEngine == PhoneEngine.NEUTTS -> prefs.neuVoiceName
         prefs.signedIn -> prefs.accountInfo?.replyVoice.orEmpty()
         else -> prefs.phoneVoiceName
     }
@@ -134,7 +143,11 @@ object PhoneVoice {
      * Blocks: call it off the main thread.
      */
     fun speak(context: Context, prefs: Prefs, setting: String, text: String, onPcm: (FloatArray) -> Boolean): Boolean =
-        if (prefs.phoneEngine == PhoneEngine.POCKET) speakPocket(context, setting, text, onPcm) else speakPhonon(context, prefs, setting, text, onPcm)
+        when (prefs.phoneEngine) {
+            PhoneEngine.PHONON -> speakPhonon(context, prefs, setting, text, onPcm)
+            PhoneEngine.POCKET -> speakPocket(context, setting, text, onPcm)
+            PhoneEngine.NEUTTS -> NeuVoice.speak(context, setting, text, onPcm)
+        }
 
     private fun speakPhonon(context: Context, prefs: Prefs, setting: String, text: String, onPcm: (FloatArray) -> Boolean): Boolean {
         val choice = Phonon.choice(setting)
@@ -201,7 +214,7 @@ object PhoneVoice {
 
     private fun ownName(context: Context, id: String) = File(ModelStore.root(context), PocketTts.ownNamePath(id))
 
-    /** A voice made on this phone: [setting] is what [Prefs.pocketVoiceName] saves. */
+    /** A voice made on this phone: [setting] is what [Prefs.pocketVoiceName] or [Prefs.neuVoiceName] saves. */
     data class OwnVoice(val id: String, val name: String) {
         val setting: String get() = PocketTts.ownSetting(id)
     }
@@ -269,7 +282,10 @@ object PhoneVoice {
     }
 
     /** Frees the model (Settings deleted it, or memory is wanted back). */
-    fun release() = lock.withLock { releaseLocked() }
+    fun release() {
+        lock.withLock { releaseLocked() }
+        NeuVoice.release()
+    }
 
     private fun releaseLocked() {
         if (handle != 0L) PhononNative.nFree(handle)

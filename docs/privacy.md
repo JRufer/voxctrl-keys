@@ -233,8 +233,8 @@ you or your account. See [protocol.md](./protocol.md#sealed-transport),
 **Hugging Face** hears from the app only when it downloads a model: when you
 press **Download** on the Where dictation runs page or for the reply voice, turn on
 **Speak replies on this phone**, sign in to an account (which speaks replies
-on the phone), pick Pocket TTS as the voice model, or a reply first uses a
-catalog voice (256 to 660 KB). Each file is
+on the phone), pick Pocket TTS or NeuTTS as the voice model, make a first voice
+with NeuTTS, or a reply first uses a catalog voice (256 to 660 KB). Each file is
 one request to `huggingface.co`, redirected
 to its file storage (`*.hf.co`), carrying only a `User-Agent` with the app's
 name and version. Redirects anywhere else, or over plain HTTP, are refused.
@@ -282,6 +282,14 @@ your own is made on the phone instead: the recording or chosen file is not
 sent anywhere, signed in or not. The first 10 seconds of it are kept on the
 phone (`models/pocket-tts-en/own/`, not backed up) to speak in that voice,
 until you remove the voice.
+
+With **NeuTTS**, a voice of your own is made on the phone too, from the
+recording and the words said in it. The words are filled in by your dictation
+engine: with dictation on this phone nothing leaves it, and with a speech
+server the recording (at most 10 seconds) is sent **there**, once, like any
+dictation. The voice and the words are kept on the phone
+(`models/neutts-mini-1/own/`, not backed up) until you remove it; the recording
+is not kept. The NeuTTS runtime's usage reports are compiled out.
 
 Signed in, agent replies are spoken **on the phone** (docs/on-device.md,
 "Reply voice on this phone"): the text of a reply is not sent anywhere to be

@@ -124,6 +124,16 @@ echo "::group::Pocket TTS results"
 adb exec-out run-as "$app" cat files/screenshots/pocket-results.txt || true
 echo "::endgroup::"
 
+# NeuTTS: its library, and when the model's copy can be downloaded, a voice
+# made from a sample and speech (NeuVoiceRun).
+neutts=$(adb shell am instrument -w -e class "$app.NeuVoiceRun" "$app.test/androidx.test.runner.AndroidJUnitRunner")
+echo "$neutts"
+neutts_ok=true
+grep -q "^OK (" <<<"$neutts" || neutts_ok=false
+echo "::group::NeuTTS results"
+adb exec-out run-as "$app" cat files/screenshots/neutts-results.txt || true
+echo "::endgroup::"
+
 # The settings screen at the Galaxy Z Fold's two screen sizes, light and dark:
 # the cover screen (1080x2520, about 411 dp wide) and the unfolded inner
 # screen (1968x2184, about 750 dp wide: home and the open page side by side).
@@ -187,7 +197,7 @@ adb shell cmd uimode night no
 
 pull_screenshots
 
-if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ] || [ "$assistant_ok" != true ] || [ "$models_ok" != true ] || [ "$voice_ok" != true ] || [ "$pocket_ok" != true ]; then
+if ! grep -q "^OK (" <<<"$result" || [ "$settings_ok" != true ] || [ "$assistant_ok" != true ] || [ "$models_ok" != true ] || [ "$voice_ok" != true ] || [ "$pocket_ok" != true ] || [ "$neutts_ok" != true ]; then
   echo "Some screenshots failed; see above." >&2
   exit 1
 fi
