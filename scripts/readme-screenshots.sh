@@ -5,7 +5,8 @@
 #   ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 #
 # ONLY=assistant takes just the phone-assistant sheet (AssistantScreenshots),
-# a few minutes instead of most of an hour.
+# a few minutes instead of most of an hour. ONLY=neutts takes no screenshots
+# and runs just NeuVoiceRun.
 set -euo pipefail
 
 out="${1:-build/screenshots}"
@@ -78,6 +79,26 @@ all_assistants() {
   assistant assistant-unfolded-dark 1968x2184 yes
 }
 
+# NeuTTS: its library, and when the model's copy can be downloaded, a voice
+# made from a sample and speech (NeuVoiceRun).
+neutts_ok=true
+neutts_run() {
+  local r
+  r=$(adb shell am instrument -w -e class "$app.NeuVoiceRun" "$app.test/androidx.test.runner.AndroidJUnitRunner")
+  echo "$r"
+  grep -q "^OK (" <<<"$r" || neutts_ok=false
+  echo "::group::NeuTTS results"
+  adb exec-out run-as "$app" cat files/screenshots/neutts-results.txt || true
+  echo "::endgroup::"
+}
+
+if [ "${ONLY:-}" = neutts ]; then
+  neutts_run
+  adb exec-out run-as "$app" cat files/screenshots/neutts-results.txt > "$out/neutts-results.txt"
+  [ "$neutts_ok" = true ] || { echo "NeuTTS did not work as expected; see above." >&2; exit 1; }
+  exit 0
+fi
+
 if [ "${ONLY:-}" = assistant ]; then
   all_assistants
   adb shell wm size reset
@@ -124,15 +145,7 @@ echo "::group::Pocket TTS results"
 adb exec-out run-as "$app" cat files/screenshots/pocket-results.txt || true
 echo "::endgroup::"
 
-# NeuTTS: its library, and when the model's copy can be downloaded, a voice
-# made from a sample and speech (NeuVoiceRun).
-neutts=$(adb shell am instrument -w -e class "$app.NeuVoiceRun" "$app.test/androidx.test.runner.AndroidJUnitRunner")
-echo "$neutts"
-neutts_ok=true
-grep -q "^OK (" <<<"$neutts" || neutts_ok=false
-echo "::group::NeuTTS results"
-adb exec-out run-as "$app" cat files/screenshots/neutts-results.txt || true
-echo "::endgroup::"
+neutts_run
 
 # The settings screen at the Galaxy Z Fold's two screen sizes, light and dark:
 # the cover screen (1080x2520, about 411 dp wide) and the unfolded inner

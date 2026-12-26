@@ -35,8 +35,10 @@ class NeuVoiceRun {
     fun theLibraryLoadsAndTheModelSpeaks() {
         results.writeText("")
         if (!NeuVoice.supported) {
-            // An emulator whose CPU has no AVX2: nothing here can run.
-            say("NOT RUN: this emulator can't run NeuTTS")
+            // An emulator whose CPU hides AVX2 can't run it; with the CPU it needs, the library must load.
+            val cpu = LocalEngine.cpuHas("avx2", "fma", "f16c") || LocalEngine.cpuHas("asimddp", "fphp")
+            say(if (cpu) "The library did not load" else "NOT RUN: this emulator's CPU has no AVX2")
+            assertFalse("The library did not load", cpu)
             return
         }
         assertFalse("The runtime can send usage reports", NeuTtsNative.nReports())
