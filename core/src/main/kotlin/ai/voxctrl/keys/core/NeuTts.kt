@@ -11,8 +11,8 @@ package ai.voxctrl.keys.core
  * their agreement before a download, which an app can't answer for them. The
  * NeuTTS Open License lets anyone pass the files on with the licence, so
  * they come from this project's copy ([MODEL_REPO], made by
- * scripts/mirror-neutts.sh), and the app shows the licence and asks for
- * agreement itself before the first download ([TERMS]).
+ * scripts/mirror-neutts.sh), and the settings say what it does not allow
+ * and show it in full.
  */
 object NeuTts {
     const val MODEL_REPO = "JRufer/neutts-mini-1"
@@ -21,9 +21,6 @@ object NeuTts {
     const val DIR = "neutts-mini-1"
     const val SAMPLE_RATE = 24_000
     const val LICENSE = "NeuTTS Open License 1.1"
-
-    /** The licence version the user agreed to is saved; a new one here asks again. */
-    const val TERMS = "1.1"
 
     /** Fetched from `main`; the SHA-256, from Neuphonic's SHA256SUMS, holds the copy to their files. */
     data class File(val name: String, override val bytes: Long, override val sha256: String) : ModelFile {

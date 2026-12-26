@@ -643,11 +643,6 @@ class Prefs(context: Context) {
         get() = prefs.getString(NEU_VOICE_NAME, "").orEmpty()
         set(value) = prefs.edit().putString(NEU_VOICE_NAME, value).apply()
 
-    /** The version of the NeuTTS licence the user agreed to in Settings, or "" ([ai.voxctrl.keys.core.NeuTts.TERMS]). */
-    var neuTerms: String
-        get() = prefs.getString(NEU_TERMS, "").orEmpty()
-        set(value) = prefs.edit().putString(NEU_TERMS, value).apply()
-
     /** Show replies in a floating bubble over other apps instead of a panel in the keyboard. */
     var replyBubble: Boolean
         get() = prefs.getBoolean(REPLY_BUBBLE, false)
@@ -856,7 +851,6 @@ class Prefs(context: Context) {
         private const val PHONE_ENGINE = "phone_engine"
         private const val POCKET_VOICE_NAME = "pocket_voice_name"
         private const val NEU_VOICE_NAME = "neutts_voice_name"
-        private const val NEU_TERMS = "neutts_terms"
         private const val ASSISTANT = "assistant_enabled"
         private const val AUTO_UPDATE = "update_check_automatically"
         private const val LAST_UPDATE_CHECK = "update_last_check"

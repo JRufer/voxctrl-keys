@@ -30,6 +30,17 @@
             android:layout_height="wrap_content"
             android:minHeight="48dp" />
         <ai.voxctrl.keys.HelpText android:id="@+id/phone_voice_note" style="@style/SettingsBody" />
+        <LinearLayout
+            android:id="@+id/neutts_license_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <TextView style="@style/SettingsBody" android:text="@string/neutts_license_note" />
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_neutts_license" style="@style/SettingsButton" android:text="@string/neutts_license_view" />
+            </ai.voxctrl.keys.ButtonRow>
+        </LinearLayout>
         <TextView android:id="@+id/phone_model_state" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
         <ProgressBar
             android:id="@+id/phone_model_progress"

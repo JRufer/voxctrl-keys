@@ -278,10 +278,10 @@ dictionary) are left out of the build.
   [NeuTTS Open License 1.1](https://huggingface.co/neuphonic/neutts-mini-1/blob/main/LICENSE)
   allows passing the files on with the licence, so the app downloads them from
   this project's public copy, `JRufer/neutts-mini-1`, made once with
-  `scripts/mirror-neutts.sh`. Picking NeuTTS first shows the licence in full
-  (`assets/neutts/LICENSE.txt`) with **Agree and download**; Cancel goes back
-  to the model in use. The version agreed to is kept (`Prefs.neuTerms`); a new
-  `NeuTts.TERMS` asks again. Commercial use by an organization with a yearly
+  `scripts/mirror-neutts.sh`. While NeuTTS is picked, a line under
+  the voice model gives its one condition, and **View license** shows the full
+  text (`assets/neutts/LICENSE.txt`). The licence asks that each recipient gets
+  a copy, not that they press agree, so the app does not ask. Commercial use by an organization with a yearly
   revenue of US$1 million or more is not covered. That limit is on NeuTTS, its
   code included, and not on the rest of this app, which is MIT.
 - **The files.** `NeuTts.MODEL` (core), 128 MB: `neutts-backbone-q8_0.gguf` and

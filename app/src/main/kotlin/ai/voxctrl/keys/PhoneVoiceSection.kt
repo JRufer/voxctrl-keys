@@ -45,8 +45,9 @@ import kotlin.math.roundToInt
  *
  * NeuTTS, experimental, does the same in seven languages, but needs the
  * words said in the recording: speech recognition fills them in, the user
- * checks them, and **Make the voice** makes it ([NeuVoice]). Its licence is
- * shown, and agreed to, before it can be picked.
+ * checks them, and **Make the voice** makes it ([NeuVoice]). A line under
+ * the voice model says what its licence does not allow, with the full text a
+ * tap away.
  */
 class PhoneVoiceSection(
     private val activity: Activity,
@@ -56,6 +57,7 @@ class PhoneVoiceSection(
     private val status: TextView = activity.findViewById(R.id.phone_voice_status)
     private val switch: Switch = activity.findViewById(R.id.switch_phone_voice)
     private val note: HelpText = activity.findViewById(R.id.phone_voice_note)
+    private val licenceRow: View = activity.findViewById(R.id.neutts_license_row)
     private val modelState: TextView = activity.findViewById(R.id.phone_model_state)
     private val modelProgress: ProgressBar = activity.findViewById(R.id.phone_model_progress)
     private val modelButton: Button = activity.findViewById(R.id.btn_phone_model)
@@ -149,7 +151,7 @@ class PhoneVoiceSection(
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, index: Int, id: Long) {
                 val picked = engines[index]
                 if (picked == prefs.phoneEngine) return
-                if (picked == PhoneEngine.NEUTTS && prefs.neuTerms != NeuTts.TERMS) askTerms() else pickEngine(picked)
+                pickEngine(picked)
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
@@ -158,6 +160,7 @@ class PhoneVoiceSection(
             .apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         language.setSelection(languages.indexOf(NeuTts.language(prefs.language)))
         makeButton.setOnClickListener { makeWithWords() }
+        activity.findViewById<Button>(R.id.btn_neutts_license).setOnClickListener { showLicence() }
         modelButton.setOnClickListener {
             when (ModelStore.state(activity, model())) {
                 is ModelStore.State.Downloading -> ModelStore.cancel(model())
@@ -187,27 +190,22 @@ class PhoneVoiceSection(
         fill()
     }
 
-    private fun pickEngine(picked: PhoneEngine, download: Boolean = prefs.signedIn || prefs.phoneVoice) {
+    private fun pickEngine(picked: PhoneEngine) {
         prefs.phoneEngine = picked
         sample = null
         // One model in memory at a time: the next sentence loads the new one.
         network.execute { PhoneVoice.release() }
-        if (PhoneVoice.supported && download) ModelStore.download(activity, model())
+        if (PhoneVoice.supported && (prefs.signedIn || prefs.phoneVoice)) ModelStore.download(activity, model())
         result.text = ""
         fill()
     }
 
-    /** NeuTTS's own licence, in full, before it can be picked or downloaded. */
-    private fun askTerms() {
+    /** NeuTTS's own licence, in full: its users are bound by it. */
+    private fun showLicence() {
         AlertDialog.Builder(activity)
-            .setTitle(R.string.neutts_terms_title)
-            .setMessage(activity.getString(R.string.neutts_terms_intro) + "\n\n" + NeuVoice.licence(activity))
-            .setPositiveButton(R.string.neutts_terms_agree) { _, _ ->
-                prefs.neuTerms = NeuTts.TERMS
-                pickEngine(PhoneEngine.NEUTTS, download = true)
-            }
-            .setNegativeButton(android.R.string.cancel) { dialog, _ -> dialog.cancel() }
-            .setOnCancelListener { engine.setSelection(engines.indexOf(prefs.phoneEngine)) }
+            .setTitle(R.string.neutts_license_title)
+            .setMessage(NeuVoice.licence(activity))
+            .setPositiveButton(android.R.string.ok, null)
             .show()
     }
 
@@ -339,6 +337,7 @@ class PhoneVoiceSection(
         record.isEnabled = canMake && !busy
         pickFile.isEnabled = canMake && !busy && recorder == null
         ownName.isEnabled = !busy && recorder == null
+        licenceRow.visibility = if (neu) View.VISIBLE else View.GONE
         languageRow.visibility = if (neu) View.VISIBLE else View.GONE
         language.isEnabled = !busy && recorder == null && sample == null
         wordsCard.visibility = if (neu && sample != null) View.VISIBLE else View.GONE

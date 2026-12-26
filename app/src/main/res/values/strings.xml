@@ -80,9 +80,9 @@
     <string name="phone_engine_neutts">NeuTTS (experimental: 7 languages, makes your own voice)</string>
     <string name="phone_voice_note_neutts">Replies are made into speech here with Neuphonic\'s NeuTTS Mini 1 (NeuTTS Open License 1.1), so no reply audio is sent over the network. A voice speaks best in its own language. It needs a one-time download of about %1$s. NeuTTS Mini 1 by Neuphonic (neuphonic.com).</string>
     <string name="phone_voice_status_neutts">Replies are spoken on this phone with NeuTTS, in the voice picked here.</string>
-    <string name="neutts_terms_title">NeuTTS license</string>
-    <string name="neutts_terms_intro">NeuTTS Mini 1 is made by Neuphonic and has its own license. In short: it is free to use, except for commercial use by an organization with a yearly revenue of $1 million or more, which needs a license from Neuphonic. Only copy a voice with the speaker\'s permission.\n\nIt is downloaded from VoxCtrl\'s copy on Hugging Face. No account is needed, and nothing about you is sent to Neuphonic.\n\nThe full license:</string>
-    <string name="neutts_terms_agree">Agree and download</string>
+    <string name="neutts_license_note">NeuTTS Mini 1 by Neuphonic. Free to use, except commercially by organizations with $1 million or more in yearly revenue.</string>
+    <string name="neutts_license_view">View license</string>
+    <string name="neutts_license_title">NeuTTS license</string>
     <string name="own_voice_note_neutts">Make a voice of your own: record or choose 5 to 10 seconds of one person speaking clearly, with no music (a longer recording is cut at a pause). The words said in it are filled in for you by your dictation engine: check them, since they have to match. If dictation runs on a server, the recording is sent there for this, like any dictation. The voice is made on this phone and the recording is not kept.</string>
     <string name="own_voice_note_neutts_short">Record 5 to 10 seconds of one person speaking, with no music, then check the words.</string>
     <string name="own_voice_language">Language spoken in the recording</string>
