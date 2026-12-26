@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'Only these screenshots ("assistant" for the phone-assistant sheet); empty for all'
+        description: 'Only these screenshots ("assistant" for the phone-assistant sheet, "neutts" for the NeuTTS voice test); empty for all'
         required: false
         default: ''
   pull_request:
@@ -40,6 +40,12 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
+
+      # NeuTTS's ICU, built from source once per ABI (native/voxneutts/build.sh).
+      - uses: actions/cache@v4
+        with:
+          path: app/build/voxneutts/icu/*-trimmed
+          key: voxneutts-icu-${{ runner.environment }}-${{ hashFiles('native/voxneutts/build.sh') }}
 
       # The Rust JNI libraries and the on-device engine's C++ are compiled for
       # two ABIs on every run, which was most of the build's time (Phonon
@@ -78,6 +84,9 @@ jobs:
           ram-size: 4096M
           disk-size: 6000M
           disable-animations: true
+          # The action's own options, and the runner's CPU as it is: NeuTTS
+          # needs AVX2 on x86-64, which the emulator's default CPU hides.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -qemu -cpu host
           script: ONLY="${{ github.event.inputs.only }}" scripts/readme-screenshots.sh build/screenshots
 
       - name: Upload the screenshots

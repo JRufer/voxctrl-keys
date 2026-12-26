@@ -178,6 +178,9 @@ enum class PhoneEngine(val setting: String) {
 
     /** Kyutai's Pocket TTS: larger, and makes voices of the user's own on the phone. */
     POCKET("pocket"),
+
+    /** Neuphonic's NeuTTS Mini 1, experimental: seven languages, and voices of the user's own from a sample and its words. */
+    NEUTTS("neutts"),
     ;
 
     companion object {

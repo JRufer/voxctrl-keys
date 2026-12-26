@@ -261,6 +261,60 @@ loading the model and making a voice took 8.6 s; a sentence spoke at 0.8x to
 load plus re-making the kept voice took 11 s before its first words. Not yet
 run on a phone.
 
+## NeuTTS (experimental)
+
+From 0.50.0, **Voice model** also offers Neuphonic's
+[NeuTTS Mini 1](https://huggingface.co/neuphonic/neutts-mini-1) (37M
+parameters), to compare with the other two. Phonon stays the default. It
+speaks seven languages here (English, French, German, Spanish, Portuguese,
+Italian, Korean) in 17 built-in voices, and makes voices of the user's own on
+the phone. Chinese (14 MB of data in the APK) and Japanese (a 107 MB
+dictionary) are left out of the build.
+
+- **The licence, and why no Hugging Face account is needed.** Neuphonic's
+  repository is gated: each person agrees to the terms with an account of
+  their own, which an app can't do for them, and an app must not carry
+  someone else's token. The
+  [NeuTTS Open License 1.1](https://huggingface.co/neuphonic/neutts-mini-1/blob/main/LICENSE)
+  allows passing the files on with the licence, so the app downloads them from
+  this project's public copy, `JRufer/neutts-mini-1`, made once with
+  `scripts/mirror-neutts.sh`. While NeuTTS is picked, a line under
+  the voice model gives its one condition, and **View license** shows the full
+  text (`assets/neutts/LICENSE.txt`). The licence asks that each recipient gets
+  a copy, not that they press agree, so the app does not ask. Commercial use by an organization with a yearly
+  revenue of US$1 million or more is not covered. That limit is on NeuTTS, its
+  code included, and not on the rest of this app, which is MIT.
+- **The files.** `NeuTts.MODEL` (core), 128 MB: `neutts-backbone-q8_0.gguf` and
+  `neutts-decoder-q8_0.gguf` into `models/neutts-mini-1/`, and
+  `neutts-voice-encoder-q8_0.gguf` (49 MB of it), which makes voices: in the
+  same download, so that cloning works as soon as it is done. All are pinned to the SHA-256 in Neuphonic's `SHA256SUMS`.
+  The built-in voices (90 KB each) and word lists are in the APK and copied
+  beside the model once per app version, as the runtime reads files.
+- **Your own voice.** Pick the language spoken, tick the consent box, then
+  **Record** (10 seconds) or **Choose a file**. A longer recording is cut in
+  the last pause between 5 and 10 seconds (`NeuTts.sample`). NeuTTS needs
+  the exact words said, so whatever turns dictation into text now (the model
+  on this phone, else the speech server) fills them in; check them and press
+  **Make the voice**. When nothing can recognise it (no dictation set up, or an English-only
+  model and another language), type them. The new voice is picked, and **Speak
+  replies on this phone** turned on, so it is heard at once. The runtime
+  says when the words don't seem to match, and the app passes that on. Kept:
+  the voice (`own/<id>.mtv`) with its name, language and words
+  (`own/<id>.txt`), not the recording. Like Pocket TTS's, these voices are this
+  phone's only.
+- **The engine.** `native/voxneutts`: Neuphonic's C++ runtime v2.0.1 at a
+  pinned commit and a JNI layer, in one `libvoxneutts.so` that exports only the
+  JNI functions, so its ggml never meets transcribe.cpp's. Same CPU floor as
+  the other libraries; on x86-64 it needs AVX2. Two threads, as Phonon.
+- **No usage reports.** Neuphonic's runtime can send anonymous usage counts.
+  They are compiled out (`NEUTTS_TELEMETRY_DEFAULT=-1`, no address), and its
+  Android telemetry classes are not used. `NeuVoiceRun` checks it.
+- **Length.** One call makes at most 30 seconds of speech; a very long sentence
+  is spoken in pieces (`NeuTts.pieces`).
+- **Credit.** The built-in voices are made from recordings in Google's FLEURS
+  (CC BY 4.0) and Mozilla Common Voice (CC0); `assets/neutts/voices/VOICES.md`
+  names each one, and the other notices are beside it.
+
 ## What is not done
 
 - **Streaming.** Moonshine Streaming can be fed audio as it arrives

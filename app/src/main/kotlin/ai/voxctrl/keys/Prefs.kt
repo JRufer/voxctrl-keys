@@ -638,6 +638,11 @@ class Prefs(context: Context) {
         get() = prefs.getString(POCKET_VOICE_NAME, "").orEmpty()
         set(value) = prefs.edit().putString(POCKET_VOICE_NAME, value).apply()
 
+    /** The NeuTTS voice: a built-in name, or `mine:<id>` for one made on this phone ([NeuVoice]). */
+    var neuVoiceName: String
+        get() = prefs.getString(NEU_VOICE_NAME, "").orEmpty()
+        set(value) = prefs.edit().putString(NEU_VOICE_NAME, value).apply()
+
     /** Show replies in a floating bubble over other apps instead of a panel in the keyboard. */
     var replyBubble: Boolean
         get() = prefs.getBoolean(REPLY_BUBBLE, false)
@@ -845,6 +850,7 @@ class Prefs(context: Context) {
         private const val PHONE_VOICE_NAME = "phone_voice_name"
         private const val PHONE_ENGINE = "phone_engine"
         private const val POCKET_VOICE_NAME = "pocket_voice_name"
+        private const val NEU_VOICE_NAME = "neutts_voice_name"
         private const val ASSISTANT = "assistant_enabled"
         private const val AUTO_UPDATE = "update_check_automatically"
         private const val LAST_UPDATE_CHECK = "update_last_check"
