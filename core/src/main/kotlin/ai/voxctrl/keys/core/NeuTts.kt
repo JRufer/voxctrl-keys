@@ -114,27 +114,21 @@ object NeuTts {
 
     /**
      * [pcm] at [rate] Hz as a voice sample: when longer than [MAX_SECONDS],
-     * cut at the quietest moment between 5 seconds and there, so that no
-     * word is cut in half and the transcript fits what is left.
+     * cut in the last pause between 5 seconds and there, so that no word is
+     * cut in half, the transcript fits what is left, and most speech is kept.
+     * A pause is a moment about as quiet as the quietest one.
      */
     fun sample(pcm: FloatArray, rate: Int = SAMPLE_RATE): FloatArray {
         val max = MAX_SECONDS * rate
         if (pcm.size <= max) return pcm
         val window = rate / 5
         val step = rate / 50
-        var best = max - window
-        var quietest = Double.MAX_VALUE
-        var at = 5 * rate
-        while (at + window <= max) {
-            var energy = 0.0
-            for (i in at until at + window) energy += pcm[i] * pcm[i].toDouble()
-            if (energy <= quietest) { // of equals the last, which keeps more speech
-                quietest = energy
-                best = at
-            }
-            at += step
-        }
-        return pcm.copyOf(best + window / 2)
+        val starts = 5 * rate..(max - window) step step
+        val energy = starts.map { at -> (at until at + window).sumOf { pcm[it] * pcm[it].toDouble() } }
+        // Within 6 dB of the quietest, or below -46 dBFS.
+        val pause = maxOf(energy.min() * 4, window * 0.005 * 0.005)
+        val at = 5 * rate + step * energy.indexOfLast { it <= pause }
+        return pcm.copyOf(at + window / 2)
     }
 
     fun longEnough(samples: Int): Boolean = samples >= MIN_SECONDS * SAMPLE_RATE

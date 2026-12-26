@@ -292,7 +292,7 @@ dictionary) are left out of the build.
   beside the model once per app version, as the runtime reads files.
 - **Your own voice.** Pick the language spoken, tick the consent box, then
   **Record** (10 seconds) or **Choose a file**. A longer recording is cut in
-  its quietest moment between 5 and 10 seconds (`NeuTts.sample`). NeuTTS needs
+  the last pause between 5 and 10 seconds (`NeuTts.sample`). NeuTTS needs
   the exact words said, so whatever turns dictation into text now (the model
   on this phone, else the speech server) fills them in; check them and press
   **Make the voice**. When nothing can recognise it (no dictation set up, or an English-only

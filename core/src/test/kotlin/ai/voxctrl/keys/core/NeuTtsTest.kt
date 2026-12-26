@@ -59,6 +59,9 @@ class NeuTtsTest {
         val speech = FloatArray(15 * rate) { if (it in 7_000 until 7_400) 0f else 0.5f }
         val cut = NeuTts.sample(speech, rate)
         assertTrue("cut at ${cut.size}", cut.size in 7_000..7_400)
+        // Of two pauses, the later, though the first is a little quieter.
+        val two = FloatArray(15 * rate) { if (it in 5_200 until 5_600) 0.01f else if (it in 8_000 until 8_400) 0.015f else 0.5f }
+        assertTrue(NeuTts.sample(two, rate).size in 8_000..8_400)
         val short = FloatArray(8 * rate) { 0.5f }
         assertTrue(short === NeuTts.sample(short, rate))
         // No pause at all: still no longer than the model takes.
