@@ -139,6 +139,8 @@ object NeuVoice {
      * Throws with a message for the user when it can't be used.
      */
     fun sample(recording: ByteArray): FloatArray {
+        // The decoder is Phonon's library, which this loads.
+        if (!PhoneVoice.supported) throw IOException("This phone can't read a voice sample")
         val pcm = NeuTts.sample(PhononNative.nDecodeVoiceSample(recording, NeuTts.SAMPLE_RATE, NeuTts.MAX_SECONDS + 5))
         if (!NeuTts.longEnough(pcm.size)) throw IOException("The recording needs at least ${NeuTts.MIN_SECONDS} seconds of speech")
         return pcm
@@ -146,12 +148,13 @@ object NeuVoice {
 
     /**
      * What is said in [sample], by whatever turns dictation into text now:
-     * the model on this phone, else the speech server. Blocks.
+     * the model on this phone, else the speech server. An English-only model
+     * is passed over for another language. Blocks.
      */
     fun transcribe(context: Context, prefs: Prefs, sample: FloatArray, language: String): String {
         // The decoder reads WAV at any rate, so it also makes the 16 kHz that recognition takes.
         val pcm = PhononNative.nDecodeVoiceSample(wav(sample), Wav.SAMPLE_RATE, NeuTts.MAX_SECONDS + 1)
-        val model = ModelStore.forDictation(context, prefs)
+        val model = ModelStore.forDictation(context, prefs)?.takeIf { language == "en" || it.languageFor(language) != null }
         val text = if (model != null) {
             LocalEngine.transcribeWith(model, ModelStore.file(context, model), prefs.localThreads, pcm, language)
         } else {
@@ -169,8 +172,8 @@ object NeuVoice {
 
     /**
      * Makes a voice from [sample] and the words said in it, on the phone.
-     * Only the voice file is kept, not the recording. Needs [NeuTts.MODEL]
-     * and [NeuTts.ENCODER_PACK]. Blocks for a few seconds.
+     * Only the voice file is kept, not the recording. Needs [NeuTts.MODEL].
+     * Blocks for a few seconds.
      */
     fun makeOwnVoice(context: Context, info: NeuTts.OwnInfo, sample: FloatArray): Made {
         val id = PocketTts.newId(System.currentTimeMillis())

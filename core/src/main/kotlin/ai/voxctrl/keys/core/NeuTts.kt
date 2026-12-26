@@ -35,16 +35,10 @@ object NeuTts {
     val DECODER = File("neutts-decoder-q8_0.gguf", 24_452_704, "3d08dd4dc9ba827b15aa14dc6e3f84bf5fee78d72f4e70ceb204090025bdc72d")
     val ENCODER = File("neutts-voice-encoder-q8_0.gguf", 49_207_712, "716fae94ff76eabd4dca162e6b07f37f4c8b020478bf67ee84dc0b7f9a7a4f08")
 
-    /** What speaking needs: 79 MB. */
+    /** Speaking and making voices, in one download: 128 MB. */
     val MODEL: ModelPack = object : ModelPack {
         override val id = DIR
-        override val files: List<ModelFile> = listOf(BACKBONE, DECODER)
-    }
-
-    /** What making a voice needs as well: 49 MB, fetched the first time one is made. */
-    val ENCODER_PACK: ModelPack = object : ModelPack {
-        override val id = "$DIR-encoder"
-        override val files: List<ModelFile> = listOf(ENCODER)
+        override val files: List<ModelFile> = listOf(BACKBONE, DECODER, ENCODER)
     }
 
     /** Languages built into the library, by code, as the settings name them. */
@@ -174,7 +168,6 @@ object NeuTts {
     const val MAX_CHARS = 280
     fun maxChars(language: String) = if (language == "ko") MAX_CHARS / 2 else MAX_CHARS
 
-    /** "79 MB". */
+    /** "128 MB". */
     val sizeLabel: String get() = "${(MODEL.totalBytes + 500_000) / 1_000_000} MB"
-    val encoderSizeLabel: String get() = "${(ENCODER_PACK.totalBytes + 500_000) / 1_000_000} MB"
 }

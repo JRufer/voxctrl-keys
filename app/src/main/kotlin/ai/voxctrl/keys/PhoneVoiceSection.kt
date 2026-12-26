@@ -344,30 +344,10 @@ class PhoneVoiceSection(
         wordsCard.visibility = if (neu && sample != null) View.VISIBLE else View.GONE
         words.isEnabled = !busy
         makeButton.isEnabled = !busy && recorder == null
-        if (neu) renderEncoder()
         record.setText(if (recorder != null) R.string.voice_stop else R.string.reply_voice_record)
         recordProgress.visibility = if (recorder != null) View.VISIBLE else View.GONE
         // Signed in, the server's voices are never used for replies.
         serverViews.forEach { it.visibility = if (signedIn && supported) View.GONE else View.VISIBLE }
-    }
-
-    /** NeuTTS's voice maker is a second download, shown in [result] while it runs. */
-    private var encoderAsked = false
-
-    private fun renderEncoder() {
-        if (!encoderAsked) return
-        when (val state = ModelStore.state(activity, NeuTts.ENCODER_PACK)) {
-            is ModelStore.State.Downloading -> result.text = activity.getString(R.string.own_voice_encoder_progress, size(state.done), size(state.total))
-            is ModelStore.State.Failed -> {
-                encoderAsked = false
-                result.text = activity.getString(R.string.own_voice_encoder_failed, state.message)
-            }
-            ModelStore.State.Ready -> {
-                encoderAsked = false
-                result.setText(R.string.model_ready)
-            }
-            else -> encoderAsked = false
-        }
     }
 
     private fun startTest() {
@@ -434,12 +414,6 @@ class PhoneVoiceSection(
         }
         if (!madeHere && own?.full == true) {
             result.setText(R.string.own_voice_full)
-            return null
-        }
-        if (neu && !ModelStore.ready(activity, NeuTts.ENCODER_PACK)) {
-            result.text = activity.getString(R.string.own_voice_encoder_needed, NeuTts.encoderSizeLabel)
-            encoderAsked = true
-            ModelStore.download(activity, NeuTts.ENCODER_PACK)
             return null
         }
         val name = AccountVoices.cleanName(ownName.text.toString())
@@ -625,6 +599,8 @@ class PhoneVoiceSection(
                 busy = false
                 made.onSuccess {
                     prefs.neuVoiceName = it.voice.setting
+                    // Making a voice is asking to hear it: with this off, the server would go on speaking.
+                    if (!prefs.signedIn) switch.isChecked = true
                     consent.isChecked = false
                     sample = null
                     result.text = activity.getString(if (it.doubtful) R.string.own_voice_doubtful else R.string.own_voice_made, name)

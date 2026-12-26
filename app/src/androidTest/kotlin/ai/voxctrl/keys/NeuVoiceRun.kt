@@ -1,8 +1,11 @@
 package ai.voxctrl.keys
 
+import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.ModelDownload
+import ai.voxctrl.keys.core.ModelPack
 import ai.voxctrl.keys.core.NeuTts
 import ai.voxctrl.keys.core.PhoneEngine
+import ai.voxctrl.keys.core.WordErrorRate
 import ai.voxctrl.keys.speech.NeuTtsNative
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,8 +23,9 @@ import kotlin.math.abs
 /**
  * NeuTTS on the emulator. What needs no model is always checked: the
  * library loads, reports no usage, says why it can't open a missing model,
- * and the licence and voices are in the APK. The rest (downloads, a voice
- * made from `jfk.wav`, speech) runs once this project's copy of the model is
+ * the licence and voices are in the APK, and a recording is cut and its words
+ * written down by dictation on the phone. The rest (the model's download, a
+ * voice made from `jfk.wav`, and speech that dictation understands) runs once this project's copy of the model is
  * public; until then `neutts-results.txt` says it did not.
  */
 @RunWith(AndroidJUnit4::class)
@@ -30,6 +34,13 @@ class NeuVoiceRun {
     private val results = File(File(context.filesDir, "screenshots").apply { mkdirs() }, "neutts-results.txt")
 
     private fun say(line: String) = results.appendText(line + "\n")
+
+    private fun fetch(model: ModelPack) {
+        for (f in model.files) {
+            val file = ModelStore.file(context, f)
+            if (file.length() != f.bytes) ModelDownload().download(f, file, { _, _ -> })
+        }
+    }
 
     @Test
     fun theLibraryLoadsAndTheModelSpeaks() {
@@ -50,6 +61,18 @@ class NeuVoiceRun {
         val bundled = context.assets.list("neutts/voices").orEmpty()
         NeuTts.VOICES.forEach { assertTrue("${it.fileName} is not in the APK", it.fileName in bundled) }
 
+        // The first half of making a voice, as the settings do it: no model of NeuTTS's needed.
+        val prefs = Prefs(context)
+        prefs.onDevice = true
+        prefs.localModel = LocalModels.MOONSHINE_SMALL.id
+        fetch(LocalModels.MOONSHINE_SMALL)
+        val sample = NeuVoice.sample(context.assets.open("jfk.wav").use { it.readBytes() })
+        val seconds = sample.size / NeuTts.SAMPLE_RATE.toDouble()
+        val said = NeuVoice.transcribe(context, prefs, sample, "en")
+        say("%.1f s sample; the words filled in: %s".format(seconds, said))
+        assertTrue("$seconds s", seconds in 5.0..NeuTts.MAX_SECONDS.toDouble())
+        assertTrue(said, said.contains("fellow Americans", ignoreCase = true))
+
         val answer = (URL(NeuTts.DECODER.url).openConnection() as HttpURLConnection).run {
             instanceFollowRedirects = false
             requestMethod = "HEAD"
@@ -59,18 +82,10 @@ class NeuVoiceRun {
             say("NOT RUN: speech and voice making; ${NeuTts.MODEL_REPO} answered $answer")
             return
         }
-        for (f in NeuTts.MODEL.files + NeuTts.ENCODER_PACK.files) {
-            val file = ModelStore.file(context, f)
-            if (file.length() != f.bytes) ModelDownload().download(f, file, { _, _ -> })
-        }
+        fetch(NeuTts.MODEL)
 
-        val prefs = Prefs(context).apply { phoneEngine = PhoneEngine.NEUTTS }
+        prefs.phoneEngine = PhoneEngine.NEUTTS
         try {
-            val sample = NeuVoice.sample(context.assets.open("jfk.wav").use { it.readBytes() })
-            val words = runCatching { NeuVoice.transcribe(context, prefs, sample, "en") }.getOrNull()
-            say("${sample.size / NeuTts.SAMPLE_RATE.toDouble()} s sample; recognised: ${words ?: "nothing set up to recognise it"}")
-            val said = words?.ifBlank { null }
-                ?: "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country."
             val t0 = SystemClock.elapsedRealtime()
             val mine = NeuVoice.makeOwnVoice(context, NeuTts.OwnInfo("Test voice", "en", said), sample)
             say("Loaded the model and made a voice in ${SystemClock.elapsedRealtime() - t0} ms; words doubted: ${mine.doubtful}")
@@ -79,20 +94,26 @@ class NeuVoiceRun {
             for ((setting, text) in listOf("Amelia" to english, mine.voice.setting to english, "Lena" to "Das Treffen beginnt morgen um halb zehn.")) {
                 val t1 = SystemClock.elapsedRealtime()
                 var first = -1L
-                var samples = 0L
+                val spoken = mutableListOf<Float>()
                 var peak = 0f
                 val whole = PhoneVoice.speak(context, prefs, setting, text) { pcm ->
                     if (first < 0) first = SystemClock.elapsedRealtime() - t1
-                    samples += pcm.size
+                    pcm.forEach { spoken += it }
                     pcm.forEach { peak = maxOf(peak, abs(it)) }
                     true
                 }
                 val took = SystemClock.elapsedRealtime() - t1
-                val seconds = samples.toDouble() / NeuTts.SAMPLE_RATE
+                val length = spoken.size.toDouble() / NeuTts.SAMPLE_RATE
                 val line = "$setting: %.2f s of audio in %d ms (%.1fx real time), first audio after %d ms, peak %.2f"
-                    .format(seconds, took, seconds * 1000 / took.coerceAtLeast(1), first, peak)
+                    .format(length, took, length * 1000 / took.coerceAtLeast(1), first, peak)
                 say(line)
-                assertTrue(line, whole && seconds in 1.0..20.0 && peak > 0.05f)
+                assertTrue(line, whole && length in 1.0..20.0 && peak > 0.05f)
+                if (setting == "Lena") continue // the dictation model here is English only
+                val heard = NeuVoice.transcribe(context, prefs, spoken.toFloatArray(), "en")
+                val wrong = WordErrorRate.of(text, heard).percent
+                say("  heard back: $heard (%.0f%% of words wrong)".format(wrong))
+                // "9:30" may come back in words: this is for speech that isn't speech.
+                assertTrue("$setting said: $heard", wrong < 35)
             }
             NeuVoice.deleteOwnVoice(context, mine.voice.id)
         } finally {

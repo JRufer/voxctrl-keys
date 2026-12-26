@@ -93,9 +93,6 @@
     <string name="own_voice_needs_words">Type the words said in the recording first.</string>
     <string name="own_voice_make">Make the voice</string>
     <string name="own_voice_doubtful">%1$s is ready and picked, but the words may not match the recording. If it sounds wrong, remove it and try again.</string>
-    <string name="own_voice_encoder_needed">Making a voice needs one more download, about %1$s. It has started: press again when it is done.</string>
-    <string name="own_voice_encoder_progress">Downloading what makes voices: %1$s of %2$s</string>
-    <string name="own_voice_encoder_failed">Couldn\'t download what makes voices: %1$s. Press again to retry.</string>
     <string name="own_voice_making_here">Making the voice on this phone…</string>
     <string name="own_voice_cant_make">Couldn\'t make the voice: %1$s</string>
     <string name="own_voice_note">Make a voice of your own: record or choose 10 to 20 seconds of one person speaking English, with no music. It is sent to your account once, made into a voice by Gradium, and not kept; the voice then speaks on this phone and your other devices.</string>

@@ -5,7 +5,6 @@ import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.ModelDownload
 import ai.voxctrl.keys.core.ModelFile
 import ai.voxctrl.keys.core.ModelPack
-import ai.voxctrl.keys.core.NeuTts
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -143,9 +142,7 @@ object ModelStore {
         failed.remove(model.id)
         worker.execute {
             if (model is LocalModel) LocalEngine.releaseIfLoaded(file(app, model)) else PhoneVoice.release()
-            // NeuTTS's voice maker is of no use without its model.
-            val files = if (model === NeuTts.MODEL) model.files + NeuTts.ENCODER_PACK.files else model.files
-            for (f in files) {
+            for (f in model.files) {
                 file(app, f).delete()
                 part(app, f).delete()
             }

@@ -284,10 +284,10 @@ dictionary) are left out of the build.
   `NeuTts.TERMS` asks again. Commercial use by an organization with a yearly
   revenue of US$1 million or more is not covered. That limit is on NeuTTS, its
   code included, and not on the rest of this app, which is MIT.
-- **The files.** `NeuTts.MODEL` (core), 79 MB: `neutts-backbone-q8_0.gguf` and
-  `neutts-decoder-q8_0.gguf` into `models/neutts-mini-1/`. Making a voice needs
-  `neutts-voice-encoder-q8_0.gguf` too, 49 MB, fetched the first time
-  (`ENCODER_PACK`). All are pinned to the SHA-256 in Neuphonic's `SHA256SUMS`.
+- **The files.** `NeuTts.MODEL` (core), 128 MB: `neutts-backbone-q8_0.gguf` and
+  `neutts-decoder-q8_0.gguf` into `models/neutts-mini-1/`, and
+  `neutts-voice-encoder-q8_0.gguf` (49 MB of it), which makes voices: in the
+  same download, so that cloning works as soon as it is done. All are pinned to the SHA-256 in Neuphonic's `SHA256SUMS`.
   The built-in voices (90 KB each) and word lists are in the APK and copied
   beside the model once per app version, as the runtime reads files.
 - **Your own voice.** Pick the language spoken, tick the consent box, then
@@ -295,7 +295,9 @@ dictionary) are left out of the build.
   its quietest moment between 5 and 10 seconds (`NeuTts.sample`). NeuTTS needs
   the exact words said, so whatever turns dictation into text now (the model
   on this phone, else the speech server) fills them in; check them and press
-  **Make the voice**. When nothing can recognise it, type them. The runtime
+  **Make the voice**. When nothing can recognise it (no dictation set up, or an English-only
+  model and another language), type them. The new voice is picked, and **Speak
+  replies on this phone** turned on, so it is heard at once. The runtime
   says when the words don't seem to match, and the app passes that on. Kept:
   the voice (`own/<id>.mtv`) with its name, language and words
   (`own/<id>.txt`), not the recording. Like Pocket TTS's, these voices are this

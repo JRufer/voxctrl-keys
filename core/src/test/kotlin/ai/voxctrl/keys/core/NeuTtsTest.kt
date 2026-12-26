@@ -10,15 +10,14 @@ import java.net.URL
 class NeuTtsTest {
     @Test
     fun theFilesArePinnedAndComeFromThisProjectsCopy() {
-        val files = NeuTts.MODEL.files + NeuTts.ENCODER_PACK.files
+        val files = NeuTts.MODEL.files
         assertEquals(3, files.size)
         files.forEach {
             assertEquals(64, it.sha256!!.length)
             assertTrue(it.url.startsWith("https://huggingface.co/JRufer/neutts-mini-1/resolve/main/neutts-"))
             assertTrue(ModelDownload.allowedHost(URL(it.url)))
         }
-        assertEquals("79 MB", NeuTts.sizeLabel)
-        assertEquals("49 MB", NeuTts.encoderSizeLabel)
+        assertEquals("128 MB", NeuTts.sizeLabel)
     }
 
     @Test

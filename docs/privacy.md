@@ -233,8 +233,8 @@ you or your account. See [protocol.md](./protocol.md#sealed-transport),
 **Hugging Face** hears from the app only when it downloads a model: when you
 press **Download** on the Where dictation runs page or for the reply voice, turn on
 **Speak replies on this phone**, sign in to an account (which speaks replies
-on the phone), pick Pocket TTS or NeuTTS as the voice model, make a first voice
-with NeuTTS, or a reply first uses a catalog voice (256 to 660 KB). Each file is
+on the phone), pick Pocket TTS or NeuTTS as the voice model, or a reply first
+uses a catalog voice (256 to 660 KB). Each file is
 one request to `huggingface.co`, redirected
 to its file storage (`*.hf.co`), carrying only a `User-Agent` with the app's
 name and version. Redirects anywhere else, or over plain HTTP, are refused.
