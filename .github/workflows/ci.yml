@@ -17,7 +17,7 @@ jobs:
     # On the local build runner when LOCAL_RUNNER is on and the run is this
     # repository's own branch (VoxCtrl's ci/local-runner/README.md);
     # otherwise, and always for a fork's pull request, on GitHub's.
-    runs-on: ${{ vars.LOCAL_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","main-local"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.LOCAL_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","main-local","host-main"]') || 'ubuntu-latest' }}
     # Long enough to wait behind a VoxCtrl build on the local runner too.
     timeout-minutes: 90
 
@@ -33,6 +33,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-disabled: ${{ runner.environment == 'self-hosted' }}
+
+      # NeuTTS's ICU, built from source once per ABI (native/voxneutts/build.sh).
+      - uses: actions/cache@v4
+        with:
+          path: app/build/voxneutts/icu/*-trimmed
+          key: voxneutts-icu-${{ runner.environment }}-${{ hashFiles('native/voxneutts/build.sh') }}
 
       # The Rust JNI libraries and the on-device engine's C++ are compiled for
       # two ABIs on every run, which was most of the build's time (Phonon
