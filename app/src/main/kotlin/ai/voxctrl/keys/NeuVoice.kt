@@ -133,6 +133,10 @@ object NeuVoice {
             .sortedBy { it.removePrefix("v").toLongOrNull() ?: 0L }
             .mapNotNull { id -> info(context, id)?.let { PhoneVoice.OwnVoice(id, it.name) } }
 
+    /** The Pocket TTS voices (their ids) that already have a NeuTTS voice made from their recording. */
+    fun madeFromPocket(context: Context): Set<String> =
+        ownVoices(context).mapNotNull { info(context, it.id)?.madeFrom?.ifEmpty { null } }.toSet()
+
     /**
      * [recording] (WAV, MP3, M4A, FLAC or Ogg) as the sample a voice is made
      * from: 24 kHz, cut in a pause when it is long ([NeuTts.sample]).
@@ -145,6 +149,10 @@ object NeuVoice {
         if (!NeuTts.longEnough(pcm.size)) throw IOException("The recording needs at least ${NeuTts.MIN_SECONDS} seconds of speech")
         return pcm
     }
+
+    /** Whether [transcribe] would send the recording to the speech server. */
+    fun transcribesOnServer(context: Context, prefs: Prefs): Boolean =
+        ModelStore.forDictation(context, prefs) == null && prefs.serverConfig().configured
 
     /**
      * What is said in [sample], by whatever turns dictation into text now:

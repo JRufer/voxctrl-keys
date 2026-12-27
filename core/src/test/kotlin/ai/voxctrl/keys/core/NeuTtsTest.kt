@@ -48,6 +48,10 @@ class NeuTtsTest {
     fun anOwnVoicesWordsAreKeptOnOneLine() {
         val info = NeuTts.OwnInfo("Me", "de", " Guten\nTag,  Welt. ")
         assertEquals(NeuTts.OwnInfo("Me", "de", "Guten Tag, Welt."), NeuTts.OwnInfo.decode(info.encode()))
+        val fromPocket = info.copy(transcript = "Hallo", madeFrom = "v1766")
+        assertEquals(fromPocket, NeuTts.OwnInfo.decode(fromPocket.encode()))
+        // Kept by 0.50.0, before voices were made from Pocket TTS recordings.
+        assertEquals("", NeuTts.OwnInfo.decode("Me\nen\nHello")!!.madeFrom)
         assertNull(NeuTts.OwnInfo.decode("Me\nxx\nHello"))
         assertNull(NeuTts.OwnInfo.decode("Me\nen\n"))
         assertNull(NeuTts.OwnInfo.decode("Me"))
@@ -64,6 +68,8 @@ class NeuTtsTest {
         assertTrue(NeuTts.sample(two, rate).size in 8_000..8_400)
         val short = FloatArray(8 * rate) { 0.5f }
         assertTrue(short === NeuTts.sample(short, rate))
+        // Exactly as long as it may be: stopped there, probably inside a word.
+        assertTrue(NeuTts.sample(speech.copyOf(NeuTts.MAX_SECONDS * rate), rate).size in 7_000..7_400)
         // No pause at all: still no longer than the model takes.
         assertTrue(NeuTts.sample(FloatArray(15 * rate) { 0.5f }, rate).size <= NeuTts.MAX_SECONDS * rate)
         assertFalse(NeuTts.longEnough(3 * 24_000 - 1))

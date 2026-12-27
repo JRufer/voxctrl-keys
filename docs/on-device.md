@@ -213,7 +213,8 @@ and never uploaded. Phonon stays the default.
 
 - **Making a voice.** The same card and buttons as the account's own voices:
   a name, the consent box, then **Record** (20 seconds) or **Choose a file**
-  (WAV, MP3, M4A, FLAC or Ogg, up to 8 MB). The sample is decoded and
+  (WAV, MP3, M4A, FLAC or Ogg, up to 32 MB: only a recording sent to the
+  account or a server is held to 8 MB). The sample is decoded and
   resampled to 24 kHz in the library (`nDecodeVoiceSample`, `ptts::audio`),
   cut to its first 10 seconds and refused under 5 (`PocketTts.MIN_SECONDS`,
   `MAX_SECONDS`), made into a voice once to check it (`nAddVoicePcm`), and
@@ -302,6 +303,14 @@ dictionary) are left out of the build.
   the voice (`own/<id>.mtv`) with its name, language and words
   (`own/<id>.txt`), not the recording. Like Pocket TTS's, these voices are this
   phone's only.
+- **Voices you already have** (0.50.1). The three models can't read each
+  other's voices. Voices made with Pocket TTS are listed as "(yours, from
+  Pocket TTS)": picking one asks, then makes a NeuTTS voice from the recording
+  Pocket TTS keeps, its words written down as above (typed by the user when
+  nothing can). The new voice remembers which it came from (`OwnInfo.madeFrom`),
+  so the list shows it once. The account's voices are Phonon files whose
+  recording was not kept, so they can't be used here; the page names them and
+  says so.
 - **The engine.** `native/voxneutts`: Neuphonic's C++ runtime v2.0.1 at a
   pinned commit and a JNI layer, in one `libvoxneutts.so` that exports only the
   JNI functions, so its ggml never meets transcribe.cpp's. Same CPU floor as

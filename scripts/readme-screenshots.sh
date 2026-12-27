@@ -84,6 +84,7 @@ all_assistants() {
 neutts_ok=true
 neutts_run() {
   local r
+  adb exec-out run-as "$app" rm -f files/screenshots/neutts-results.txt || true
   r=$(adb shell am instrument -w -e class "$app.NeuVoiceRun" "$app.test/androidx.test.runner.AndroidJUnitRunner")
   echo "$r"
   grep -q "^OK (" <<<"$r" || neutts_ok=false

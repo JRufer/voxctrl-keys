@@ -5,9 +5,23 @@ import ai.voxctrl.keys.core.ModelDownload
 import ai.voxctrl.keys.core.ModelPack
 import ai.voxctrl.keys.core.NeuTts
 import ai.voxctrl.keys.core.PhoneEngine
+import ai.voxctrl.keys.core.PocketTts
+import ai.voxctrl.keys.core.Wav
 import ai.voxctrl.keys.core.WordErrorRate
 import ai.voxctrl.keys.speech.NeuTtsNative
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.graphics.Rect
+import android.net.Uri
 import android.os.SystemClock
+import android.view.View
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.Spinner
+import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertFalse
@@ -44,7 +58,6 @@ class NeuVoiceRun {
 
     @Test
     fun theLibraryLoadsAndTheModelSpeaks() {
-        results.writeText("")
         if (!NeuVoice.supported) {
             // An emulator whose CPU hides AVX2 can't run it; with the CPU it needs, the library must load.
             val cpu = LocalEngine.cpuHas("avx2", "fma", "f16c") || LocalEngine.cpuHas("asimddp", "fphp")
@@ -120,5 +133,127 @@ class NeuVoiceRun {
             PhoneVoice.release()
             prefs.phoneEngine = PhoneEngine.PHONON
         }
+    }
+
+    /**
+     * Settings → Reply voice with NeuTTS picked, by its buttons: what is
+     * missing is said where the user is looking, a chosen WAV becomes a
+     * voice, and so does a voice saved for Pocket TTS.
+     */
+    @Test
+    fun theSettingsTakeAWavAndAVoiceSavedForPocketTts() {
+        if (!NeuVoice.supported) return
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val prefs = Prefs(context)
+        prefs.onDevice = true
+        prefs.localModel = LocalModels.MOONSHINE_SMALL.id
+        fetch(LocalModels.MOONSHINE_SMALL)
+        fetch(NeuTts.MODEL)
+        prefs.phoneEngine = PhoneEngine.NEUTTS
+        prefs.neuVoiceName = ""
+        NeuVoice.ownVoices(context).forEach { NeuVoice.deleteOwnVoice(context, it.id) }
+
+        val jfk = context.assets.open("jfk.wav").use { it.readBytes() }
+        // Over the 8 MB that a voice sent to a server may have: silence follows the speech.
+        val wav = File(context.cacheDir, "chosen.wav")
+        val pcm = ShortArray(5 * 1024 * 1024) { i -> (44 + 2 * i).let { if (it + 1 < jfk.size) ((jfk[it + 1].toInt() shl 8) or (jfk[it].toInt() and 0xff)).toShort() else 0 } }
+        wav.writeBytes(Wav.encode(pcm))
+        val pocketId = "v1"
+        val saved = File(ModelStore.root(context), PocketTts.ownSamplePath(pocketId))
+        saved.parentFile?.mkdirs()
+        saved.writeBytes(jfk)
+        File(ModelStore.root(context), PocketTts.ownNamePath(pocketId)).writeText("Saved")
+
+        // Stands in for Android's file picker, which would be another app.
+        val asked = mutableListOf<Intent>()
+        val filePicker = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action != Intent.ACTION_OPEN_DOCUMENT) return null
+                asked += intent
+                return Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(wav)))
+            }
+        }
+        instrumentation.addMonitor(filePicker)
+        try {
+            ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+                fun <T> ui(block: (SettingsActivity) -> T): T {
+                    var value: Result<T>? = null
+                    scenario.onActivity { value = runCatching { block(it) } }
+                    return value!!.getOrThrow()
+                }
+                fun waitFor(what: String, seconds: Int = 60, done: (SettingsActivity) -> Boolean) {
+                    val until = SystemClock.elapsedRealtime() + seconds * 1000
+                    while (!ui(done)) {
+                        if (SystemClock.elapsedRealtime() > until) {
+                            val said = ui { a -> listOf(R.id.phone_voice_result, R.id.own_voice_result, R.id.own_voice_words_state).map { a.findViewById<TextView>(it).text } }
+                            throw AssertionError("Timed out: $what; the page says $said")
+                        }
+                        SystemClock.sleep(200)
+                    }
+                }
+                fun labels(a: SettingsActivity) = a.findViewById<Spinner>(R.id.spinner_phone_voice).adapter.let { l -> (0 until l.count).map { l.getItem(it).toString() } }
+                fun text(a: SettingsActivity, id: Int) = a.findViewById<TextView>(id).text.toString()
+
+                ui { it.show(SettingsActivity.Page.REPLY_VOICE) }
+                waitFor("the page") { it.findViewById<View>(R.id.btn_own_voice_file).isShown && it.findViewById<View>(R.id.btn_own_voice_file).isEnabled }
+
+                // Without the consent box ticked, the reason is on the screen, next to the button.
+                ui { a ->
+                    val button = a.findViewById<Button>(R.id.btn_own_voice_file)
+                    button.requestRectangleOnScreen(Rect(0, 0, button.width, button.height), true)
+                    button.performClick()
+                }
+                SystemClock.sleep(1000)
+                ui { a ->
+                    val said = a.findViewById<TextView>(R.id.own_voice_result)
+                    assertTrue(said.text.toString(), said.text.toString() == a.getString(R.string.own_voice_needs_consent))
+                    assertTrue("The reason is off the screen", said.getGlobalVisibleRect(Rect()))
+                }
+                assertTrue(asked.isEmpty())
+
+                ui { a ->
+                    a.findViewById<CheckBox>(R.id.check_own_voice_consent).isChecked = true
+                    a.findViewById<EditText>(R.id.edit_own_voice_name).setText("Chosen")
+                    a.findViewById<Button>(R.id.btn_own_voice_file).performClick()
+                }
+                waitFor("the words of the chosen WAV") { it.findViewById<View>(R.id.own_voice_words).isShown }
+                val words = ui { text(it, R.id.edit_own_voice_words) }
+                assertTrue(words, words.contains("fellow Americans", ignoreCase = true))
+                ui { it.findViewById<Button>(R.id.btn_make_own_voice).performClick() }
+                waitFor("the voice of the chosen WAV") { a -> labels(a).any { it == a.getString(R.string.phone_voice_own, "Chosen") } }
+                say("Settings: a ${wav.length() shr 20} MB WAV became a voice; words: $words")
+
+                // The voice saved for Pocket TTS: listed, asked about, made, and then NeuTTS's own.
+                ui { a ->
+                    val at = labels(a).indexOf(a.getString(R.string.phone_voice_from_pocket, "Saved"))
+                    assertTrue("Not listed: ${labels(a)}", at >= 0)
+                    a.findViewById<Spinner>(R.id.spinner_phone_voice).setSelection(at)
+                }
+                SystemClock.sleep(1500)
+                // The dialog's own window has the focus: Make the voice is its last button.
+                press(instrumentation, context.getString(R.string.own_voice_make))
+                waitFor("the voice saved for Pocket TTS") { a -> labels(a).any { it == a.getString(R.string.phone_voice_own, "Saved") } }
+                ui { a -> assertFalse(labels(a).any { it == a.getString(R.string.phone_voice_from_pocket, "Saved") }) }
+                say("Settings: a voice saved for Pocket TTS became a NeuTTS voice; ${ui { text(it, R.id.phone_voice_result) }}")
+            }
+            assertTrue(NeuVoice.ownVoices(context).any { it.setting == prefs.neuVoiceName && it.name == "Saved" })
+        } finally {
+            instrumentation.removeMonitor(filePicker)
+            NeuVoice.ownVoices(context).forEach { NeuVoice.deleteOwnVoice(context, it.id) }
+            PhoneVoice.deleteOwnVoice(context, pocketId)
+            wav.delete()
+            PhoneVoice.release()
+            prefs.neuVoiceName = ""
+            prefs.phoneEngine = PhoneEngine.PHONON
+        }
+    }
+
+    /** Presses the button called [label] in the window in front, as a finger would. */
+    private fun press(instrumentation: Instrumentation, label: String) {
+        val button = instrumentation.uiAutomation.rootInActiveWindow
+            ?.findAccessibilityNodeInfosByText(label)
+            ?.firstOrNull { it.isClickable && it.text?.toString().equals(label, ignoreCase = true) }
+        assertTrue("No button \"$label\" in front", button != null)
+        button!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
     }
 }

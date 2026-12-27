@@ -364,7 +364,7 @@ class ReplyVoiceSection(
                 if (activity.isDestroyed) return@runOnUiThread
                 busy = false
                 when {
-                    bytes == null -> result.setText(R.string.reply_voice_too_big)
+                    bytes == null -> result.text = activity.getString(R.string.reply_voice_too_big, ReplyVoice.MAX_FILE_BYTES shr 20)
                     !ReplyVoice.isWav(bytes) -> result.setText(R.string.reply_voice_not_wav)
                     else -> return@runOnUiThread upload(voice, bytes)
                 }

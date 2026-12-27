@@ -22,6 +22,8 @@
             <Button android:id="@+id/btn_test_phone_voice" style="@style/SettingsButton" android:text="@string/reply_voice_test" />
             <Button android:id="@+id/btn_remove_own_voice" style="@style/SettingsButton" android:text="@string/reply_voice_remove" android:visibility="gone" />
         </ai.voxctrl.keys.ButtonRow>
+        <!-- Voices of the account's, which only Phonon can speak in, while another model is picked. -->
+        <TextView android:id="@+id/phone_voice_elsewhere" style="@style/SettingsBody" android:visibility="gone" />
         <TextView android:id="@+id/phone_voice_result" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
         <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_phone_engine" android:text="@string/phone_engine" />
         <Spinner
@@ -90,6 +92,7 @@
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
                 android:text="@string/own_voice_consent" />
+            <TextView android:id="@+id/own_voice_needs_model" style="@style/SettingsBody" android:text="@string/own_voice_needs_model" android:visibility="gone" />
             <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
                 <Button android:id="@+id/btn_record_own_voice" style="@style/SettingsButton" android:text="@string/reply_voice_record" />
                 <Button android:id="@+id/btn_own_voice_file" style="@style/SettingsButton" android:text="@string/reply_voice_file" />
@@ -119,6 +122,7 @@
                     <Button android:id="@+id/btn_make_own_voice" style="@style/SettingsButton" android:text="@string/own_voice_make" />
                 </ai.voxctrl.keys.ButtonRow>
             </LinearLayout>
+            <TextView android:id="@+id/own_voice_result" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
         </LinearLayout>
     </LinearLayout>
 
