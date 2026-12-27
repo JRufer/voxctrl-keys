@@ -88,16 +88,20 @@ object NeuTts {
     fun ownVoicePath(id: String) = "$DIR/own/$id.mtv"
     fun ownInfoPath(id: String) = "$DIR/own/$id.txt"
 
-    /** What has to be kept beside an own voice's file: opening it needs the words and their language. */
-    data class OwnInfo(val name: String, val language: String, val transcript: String) {
-        /** Three lines: name, language, transcript. */
-        fun encode(): String = listOf(name, language, transcript).joinToString("\n") { cleanLine(it) }
+    /**
+     * What has to be kept beside an own voice's file: opening it needs the
+     * words and their language. [madeFrom] is the id of the Pocket TTS voice
+     * whose recording it was made from, or empty.
+     */
+    data class OwnInfo(val name: String, val language: String, val transcript: String, val madeFrom: String = "") {
+        /** Three lines: name, language, transcript; a fourth for [madeFrom] when there is one. */
+        fun encode(): String = listOfNotNull(name, language, transcript, madeFrom.ifEmpty { null }).joinToString("\n") { cleanLine(it) }
 
         companion object {
             fun decode(text: String): OwnInfo? {
                 val lines = text.split("\n")
                 if (lines.size < 3 || lines[1] !in LANGUAGES || lines[2].isBlank()) return null
-                return OwnInfo(lines[0], lines[1], lines[2])
+                return OwnInfo(lines[0], lines[1], lines[2], lines.getOrNull(3).orEmpty().takeIf(PocketTts::isId).orEmpty())
             }
         }
     }
@@ -110,14 +114,15 @@ object NeuTts {
     const val MAX_SECONDS = 10
 
     /**
-     * [pcm] at [rate] Hz as a voice sample: when longer than [MAX_SECONDS],
-     * cut in the last pause between 5 seconds and there, so that no word is
+     * [pcm] at [rate] Hz as a voice sample: when it fills [MAX_SECONDS] (a
+     * recording stopped there, or a Pocket TTS sample cut there, ends in the
+     * middle of a word) or is longer, cut in the last pause between 5 seconds and there, so that no word is
      * cut in half, the transcript fits what is left, and most speech is kept.
      * A pause is a moment about as quiet as the quietest one.
      */
     fun sample(pcm: FloatArray, rate: Int = SAMPLE_RATE): FloatArray {
         val max = MAX_SECONDS * rate
-        if (pcm.size <= max) return pcm
+        if (pcm.size < max) return pcm
         val window = rate / 5
         val step = rate / 50
         val starts = 5 * rate..(max - window) step step

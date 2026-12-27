@@ -289,7 +289,9 @@ engine: with dictation on this phone nothing leaves it, and with a speech
 server the recording (at most 10 seconds) is sent **there**, once, like any
 dictation. The voice and the words are kept on the phone
 (`models/neutts-mini-1/own/`, not backed up) until you remove it; the recording
-is not kept. The NeuTTS runtime's usage reports are compiled out.
+is not kept. Picking a voice you made with Pocket TTS makes a NeuTTS voice from
+the recording kept with it, in the same way: if its words have to come from a
+speech server, the app says so and asks before sending it. The NeuTTS runtime's usage reports are compiled out.
 
 Signed in, agent replies are spoken **on the phone** (docs/on-device.md,
 "Reply voice on this phone"): the text of a reply is not sent anywhere to be

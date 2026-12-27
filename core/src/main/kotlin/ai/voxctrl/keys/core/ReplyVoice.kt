@@ -50,6 +50,13 @@ object ReplyVoice {
     /** Largest WAV file the keyboard sends as a voice, in bytes (30 s of 48 kHz stereo is 5.8 MB). */
     const val MAX_FILE_BYTES = 8 * 1024 * 1024
 
+    /**
+     * Largest file a voice is made from on the phone itself, in bytes: it is
+     * not sent anywhere, and only its first seconds are used, so a WAV of a
+     * few minutes is fine.
+     */
+    const val MAX_FILE_BYTES_HERE = 32 * 1024 * 1024
+
     /** One entry of the picker. [engine] and [voice] both null is the server's default voice. */
     data class Choice(val engine: String?, val voice: String?, val label: String, val uploaded: Boolean = false) {
         val setting: AgentVoiceSetting get() = AgentVoiceSetting(engine, voice)

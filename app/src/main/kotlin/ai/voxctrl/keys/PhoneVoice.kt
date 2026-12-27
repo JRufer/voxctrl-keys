@@ -258,6 +258,9 @@ object PhoneVoice {
         return OwnVoice(id, name)
     }
 
+    /** The recording kept for a voice made with Pocket TTS, a WAV: NeuTTS can make its own voice from it. */
+    fun ownRecording(context: Context, id: String): ByteArray = ownSample(context, id).readBytes()
+
     /** Deletes a voice made on this phone. */
     fun deleteOwnVoice(context: Context, id: String) {
         if (!PocketTts.isId(id)) return
