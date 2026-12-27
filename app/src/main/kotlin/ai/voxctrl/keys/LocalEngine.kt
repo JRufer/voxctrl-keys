@@ -59,7 +59,7 @@ object LocalEngine {
 
     private fun cpuFeatures(): Set<String> = try {
         File("/proc/cpuinfo").readLines()
-            .filter { it.startsWith("Features") }
+            .filter { it.startsWith("Features") || it.startsWith("flags") } // arm64, x86-64
             .flatMap { it.substringAfter(':').trim().split(' ') }
             .toSet()
     } catch (_: Exception) {

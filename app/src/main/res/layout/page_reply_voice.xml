@@ -30,6 +30,17 @@
             android:layout_height="wrap_content"
             android:minHeight="48dp" />
         <ai.voxctrl.keys.HelpText android:id="@+id/phone_voice_note" style="@style/SettingsBody" />
+        <LinearLayout
+            android:id="@+id/neutts_license_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <TextView style="@style/SettingsBody" android:text="@string/neutts_license_note" />
+            <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+                <Button android:id="@+id/btn_neutts_license" style="@style/SettingsButton" android:text="@string/neutts_license_view" />
+            </ai.voxctrl.keys.ButtonRow>
+        </LinearLayout>
         <TextView android:id="@+id/phone_model_state" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
         <ProgressBar
             android:id="@+id/phone_model_progress"
@@ -60,6 +71,19 @@
                 android:importantForAutofill="no"
                 android:inputType="textCapSentences"
                 android:maxLength="40" />
+            <LinearLayout
+                android:id="@+id/own_voice_language_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView style="@style/SettingsLabel" android:labelFor="@+id/spinner_own_voice_language" android:text="@string/own_voice_language" />
+                <Spinner
+                    android:id="@+id/spinner_own_voice_language"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp" />
+            </LinearLayout>
             <CheckBox
                 android:id="@+id/check_own_voice_consent"
                 android:layout_width="match_parent"
@@ -76,6 +100,25 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:visibility="gone" />
+            <!-- NeuTTS needs the words said in the recording: filled in by speech recognition, checked by the user. -->
+            <LinearLayout
+                android:id="@+id/own_voice_words"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_own_voice_words" android:text="@string/own_voice_words" />
+                <EditText
+                    android:id="@+id/edit_own_voice_words"
+                    style="@style/SettingsField"
+                    android:importantForAutofill="no"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:maxLength="600" />
+                <TextView android:id="@+id/own_voice_words_state" style="@style/SettingsBody" android:accessibilityLiveRegion="polite" />
+                <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+                    <Button android:id="@+id/btn_make_own_voice" style="@style/SettingsButton" android:text="@string/own_voice_make" />
+                </ai.voxctrl.keys.ButtonRow>
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 

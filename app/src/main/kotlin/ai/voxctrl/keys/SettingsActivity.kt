@@ -9,6 +9,7 @@ import ai.voxctrl.keys.core.KeyboardPlacement
 import ai.voxctrl.keys.core.LocalModels
 import ai.voxctrl.keys.core.PairingCode
 import ai.voxctrl.keys.core.PairingException
+import ai.voxctrl.keys.core.NeuTts
 import ai.voxctrl.keys.core.PhoneEngine
 import ai.voxctrl.keys.core.Phonon
 import ai.voxctrl.keys.core.PocketTts
@@ -492,6 +493,7 @@ class SettingsActivity : Activity() {
             PocketTts.ownVoiceId(voice) != null || Phonon.ownVoiceId(voice) != null -> getString(R.string.sum_reply_voice_own)
             voice.isNotEmpty() -> voice
             prefs.phoneEngine == PhoneEngine.POCKET -> PocketTts.DEFAULT_VOICE.name
+            prefs.phoneEngine == PhoneEngine.NEUTTS -> NeuTts.DEFAULT_VOICE.name
             else -> getString(R.string.phone_voice_default)
         }
     }

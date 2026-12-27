@@ -34,6 +34,12 @@ jobs:
         with:
           cache-disabled: ${{ runner.environment == 'self-hosted' }}
 
+      # NeuTTS's ICU, built from source once per ABI (native/voxneutts/build.sh).
+      - uses: actions/cache@v4
+        with:
+          path: app/build/voxneutts/icu/*-trimmed
+          key: voxneutts-icu-${{ runner.environment }}-${{ hashFiles('native/voxneutts/build.sh') }}
+
       # The Rust JNI libraries and the on-device engine's C++ are compiled for
       # two ABIs on every run, which was most of the build's time (Phonon
       # alone about 4 minutes). sccache keeps the compiled objects in GitHub

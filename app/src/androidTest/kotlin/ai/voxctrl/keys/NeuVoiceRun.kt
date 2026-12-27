@@ -1,0 +1,124 @@
+package ai.voxctrl.keys
+
+import ai.voxctrl.keys.core.LocalModels
+import ai.voxctrl.keys.core.ModelDownload
+import ai.voxctrl.keys.core.ModelPack
+import ai.voxctrl.keys.core.NeuTts
+import ai.voxctrl.keys.core.PhoneEngine
+import ai.voxctrl.keys.core.WordErrorRate
+import ai.voxctrl.keys.speech.NeuTtsNative
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.math.abs
+
+/**
+ * NeuTTS on the emulator. What needs no model is always checked: the
+ * library loads, reports no usage, says why it can't open a missing model,
+ * the licence and voices are in the APK, and a recording is cut and its words
+ * written down by dictation on the phone. The rest (the model's download, a
+ * voice made from `jfk.wav`, and speech that dictation understands) runs once this project's copy of the model is
+ * public; until then `neutts-results.txt` says it did not.
+ */
+@RunWith(AndroidJUnit4::class)
+class NeuVoiceRun {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val results = File(File(context.filesDir, "screenshots").apply { mkdirs() }, "neutts-results.txt")
+
+    private fun say(line: String) = results.appendText(line + "\n")
+
+    private fun fetch(model: ModelPack) {
+        for (f in model.files) {
+            val file = ModelStore.file(context, f)
+            if (file.length() != f.bytes) ModelDownload().download(f, file, { _, _ -> })
+        }
+    }
+
+    @Test
+    fun theLibraryLoadsAndTheModelSpeaks() {
+        results.writeText("")
+        if (!NeuVoice.supported) {
+            // An emulator whose CPU hides AVX2 can't run it; with the CPU it needs, the library must load.
+            val cpu = LocalEngine.cpuHas("avx2", "fma", "f16c") || LocalEngine.cpuHas("asimddp", "fphp")
+            say(if (cpu) "The library did not load" else "NOT RUN: this emulator's CPU has no AVX2")
+            assertFalse("The library did not load", cpu)
+            return
+        }
+        assertFalse("The runtime can send usage reports", NeuTtsNative.nReports())
+        val missing = "/nowhere".toByteArray()
+        val refused = runCatching { NeuTtsNative.nOpen(missing, missing, missing, 1) }.exceptionOrNull()
+        assertTrue("Opening nothing gave $refused", refused is IOException)
+        say("Library loaded; a missing model: ${refused?.message}")
+        assertTrue(NeuVoice.licence(context).contains("NeuTTS"))
+        val bundled = context.assets.list("neutts/voices").orEmpty()
+        NeuTts.VOICES.forEach { assertTrue("${it.fileName} is not in the APK", it.fileName in bundled) }
+
+        // The first half of making a voice, as the settings do it: no model of NeuTTS's needed.
+        val prefs = Prefs(context)
+        prefs.onDevice = true
+        prefs.localModel = LocalModels.MOONSHINE_SMALL.id
+        fetch(LocalModels.MOONSHINE_SMALL)
+        val sample = NeuVoice.sample(context.assets.open("jfk.wav").use { it.readBytes() })
+        val seconds = sample.size / NeuTts.SAMPLE_RATE.toDouble()
+        val said = NeuVoice.transcribe(context, prefs, sample, "en")
+        say("%.1f s sample; the words filled in: %s".format(seconds, said))
+        assertTrue("$seconds s", seconds in 5.0..NeuTts.MAX_SECONDS.toDouble())
+        assertTrue(said, said.contains("fellow Americans", ignoreCase = true))
+
+        val answer = (URL(NeuTts.DECODER.url).openConnection() as HttpURLConnection).run {
+            instanceFollowRedirects = false
+            requestMethod = "HEAD"
+            responseCode.also { disconnect() }
+        }
+        if (answer !in 200..399) {
+            say("NOT RUN: speech and voice making; ${NeuTts.MODEL_REPO} answered $answer")
+            return
+        }
+        fetch(NeuTts.MODEL)
+
+        prefs.phoneEngine = PhoneEngine.NEUTTS
+        try {
+            val t0 = SystemClock.elapsedRealtime()
+            val mine = NeuVoice.makeOwnVoice(context, NeuTts.OwnInfo("Test voice", "en", said), sample)
+            say("Loaded the model and made a voice in ${SystemClock.elapsedRealtime() - t0} ms; words doubted: ${mine.doubtful}")
+            assertTrue(NeuVoice.ownVoices(context).any { it.id == mine.voice.id })
+            val english = "I found three meetings on your calendar tomorrow. The first one starts at 9:30 with the design team."
+            for ((setting, text) in listOf("Amelia" to english, mine.voice.setting to english, "Lena" to "Das Treffen beginnt morgen um halb zehn.")) {
+                val t1 = SystemClock.elapsedRealtime()
+                var first = -1L
+                val spoken = mutableListOf<Float>()
+                var peak = 0f
+                val whole = PhoneVoice.speak(context, prefs, setting, text) { pcm ->
+                    if (first < 0) first = SystemClock.elapsedRealtime() - t1
+                    pcm.forEach { spoken += it }
+                    pcm.forEach { peak = maxOf(peak, abs(it)) }
+                    true
+                }
+                val took = SystemClock.elapsedRealtime() - t1
+                val length = spoken.size.toDouble() / NeuTts.SAMPLE_RATE
+                val line = "$setting: %.2f s of audio in %d ms (%.1fx real time), first audio after %d ms, peak %.2f"
+                    .format(length, took, length * 1000 / took.coerceAtLeast(1), first, peak)
+                say(line)
+                assertTrue(line, whole && length in 1.0..20.0 && peak > 0.05f)
+                if (setting == "Lena") continue // the dictation model here is English only
+                val heard = NeuVoice.transcribe(context, prefs, spoken.toFloatArray(), "en")
+                val wrong = WordErrorRate.of(text, heard).percent
+                say("  heard back: $heard (%.0f%% of words wrong)".format(wrong))
+                // "9:30" may come back in words: this is for speech that isn't speech.
+                assertTrue("$setting said: $heard", wrong < 35)
+            }
+            NeuVoice.deleteOwnVoice(context, mine.voice.id)
+        } finally {
+            PhoneVoice.release()
+            prefs.phoneEngine = PhoneEngine.PHONON
+        }
+    }
+}

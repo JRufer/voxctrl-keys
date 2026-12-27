@@ -1,3 +1,6 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -129,6 +132,48 @@ val buildVoxphonon = registerRustJni(
     "buildVoxphonon", "voxphonon",
     extraRustflags = mapOf("arm64-v8a" to "-C target-feature=+neon,+dotprod,+fp16"),
 )
+
+// The experimental NeuTTS reply voice (docs/on-device.md, "NeuTTS"):
+// native/voxneutts, Neuphonic's C++ runtime with a JNI layer, and the voices,
+// word lists and licences it needs in the APK. A CMake project of its own,
+// because its ggml and transcribe.cpp's can't be in one. Not on Windows:
+// its ICU is built by a shell script.
+abstract class BuildVoxneutts @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputDirectory abstract val source: DirectoryProperty
+    @get:Internal abstract val ndk: DirectoryProperty
+    @get:Internal abstract val sdk: DirectoryProperty
+    @get:Internal abstract val work: DirectoryProperty
+    @get:Input abstract val abis: ListProperty<String>
+    @get:OutputDirectory abstract val jni: DirectoryProperty
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun build() {
+        exec.exec {
+            environment("ANDROID_NDK", ndk.get().asFile.path)
+            // The CMake the Android build installs, else the computer's own.
+            environment("CMAKE", sdk.get().file("cmake/3.22.1/bin/cmake").asFile.path)
+            commandLine(
+                listOf("bash", source.get().file("build.sh").asFile.path, work.get().asFile.path, jni.get().asFile.path, assets.get().asFile.path) +
+                    abis.get(),
+            )
+        }
+    }
+}
+val buildVoxneutts = tasks.register<BuildVoxneutts>("buildVoxneutts") {
+    description = "Builds libvoxneutts.so for the phone's ABIs, and its assets."
+    source = rootProject.layout.projectDirectory.dir("native/voxneutts")
+    ndk = androidComponents.sdkComponents.ndkDirectory
+    sdk = androidComponents.sdkComponents.sdkDirectory
+    work = layout.buildDirectory.dir("voxneutts")
+    abis = rustAbis.keys.toList()
+}
+androidComponents {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(buildVoxneutts, BuildVoxneutts::jni)
+        variant.sources.assets?.addGeneratedSourceDirectory(buildVoxneutts, BuildVoxneutts::assets)
+    }
+}
 
 android {
     namespace = "ai.voxctrl.keys"
