@@ -133,6 +133,45 @@ The rules are shared with the desktop: `Segmenter.set_pause_end`,
 `nConversationTurn`). Nothing new leaves the phone: the echo canceller is the
 phone's own, and parts go where dictation already goes.
 
+## "Scratch that"
+
+Say "scratch that" as a dictation of its own and the last dictation comes back
+out of the field (0.51.0). Say it again for the one before, up to 20. Text the
+agent typed for you counts too.
+
+- It must be the whole dictation. "I had to scratch that itch" is typed.
+- Nothing is deleted unless the field still has exactly that text right before
+  the cursor. If you typed something after it, moved the cursor or went to
+  another field, the bar says **Nothing to scratch**. A few apps don't tell
+  keyboards what they hold, and there it never works.
+- In hands-free dictation, say "scratch that", then "send". A failed one says
+  nothing there, as the mic is still on.
+- Said to the agent (a hold, the reply window), it goes to the agent.
+
+What was typed is remembered in memory only, until you leave the field.
+`core/.../ScratchThat.kt` has the rules. They are the keyboard's own, not
+VoxCtrl's shared code: the desktop app cannot see the field it typed into.
+
+## Voice shortcuts
+
+Settings → **Voice shortcuts** holds names and the text each one types (0.51.0).
+With one called "my address":
+
+| Say | Typed |
+|---|---|
+| "Send it to my address" | Send it to my address |
+| "Send it to insert my address" | Send it to 12 Main Street, Springfield |
+| "Insert my address" | 12 Main Street, Springfield (just that, with no full stop added) |
+
+The word "insert" is what makes it a shortcut, so a name can be words you also
+use. Live text shows the words as you said them until the dictation ends. To
+type "insert my address" itself, when you have an agent, hold the mic and say "write insert my
+address" ([Writing exactly what you say](./agent.md#writing-exactly-what-you-say)).
+
+Shortcuts work wherever dictation runs and are kept on this phone only. They
+are not used in what you say to the agent. The desktop app's snippets are
+separate and need no "insert". `core/.../Shortcuts.kt` has the rules.
+
 ## The agent's name
 
 The name comes from the agent: the VoxCtrl server's agent name, or for a

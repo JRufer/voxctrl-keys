@@ -17,8 +17,10 @@ import ai.voxctrl.keys.core.Misspellings
 import ai.voxctrl.keys.core.PartsOnScreen
 import ai.voxctrl.keys.core.PauseSend
 import ai.voxctrl.keys.core.ReplySettle
+import ai.voxctrl.keys.core.ScratchThat
 import ai.voxctrl.keys.core.ServerClient
 import ai.voxctrl.keys.core.ServerException
+import ai.voxctrl.keys.core.Shortcuts
 import ai.voxctrl.keys.core.Streamed
 import ai.voxctrl.keys.core.TextJoiner
 import ai.voxctrl.keys.core.Typist
@@ -130,6 +132,9 @@ class VoxKeyboardService : InputMethodService() {
     /** The character before the cursor when the dictation began, for spacing. */
     private var textBefore: CharSequence? = null
 
+    /** What was typed into this field, for "scratch that". */
+    private val scratch = ScratchThat()
+
     /** A finished recording the server did not answer for, kept in memory for Retry. */
     private var heldAudio: ByteArray? = null
 
@@ -222,7 +227,7 @@ class VoxKeyboardService : InputMethodService() {
         // About 50,000 words, 140,000 pairs and 41,000 misspellings: read off the main thread so the keyboard appears at once.
         Thread({
             val words = try {
-                assets.open(WORD_LIST).bufferedReader().use { WordList.read(it) }
+                assets.open(PhoneNames.WORD_LIST).bufferedReader().use { WordList.read(it) }
             } catch (_: Exception) {
                 null // letters still type; there is just no swipe or suggestions
             }
@@ -278,7 +283,10 @@ class VoxKeyboardService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         // Another field: "make it shorter" no longer means what the agent typed.
-        if (!restarting) conversation.forgetField()
+        if (!restarting) {
+            conversation.forgetField()
+            scratch.forget()
+        }
         startTyping(info)
         bar?.refreshLayout()
         if (state !is BarState.Listening && state !is BarState.Finishing) {
@@ -296,6 +304,7 @@ class VoxKeyboardService : InputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         abandon()
         typist.finishComposing()
+        scratch.forget()
         super.onFinishInputView(finishingInput)
     }
 
@@ -461,7 +470,9 @@ class VoxKeyboardService : InputMethodService() {
         override fun type(text: String): Boolean {
             val connection = currentInputConnection ?: return false
             typist.finishComposing()
-            connection.commitText(TextJoiner.join(connection.getTextBeforeCursor(1, 0), text), 1)
+            val typed = TextJoiner.join(connection.getTextBeforeCursor(1, 0), text)
+            connection.commitText(typed, 1)
+            scratch.typed(typed)
             return true
         }
 
@@ -850,10 +861,11 @@ class VoxKeyboardService : InputMethodService() {
             val file = ModelStore.file(this, onPhone)
             val threads = prefs.localThreads
             val language = prefs.language
+            val names = prefs.vocabulary
             local.execute {
                 val outcome: Any = try {
                     LocalEngine.load(onPhone, file, threads)
-                    LocalEngine.transcribe(Wav.toFloats(pcm), language)
+                    PhoneNames.fix(this, LocalEngine.transcribe(Wav.toFloats(pcm), language), names)
                 } catch (e: Throwable) {
                     e
                 }
@@ -982,8 +994,7 @@ class VoxKeyboardService : InputMethodService() {
             if (AgentCommand.parse(text, agentName(), prefs.agentAlsoHeard) !is AgentCommand.End) startConversation()
             return
         }
-        currentInputConnection?.commitText(TextJoiner.join(textBefore, text), 1)
-        textBefore = text.takeLast(1)
+        typeDictation(text)
     }
 
     /**
@@ -1064,6 +1075,7 @@ class VoxKeyboardService : InputMethodService() {
         val client = ServerClient(prefs.serverConfig())
         val prompt = prefs.dictationPrompt
         val language = prefs.language
+        val names = prefs.vocabulary
         val transcript = liveTranscript
         liveNetwork.execute {
             // Nothing said yet: a model given only silence makes words up.
@@ -1071,7 +1083,11 @@ class VoxKeyboardService : InputMethodService() {
             val text = if (end == null) null else try {
                 if (onPhone != null) {
                     // Skipped while the model is loading or busy: the next clip carries more anyway.
-                    if (LocalEngine.current == onPhone) LocalEngine.tryTranscribe(Wav.toFloats(pcm, end), language) else null
+                    if (LocalEngine.current == onPhone) {
+                        LocalEngine.tryTranscribe(Wav.toFloats(pcm, end), language)?.let { PhoneNames.fix(this, it, names) }
+                    } else {
+                        null
+                    }
                 } else {
                     client.transcribe(Wav.encode(pcm, end), prompt, language, live = true)
                 }
@@ -1159,12 +1175,13 @@ class VoxKeyboardService : InputMethodService() {
         val file = ModelStore.file(this, model)
         val threads = prefs.localThreads
         val language = prefs.language
+        val names = prefs.vocabulary
         // A live clip still running would only make the final wait.
         LocalEngine.abort()
         local.execute {
             val outcome: Any = try {
                 LocalEngine.load(model, file, threads)
-                LocalEngine.transcribe(Wav.toFloats(pcm), language)
+                PhoneNames.fix(this, LocalEngine.transcribe(Wav.toFloats(pcm), language), names)
             } catch (e: Throwable) {
                 e
             }
@@ -1247,7 +1264,6 @@ class VoxKeyboardService : InputMethodService() {
         heldAudio = null
         online = true
         lastProbeAt = SystemClock.elapsedRealtime()
-        val connection = currentInputConnection
         val toAgent = replyDictation
         val held = heldDictation
         heldDictation = false
@@ -1266,9 +1282,30 @@ class VoxKeyboardService : InputMethodService() {
             return
         }
         endReplyDictation()
-        // Replaces the composing (live) text, if any, with the final words.
-        connection?.commitText(TextJoiner.join(textBefore, text), 1)
+        val done = typeDictation(text)
         show(restingState())
+        if (!done) notice(getString(R.string.scratch_nothing))
+    }
+
+    /**
+     * Types a finished dictation in place of its live text, with its voice
+     * shortcuts written out, or does what it says when it is "scratch that".
+     * False when there was nothing to scratch.
+     */
+    private fun typeDictation(text: String): Boolean {
+        val connection = currentInputConnection ?: return true
+        if (ScratchThat.said(text)) {
+            clearComposing()
+            val length = scratch.take { connection.getTextBeforeCursor(it, 0) } ?: return false
+            connection.deleteSurroundingText(length, 0)
+            textBefore = connection.getTextBeforeCursor(1, 0)
+            return true
+        }
+        val typed = TextJoiner.join(textBefore, Shortcuts.expand(text, prefs.shortcuts))
+        connection.commitText(typed, 1)
+        scratch.typed(typed)
+        textBefore = typed.takeLast(1)
+        return true
     }
 
     /** The right button while listening, or with a recording waiting: throw it away. */
@@ -1465,7 +1502,6 @@ class VoxKeyboardService : InputMethodService() {
         const val PROBE_INTERVAL_MS = 15_000L
         const val PROBE_READ_TIMEOUT_MS = 6_000
         const val NOTICE_MS = 1_600L
-        const val WORD_LIST = "words_en.txt"
         const val WORD_PAIRS = "bigrams_en.txt"
         const val MISSPELLINGS = "misspellings_en.txt"
 

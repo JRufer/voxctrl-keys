@@ -345,6 +345,7 @@ In the app's private preferences (`voxctrl_keys`), readable by this app only:
 | Account session token, and the copy of your own settings kept while signed in | **Encrypted**, the same way |
 | Who is signed in (username, name, email, plan) | Plain text, while signed in |
 | Live text on/off, language, names and jargon, microphone position | Plain text |
+| Voice shortcuts: names and the text they type | Plain text, so not a place for passwords. Never sent anywhere: a shortcut's text goes only into the field you dictate into |
 | Names and jargon as last synced, and with which account, while **Sync with my account** is on | Plain text |
 | Where dictation runs, the chosen model, its thread count | Plain text |
 | Reminders' alarms: the agent's task ids and due times, and which were shown | Plain text, in `reminder_alarms`. The reminder's words are held only by Android's alarm until it goes off |
