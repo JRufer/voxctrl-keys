@@ -83,7 +83,8 @@ object NameFixer {
             for (bare in if (possessive(text, token)) listOf(false, true) else listOf(false)) {
                 if (joined + key(token, bare) != name.joined) continue
                 // A name that is also a word ("Will"): the model's own capitals say which it was.
-                if (count == 1 && common(name.joined)) return null
+                // Nor is every "c" in the text "C++".
+                if (count == 1 && (name.joined.length == 1 || common(name.joined))) return null
                 return Match(name, count, bare)
             }
             joined += token.key

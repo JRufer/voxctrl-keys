@@ -53,6 +53,7 @@ class NameFixerTest {
     @Test
     fun `short names need every letter`() {
         assertEquals("the Kia and the kea", fix("the kia and the kea", "Kia"))
+        assertEquals("plan c is ready", fix("plan c is ready", "C++"))
     }
 
     @Test
