@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Voice shortcuts: the list, and a form to add or change one. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/page_shortcuts"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout android:id="@+id/shortcuts_card" style="@style/SettingsPageCard">
+        <ai.voxctrl.keys.HelpText style="@style/SettingsBody" android:layout_marginTop="10dp" android:text="@string/shortcuts_note_short" app:more="@string/shortcuts_note" />
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_shortcut_new" style="@style/SettingsButton" android:text="@string/shortcut_new" />
+        </ai.voxctrl.keys.ButtonRow>
+        <TextView android:id="@+id/shortcuts_none" style="@style/SettingsBody" android:layout_marginTop="14dp" android:text="@string/shortcuts_none" />
+        <LinearLayout
+            android:id="@+id/shortcuts_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="vertical" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/shortcut_card" style="@style/SettingsPageCard" android:visibility="gone">
+        <TextView android:id="@+id/shortcut_heading" style="@style/SettingsHeading" android:layout_marginTop="10dp" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_shortcut_name" android:text="@string/shortcut_name" />
+        <EditText
+            android:id="@+id/edit_shortcut_name"
+            style="@style/SettingsField"
+            android:hint="@string/shortcut_name_hint"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLength="60" />
+        <TextView style="@style/SettingsLabel" android:labelFor="@+id/edit_shortcut_text" android:text="@string/shortcut_text" />
+        <EditText
+            android:id="@+id/edit_shortcut_text"
+            style="@style/SettingsField"
+            android:hint="@string/shortcut_text_hint"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textCapSentences"
+            android:maxLength="2000"
+            android:maxLines="8" />
+        <TextView
+            android:id="@+id/shortcut_problem"
+            style="@style/SettingsBody"
+            android:layout_marginTop="10dp"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/bad_on_surface"
+            android:visibility="gone" />
+        <ai.voxctrl.keys.ButtonRow style="@style/SettingsButtonRow">
+            <Button android:id="@+id/btn_shortcut_save" style="@style/SettingsButton" android:text="@string/todo_save" />
+            <Button android:id="@+id/btn_shortcut_cancel" style="@style/SettingsButton" android:text="@string/todo_cancel" />
+            <Button android:id="@+id/btn_shortcut_delete" style="@style/SettingsButton" android:text="@string/notes_delete" />
+        </ai.voxctrl.keys.ButtonRow>
+    </LinearLayout>
+</LinearLayout>

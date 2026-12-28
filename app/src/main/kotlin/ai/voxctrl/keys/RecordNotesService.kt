@@ -305,7 +305,8 @@ class RecordNotesService : Service() {
         fun hear(part: ShortArray): String {
             if (model != null) {
                 val file = ModelStore.file(context, model)
-                return SoundTags.strip(LocalEngine.transcribeWith(model, file, prefs.localThreads, Wav.toFloats(part), prefs.language))
+                val heard = LocalEngine.transcribeWith(model, file, prefs.localThreads, Wav.toFloats(part), prefs.language)
+                return PhoneNames.fix(context, SoundTags.strip(heard), prefs.vocabulary)
             }
             // No client id: with voice isolation the server would leave out everyone but the user.
             val client = ServerClient(prefs.serverConfig().copy(clientId = null), readTimeoutMs = ServerClient.DICTATION_READ_TIMEOUT_MS)

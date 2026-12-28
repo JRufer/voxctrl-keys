@@ -208,6 +208,20 @@
     <string name="vocabulary">Names and jargon</string>
     <string name="vocabulary_hint">Words to listen for, separated by commas</string>
     <string name="words_left_out">Only the first %1$d are used, because the speech model can\'t take more. Put the ones you need most first.</string>
+    <string name="scratch_nothing">Nothing to scratch</string>
+    <string name="shortcuts_note_short">Say “insert” and a shortcut’s name to type its text.</string>
+    <string name="shortcuts_note">With a shortcut called “my address”, saying “send it to insert my address” types your address. Without “insert”, “my address” is typed as you said it. Shortcuts are kept on this phone only and work wherever you dictate. Don’t keep passwords here.</string>
+    <string name="shortcuts_none">No shortcuts yet.</string>
+    <string name="shortcut_new">New shortcut</string>
+    <string name="shortcut_edit">Change shortcut</string>
+    <string name="shortcut_name">Name</string>
+    <string name="shortcut_name_hint">my address</string>
+    <string name="shortcut_text">Text to type</string>
+    <string name="shortcut_text_hint">Your address, a signature, a link…</string>
+    <string name="shortcut_said">insert %1$s</string>
+    <string name="shortcut_no_name">Give it a name you can say.</string>
+    <string name="shortcut_no_text">Enter the text it should type.</string>
+    <string name="shortcut_taken">You already have a shortcut with that name.</string>
     <string name="sync_words">Sync with my account</string>
     <string name="sync_words_note_short">The same list on all your devices.</string>
     <string name="sync_words_note">Turn it on on each device. The first time, the lists are combined. After that, a word you add or remove on one changes the others. Your account keeps the list encrypted.</string>
@@ -474,6 +488,7 @@
     <string name="page_account">Account</string>
     <string name="page_place">Where dictation runs</string>
     <string name="page_dictation">Dictation</string>
+    <string name="page_shortcuts">Voice shortcuts</string>
     <string name="page_voice">Your voice</string>
     <string name="page_keyboard">Keyboard</string>
     <string name="page_agent">Vox AI Agent</string>
@@ -504,6 +519,11 @@
     <string name="sum_language_server">Server\'s language</string>
     <string name="sum_language">Language: %1$s</string>
     <string name="sum_vocabulary">%1$d custom words</string>
+    <string name="sum_shortcuts">Say “insert my address” to type it</string>
+    <plurals name="sum_shortcuts_count">
+        <item quantity="one">%1$d shortcut</item>
+        <item quantity="other">%1$d shortcuts</item>
+    </plurals>
     <string name="sum_voice_on">Only my voice: on</string>
     <string name="sum_voice_off">Only my voice: off</string>
     <string name="sum_click">%1$s click</string>

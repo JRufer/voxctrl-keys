@@ -33,13 +33,24 @@ worse, which is what the Model test page is for.
 - **Language.** The Dictation page's language is passed to Cohere Nano when
   it is one of its 14 (read as the desktop's sidecar reads it: `en-US` is
   `en`, anything else is "detect"). Moonshine is English only and is never
-  given one. **Names and jargon** are not used on the phone.
+  given one.
 - **Transcript style.** Cohere Nano runs in its "clean" style (fillers and
   false starts dropped), as on the desktop.
 - **After the model.** Every transcript goes through the desktop app's
   repetition-loop guard and silence check (`TranscriptGuard`, ported from
   `crates/voxctrl-text` and `crates/voxctrl-inference/src/postprocess.rs`,
   with the same tests).
+- **Names and jargon** (0.51.0). The models take no hint of what to listen for,
+  so your list is applied to the transcript instead (`NameFixer` in `core`):
+  "tail scale" becomes Tailscale, "fala" becomes Phala. It forgives the same
+  slips as the desktop app's correction, one letter in a four-letter word and
+  two in a longer one, and none in a shorter one. Unlike the desktop's, it
+  leaves ordinary English words alone (the 20,000 or so most common in the
+  typing keyboard's list), so "reason" does not become Jason. So a name heard
+  as an everyday word is not put right. In a transcript that is mostly not
+  English, only the same letters count. It runs on live text, dictation, the
+  phone assistant and recording notes, not on the Model test page. The whole
+  list is used, however long.
 
 The model list, file sizes and published accuracy are `LocalModels` in
 `core`; adding a model is one entry there (and its row in this table).

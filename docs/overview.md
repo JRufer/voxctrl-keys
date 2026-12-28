@@ -35,10 +35,10 @@ behind a button for the words you would rather type.
 - **No on-device recognition.** With no server there is no dictation. A local
   fallback model, as the desktop app has, is not part of this version.
 - **No cleanup, AI processing or text-to-speech.** The server offers these to
-  the desktop app; the keyboard uses speech recognition only. Filler removal,
-  snippets and custom vocabulary corrections, which the desktop app applies
-  itself after transcription, are likewise not applied here. The **Names and
-  jargon** setting is sent to the server as a recognition hint.
+  the desktop app; the keyboard uses speech recognition only. Filler removal, which the desktop
+  app applies itself after transcription, is likewise not applied here. The
+  **Names and jargon** setting is sent to the server as a recognition hint, and
+  applied to what the phone itself transcribes.
 - **No analytics or crash reports, and no account unless you want one.** Signing in to a VoxCtrl account (Settings → Account) is optional and sets up the hosted service. See [Privacy](./privacy.md).
 
 ## Design principles
