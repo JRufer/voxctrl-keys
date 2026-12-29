@@ -18,8 +18,8 @@ class ScratchThatTest {
     }
 
     private fun scratch(): Boolean {
-        val count = scratch.take { field.takeLast(it) } ?: return false
-        field = field.dropLast(count)
+        val last = scratch.take { field.takeLast(it) } ?: return false
+        field = field.dropLast(last.text.length) + last.replaced
         return true
     }
 
@@ -42,6 +42,16 @@ class ScratchThatTest {
         assertEquals("Hi Sam,", field)
         assertFalse(scratch())
         assertEquals("Hi Sam,", field)
+    }
+
+    @Test
+    fun `an edit of the selection gives the old text back`() {
+        field = "Hi Sam, see you."
+        field = field.removeSuffix("see you.") + "bye."
+        scratch.typed("bye.", replaced = "see you.")
+        assertTrue(scratch())
+        assertEquals("Hi Sam, see you.", field)
+        assertFalse(scratch())
     }
 
     @Test

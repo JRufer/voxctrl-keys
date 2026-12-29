@@ -129,6 +129,8 @@
     <string name="agent_rewrite_yes_or_no">Say yes to put it in your text, or no to keep yours.</string>
     <string name="agent_say_yes_to_use_it">Say yes to use it, or no to keep your text.</string>
     <string name="agent_kept_your_text">Kept your text.</string>
+    <string name="agent_edited_hint">Say “scratch that” to put your text back</string>
+    <string name="agent_selection_changed">The selected text changed, so it was left as it is. Say “type that” to the agent to use the new version.</string>
     <string name="agent_nothing_to_type">There is no answer from %1$s to type yet.</string>
     <string name="agent_sent_nothing_to_type">%1$s sent nothing to type.</string>
     <string name="agent_no_field">There is no text field to type into.</string>

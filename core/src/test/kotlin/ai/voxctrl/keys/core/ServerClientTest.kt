@@ -272,6 +272,9 @@ class ServerClientTest {
         assertEquals(9L, (sentField["cursor"] as Number).toLong())
         client.agentTurn("write a haiku", false, "keys", fieldAccess = setOf("type"), context = FieldContext("  ", 0)) { true }
         assertEquals(null, Json.parseObject(seenAgentBodies[5])!!["field"])
+        assertEquals(null, sentField["selection"])
+        client.agentTurn("what is this", false, "keys", fieldAccess = setOf("type"), context = FieldContext("Dear \"Sam\"", 9, "\"Sam\"")) { true }
+        assertEquals("\"Sam\"", (Json.parseObject(seenAgentBodies[6])!!["field"] as Map<*, *>)["selection"])
     }
 
     @Test

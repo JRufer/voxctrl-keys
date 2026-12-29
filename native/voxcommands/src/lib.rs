@@ -16,7 +16,7 @@ use jni::sys::{jboolean, jint, jstring, JNI_FALSE};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use voxctrl_commands::{
-    after_wake_word, identity_instructions, parse_agent_command, parse_field_command,
+    after_wake_word, identity_instructions, is_selection_edit, parse_agent_command, parse_field_command,
     parse_field_command_after_wake_word, parse_yes_no, recognition_opening, AgentCommand, FieldCommand, WakeWords,
 };
 
@@ -143,6 +143,18 @@ pub extern "system" fn Java_ai_voxctrl_keys_core_VoxCommands_nFieldCommand<'l>(
         parse_field_command(&text, &name, has_typed != JNI_FALSE, can_rewrite != JNI_FALSE).map(field_json)
     });
     give(&mut env, out)
+}
+
+/// Whether `text` (already for the agent) asks to change the text the user has selected.
+#[no_mangle]
+pub extern "system" fn Java_ai_voxctrl_keys_core_VoxCommands_nSelectionEdit<'l>(
+    mut env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    text: JString<'l>,
+    name: JString<'l>,
+) -> jboolean {
+    let (text, name) = (read(&mut env, &text), read(&mut env, &name));
+    guarded(false, || is_selection_edit(&text, &name)).into()
 }
 
 /// "Hey Carl, type that" or "Hey Carl, write …" right after the wake phrase, or null.

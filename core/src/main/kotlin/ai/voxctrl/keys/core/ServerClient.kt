@@ -113,8 +113,8 @@ data class AgentStatus(
     val problem: String? = null,
 )
 
-/** The text already in the field and where the cursor is (characters), sent so the agent can finish it. */
-data class FieldContext(val text: String, val cursor: Int)
+/** The text already in the field, where the cursor is (characters) and what is selected, sent so the agent can finish or change it. */
+data class FieldContext(val text: String, val cursor: Int, val selection: String? = null)
 
 /** What a turn's reply is for. A [Rewrite] carries the field's text. */
 /** What [ServerClient.transcribeStreaming] came back with. */
@@ -612,8 +612,10 @@ class ServerClient(
             is TurnDelivery.Rewrite ->
                 ",\"deliver\":\"rewrite\",\"field\":{\"text\":${Json.quote(delivery.field)},\"target\":${Json.quote(delivery.target)}}"
         }
-        val field = if (context == null || context.text.isBlank() || delivery is TurnDelivery.Rewrite) "" else
-            ",\"field\":{\"text\":${Json.quote(context.text)},\"cursor\":${context.cursor.coerceAtLeast(0)}}"
+        val selection = context?.selection?.takeIf { it.isNotBlank() }?.let { ",\"selection\":${Json.quote(it)}" } ?: ""
+        val nothing = context == null || (context.text.isBlank() && selection.isEmpty())
+        val field = if (context == null || nothing || delivery is TurnDelivery.Rewrite) "" else
+            ",\"field\":{\"text\":${Json.quote(context.text)},\"cursor\":${context.cursor.coerceAtLeast(0)}$selection}"
         val access = if (fieldAccess.isEmpty()) "" else
             ",\"field_access\":[" + listOf("type", "rewrite").filter { it in fieldAccess }.joinToString(",") { Json.quote(it) } + "]"
         val body = "{\"input\":${Json.quote(input)},\"new_conversation\":$newConversation,\"source\":${Json.quote(source)}$extra$access$field${clock.jsonFields()}}"

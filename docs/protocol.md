@@ -413,13 +413,17 @@ From 0.7.1 every spoken turn also sends `"field_access": ["type", "rewrite"]`
 `[[type]]` is text to type, and one that is `[[rewrite]]` or `[[rewrite last]]`
 asks the keyboard to send the field's text as a `rewrite` turn. When the field
 has text, a spoken or `type` turn also sends `"field": {"text", "cursor"}`
-(the cursor in characters), so the agent can write what goes at the cursor. Speech waits
+(the cursor in characters), so the agent can write what goes at the cursor.
+From 0.52.0 it also has `"selection"` when text is selected, which a server from
+1.0.73 shows the agent; `[[rewrite]]` then means only that text, sent as the
+`target` of a `rewrite` turn. Speech waits
 until the reply's start rules a marker out (`FieldMarker`). An older server
 ignores the field.
 
 The server adds an instruction for the agent: reply with only the text to
 type, or only the replacement for `target`. The events are the same; `done`'s
-`text` is what goes into the field (a rewrite only after a spoken yes). The
+`text` is what goes into the field (a rewrite only after a spoken yes, unless
+it is of the selected text). The
 field's text is sent only for a rewrite, never from a password field, and is
 not kept by the keyboard. "Type that" sends nothing: it types the last reply.
 
