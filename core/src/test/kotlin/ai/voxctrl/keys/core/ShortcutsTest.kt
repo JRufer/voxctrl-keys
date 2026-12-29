@@ -35,6 +35,13 @@ class ShortcutsTest {
     @Test
     fun `said on its own it types exactly the text`() {
         assertEquals("12 Main St, Springfield", expand("Insert my address."))
+        assertEquals("12 Main St, Springfield", expand("Insert my address? "))
+    }
+
+    @Test
+    fun `a line break stays a line break`() {
+        assertEquals("12 Main St, Springfield\n", expand("Insert my address.\n"))
+        assertEquals("What to insert\nMy address", expand("What to insert\nMy address"))
     }
 
     @Test

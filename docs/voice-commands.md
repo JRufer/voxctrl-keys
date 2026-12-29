@@ -163,7 +163,7 @@ With one called "my address":
 |---|---|
 | "Send it to my address" | Send it to my address |
 | "Send it to insert my address" | Send it to 12 Main Street, Springfield |
-| "Insert my address" | 12 Main Street, Springfield (just that, with no full stop added) |
+| "Insert my address" | 12 Main Street, Springfield (just that: a full stop or question mark after it is dropped, a new line is kept) |
 
 The word "insert" is what makes it a shortcut, so a name can be words you also
 use. Live text shows the words as you said them until the dictation ends. To

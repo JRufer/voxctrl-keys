@@ -67,10 +67,10 @@ object NameFixer {
     /** The key of [token], without its 's when [bare]. */
     private fun key(token: Token, bare: Boolean) = if (bare) token.key.dropLast(1) else token.key
 
-    /** Only spaces or a hyphen between the [count] words from [at]. */
+    /** Only spaces or a hyphen, on one line, between the [count] words from [at]. */
     private fun together(text: String, words: List<Token>, at: Int, count: Int): Boolean =
         at + count <= words.size && (at until at + count - 1).all { i ->
-            (words[i].range.last + 1 until words[i + 1].range.first).all { text[it].isWhitespace() || text[it] == '-' }
+            (words[i].range.last + 1 until words[i + 1].range.first).all { (text[it].isWhitespace() && text[it] !in "\r\n") || text[it] == '-' }
         }
 
     /** The same letters as [name], however they are split into words: "tail scale" is Tailscale. */
