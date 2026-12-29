@@ -7,12 +7,15 @@ package ai.voxctrl.keys.core
  * exactly what stands before the cursor. See docs/voice-commands.md.
  */
 class ScratchThat {
-    private val typed = ArrayDeque<String>()
+    /** [replaced]: the selected text it was put in place of, or empty. */
+    data class Typed(val text: String, val replaced: String)
 
-    /** [text] went in at the cursor, with the space put before it. */
-    fun typed(text: String) {
+    private val typed = ArrayDeque<Typed>()
+
+    /** [text] went in at the cursor, with the space put before it, in place of [replaced]. */
+    fun typed(text: String, replaced: String = "") {
         if (text.isEmpty()) return
-        typed.addLast(text)
+        typed.addLast(Typed(text, replaced))
         if (typed.size > KEPT) typed.removeFirst()
     }
 
@@ -20,15 +23,15 @@ class ScratchThat {
     fun forget() = typed.clear()
 
     /**
-     * How many characters to delete before the cursor, or null when there is
+     * What to delete before the cursor, and what to put back, or null when there is
      * nothing to take back: nothing dictated here, or the text or the cursor
      * has changed since. [before] reads that many characters before the cursor.
      */
-    fun take(before: (Int) -> CharSequence?): Int? {
+    fun take(before: (Int) -> CharSequence?): Typed? {
         val last = typed.lastOrNull() ?: return null
-        if (before(last.length)?.toString() != last) return null
+        if (before(last.text.length)?.toString() != last.text) return null
         typed.removeLast()
-        return last.length
+        return last
     }
 
     companion object {

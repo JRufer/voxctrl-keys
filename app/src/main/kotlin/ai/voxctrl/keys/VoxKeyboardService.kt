@@ -496,6 +496,31 @@ class VoxKeyboardService : InputMethodService() {
             return text.codePointCount(0, end)
         }
 
+        override fun selection(): SelectedText? {
+            if (privateField) return null
+            val text = selectedText() ?: return null
+            if (text.isBlank() || text.length > MAX_FIELD_CHARS) return null
+            val request = ExtractedTextRequest().apply { hintMaxChars = MAX_FIELD_CHARS }
+            val extracted = currentInputConnection?.getExtractedText(request, 0)
+            val start = extracted?.takeIf { it.startOffset == 0 }?.let { minOf(it.selectionStart, it.selectionEnd) }
+            return SelectedText(text, start?.takeIf { it >= 0 })
+        }
+
+        override fun replaceSelected(selected: SelectedText, text: String): Boolean {
+            val connection = currentInputConnection ?: return false
+            val range = if (selectedText() == selected.text) null else {
+                FieldText.rangeOfSelected(read() ?: return false, selected.text, selected.start) ?: return false
+            }
+            typist.finishComposing()
+            connection.beginBatchEdit()
+            connection.finishComposingText()
+            if (range != null) connection.setSelection(range.first, range.second)
+            connection.commitText(text, 1)
+            connection.endBatchEdit()
+            scratch.typed(text, replaced = selected.text)
+            return true
+        }
+
         override fun info(): FieldInfo? {
             val editor = currentInputEditorInfo ?: return null
             val pkg = editor.packageName ?: return null
@@ -655,6 +680,7 @@ class VoxKeyboardService : InputMethodService() {
         partBase = 0
         liveTranscript = LiveTranscript()
         textBefore = currentInputConnection?.getTextBeforeCursor(1, 0)
+        previewing = false
         // Held, inside the reply window, or with an approval waiting,
         // this dictation is the agent's: the window waits for it to finish.
         heldDictation = held && prefs.agentUsable
@@ -971,7 +997,7 @@ class VoxKeyboardService : InputMethodService() {
      */
     private fun showParts() {
         if (handsFree == null || conversing) return
-        currentInputConnection?.setComposingText(TextJoiner.join(textBefore, partsOnScreen.shown(carried, liveTranscript.text)), 1)
+        preview(TextJoiner.join(textBefore, partsOnScreen.shown(carried, liveTranscript.text)))
     }
 
     /**
@@ -1105,7 +1131,7 @@ class VoxKeyboardService : InputMethodService() {
                 if (state !is BarState.Listening || text.isNullOrEmpty()) return@post
                 val shown = transcript.update(text) ?: return@post
                 val withParts = if (handsFree != null && !conversing) partsOnScreen.shown(carried, shown) else shown
-                currentInputConnection?.setComposingText(TextJoiner.join(textBefore, withParts), 1)
+                preview(TextJoiner.join(textBefore, withParts))
             }
         }
     }
@@ -1296,13 +1322,19 @@ class VoxKeyboardService : InputMethodService() {
         val connection = currentInputConnection ?: return true
         if (ScratchThat.said(text)) {
             clearComposing()
-            val length = scratch.take { connection.getTextBeforeCursor(it, 0) } ?: return false
-            connection.deleteSurroundingText(length, 0)
+            // Putting text back would replace what is selected.
+            if (selectedText() != null) return false
+            val last = scratch.take { connection.getTextBeforeCursor(it, 0) } ?: return false
+            connection.beginBatchEdit()
+            connection.deleteSurroundingText(last.text.length, 0)
+            if (last.replaced.isNotEmpty()) connection.commitText(last.replaced, 1)
+            connection.endBatchEdit()
             textBefore = connection.getTextBeforeCursor(1, 0)
             return true
         }
         val typed = TextJoiner.join(textBefore, Shortcuts.expand(text, prefs.shortcuts))
         connection.commitText(typed, 1)
+        previewing = false
         scratch.typed(typed)
         textBefore = typed.takeLast(1)
         return true
@@ -1387,7 +1419,27 @@ class VoxKeyboardService : InputMethodService() {
         main.postDelayed({ if (state is BarState.Notice) show(restingState()) }, NOTICE_MS)
     }
 
+    /** Live text of the dictation in progress is in the field. */
+    private var previewing = false
+
+    /** The text selected in the field, or null. */
+    private fun selectedText(): String? = currentInputConnection?.getSelectedText(0)?.toString()?.takeIf { it.isNotEmpty() }
+
+    /**
+     * Shows [text] in the field as live text. Not while text is selected: it
+     * would replace it, and the dictation may be about it ("Hey Carl, make
+     * this shorter"). A dictation meant for the field replaces it at the end.
+     */
+    private fun preview(text: String) {
+        if (!previewing && selectedText() != null) return
+        previewing = true
+        currentInputConnection?.setComposingText(text, 1)
+    }
+
     private fun clearComposing() {
+        // With no live text showing, clearing it would delete selected text.
+        if (!previewing && selectedText() != null) return
+        previewing = false
         currentInputConnection?.let {
             it.setComposingText("", 1)
             it.finishComposingText()

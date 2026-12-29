@@ -105,7 +105,7 @@ class AgentPanel(
                 colour = R.color.good
                 title.text = context.getString(R.string.agent_typed, ui.agent)
                 showIfAny(text, tail(ui.text))
-                showIfAny(hint, context.getString(R.string.agent_typed_hint, ui.agent))
+                showIfAny(hint, context.getString(if (ui.edited) R.string.agent_edited_hint else R.string.agent_typed_hint, ui.agent))
                 if (!wasWindow) startCountdown(ui.seconds)
             }
             is AgentUi.ConfirmRewrite -> {

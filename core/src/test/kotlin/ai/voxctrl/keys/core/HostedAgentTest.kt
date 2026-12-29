@@ -1026,6 +1026,11 @@ class HostedAgentTest {
         assertTrue(atEnd.first.contains("<<<\nHi[CURSOR]\n>>>"))
         assertEquals(HostedPrompt.DEFAULT_INSTRUCTIONS + "\n\n" + HostedPrompt.TYPE_INSTRUCTIONS, atEnd.second)
         assertEquals("hi", HostedPrompt.compose("hi", TurnDelivery.Speak, setOf("type"), FieldContext("  ", 0)).first)
+        val selected = HostedPrompt.compose("what is this", TurnDelivery.Speak, setOf("type"), FieldContext("Hi café", 7, "café")).first
+        assertTrue(selected, selected.contains("<<<\nHi café[CURSOR]\n>>>\n\nTEXT THE USER HAS SELECTED"))
+        assertTrue(selected, selected.endsWith("<<<\ncafé\n>>>"))
+        val alone = HostedPrompt.compose("what is this", TurnDelivery.Speak, setOf("type"), FieldContext("", 0, "café")).first
+        assertTrue(alone, alone.startsWith("what is this\n\nTEXT THE USER HAS SELECTED"))
     }
 
     @Test

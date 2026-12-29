@@ -64,7 +64,16 @@ object HostedPrompt {
     }
 
     /** How the field's text is shown to the agent, below the request; null for an empty field. */
-    fun describe(context: FieldContext): String? {
+    fun describe(context: FieldContext): String? =
+        listOfNotNull(describeText(context), describeSelection(context)).joinToString("\n\n").ifEmpty { null }
+
+    private fun describeSelection(context: FieldContext): String? =
+        context.selection?.takeIf { it.isNotBlank() }?.let {
+            "TEXT THE USER HAS SELECTED (\"this\" in the request usually means it; to change it, reply with exactly " +
+                "${FieldMarker.REWRITE}, which here means only this text):\n<<<\n$it\n>>>"
+        }
+
+    private fun describeText(context: FieldContext): String? {
         if (context.text.isBlank()) return null
         val text = context.text
         val count = text.codePointCount(0, text.length)

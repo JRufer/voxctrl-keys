@@ -137,7 +137,9 @@ phone's own, and parts go where dictation already goes.
 
 Say "scratch that" as a dictation of its own and the last dictation comes back
 out of the field (0.51.0). Say it again for the one before, up to 20. Text the
-agent typed for you counts too.
+agent typed for you counts too, and after an
+[edit of selected text](./agent.md#editing-the-text-you-selected) your old text
+comes back (0.52.0).
 
 - It must be the whole dictation. "I had to scratch that itch" is typed.
 - Nothing is deleted unless the field still has exactly that text right before
@@ -149,8 +151,8 @@ agent typed for you counts too.
 - Said to the agent (a hold, the reply window), it goes to the agent.
 
 What was typed is remembered in memory only, until you leave the field.
-`core/.../ScratchThat.kt` has the rules. They are the keyboard's own, not
-VoxCtrl's shared code: the desktop app cannot see the field it typed into.
+`core/.../ScratchThat.kt` has the rules. The desktop app has "scratch that" too
+(VoxCtrl 1.0.72), with its own code: it cannot see the field it typed into.
 
 ## Voice shortcuts
 
@@ -170,7 +172,7 @@ address" ([Writing exactly what you say](./agent.md#writing-exactly-what-you-say
 
 Shortcuts work wherever dictation runs and are kept on this phone only. They
 are not used in what you say to the agent. The desktop app's snippets are
-separate and need no "insert". `core/.../Shortcuts.kt` has the rules.
+separate, and also follow "insert" (VoxCtrl 1.0.72). `core/.../Shortcuts.kt` has the rules.
 
 ## The agent's name
 
