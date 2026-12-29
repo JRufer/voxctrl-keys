@@ -35,6 +35,7 @@ class NameFixerTest {
     @Test
     fun `words in different sentences are not joined`() {
         assertEquals("Wag the tail. Scale it up.", fix("Wag the tail. Scale it up.", "Tailscale"))
+        assertEquals("on the tail\nscale it up", fix("on the tail\nscale it up", "Tailscale"))
     }
 
     @Test

@@ -52,7 +52,8 @@ class FieldCommandTest {
         for (said in listOf("Make this shorter.", "Hermes, fix the grammar", "Translate this to Spanish")) {
             assertTrue(said, FieldCommand.editsSelection(said, "Hermes"))
         }
-        for (said in listOf("What does this mean?", "Add this to my shopping list", "Turn this into a reminder", "")) {
+        for (said in listOf("What does this mean?", "Add this to my shopping list", "Turn this into a reminder", "",
+            "Clean up my desk", "Make a summary of this email")) {
             assertFalse(said, FieldCommand.editsSelection(said, "Hermes"))
         }
     }

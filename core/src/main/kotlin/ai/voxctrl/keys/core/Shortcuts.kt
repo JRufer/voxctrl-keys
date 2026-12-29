@@ -12,8 +12,8 @@ object Shortcuts {
     private const val WORD = "insert"
     private val WORDS = Regex("[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)*")
 
-    /** A pause heard as a comma may come between the words; the end of a sentence may not. */
-    private const val GAP = "[\\s,;:\"“”‘\\-]+"
+    /** A pause heard as a comma may come between the words; the end of a sentence or of a line may not. */
+    private const val GAP = "(?:[^\\S\\r\\n]|[,;:\"“”‘\\-])+"
 
     private fun words(name: String) = WORDS.findAll(name).map { it.value }.toList()
 
@@ -46,8 +46,10 @@ object Shortcuts {
             copied = match.range.last + 1
             val rest = transcript.substring(copied)
             when {
-                // Nothing else was said: no full stop the user did not ask for.
-                transcript.substring(0, match.range.first).isBlank() && rest.none { it.isLetterOrDigit() } -> copied = transcript.length
+                // Nothing else was said: not the punctuation speech recognition ends a sentence with,
+                // but a line break stays.
+                transcript.substring(0, match.range.first).isBlank() && rest.none { it.isLetterOrDigit() } ->
+                    copied += rest.indexOfFirst { it in "\r\n" }.let { if (it < 0) rest.length else it }
                 // "…Kind regards." is not followed by another full stop.
                 text.lastOrNull()?.let { it in ".!?" } == true && rest.startsWith(".") -> copied++
             }
