@@ -36,6 +36,28 @@ object FieldText {
         return if (at < 0) null else at to at + target.length
     }
 
+    /**
+     * [edited], with the spaces and line ends [selected] had around it: they
+     * were selected too, and an agent leaves them off. The same rule as
+     * `in_place_of` in the VoxCtrl desktop app.
+     */
+    fun inPlaceOf(selected: String, edited: String): String =
+        selected.takeWhile { it.isWhitespace() } + typeable(edited) + selected.takeLastWhile { it.isWhitespace() }
+
+    /**
+     * Where the once selected [selected], which began at [start], is in
+     * [field] now: there still, or moved but the only one of its kind. Null
+     * when it changed, or which one was meant can't be told.
+     */
+    fun rangeOfSelected(field: String, selected: String, start: Int?): Pair<Int, Int>? {
+        if (selected.isEmpty()) return null
+        val at = when {
+            start != null && field.startsWith(selected, start) -> start
+            else -> field.indexOf(selected).takeIf { it >= 0 && field.indexOf(selected, it + 1) < 0 } ?: return null
+        }
+        return at to at + selected.length
+    }
+
     /** What a rewrite works on: [lastTyped] when it is still in [field] and the whole field was not asked for. */
     fun rewriteTarget(field: String, lastTyped: String?, whole: Boolean): String? =
         if (whole || lastTyped.isNullOrBlank() || !field.contains(lastTyped)) null else lastTyped

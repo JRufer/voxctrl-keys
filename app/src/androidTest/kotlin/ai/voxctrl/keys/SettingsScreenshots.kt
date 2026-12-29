@@ -78,6 +78,10 @@ class SettingsScreenshots {
         prefs.liveText = true
         prefs.language = "en"
         prefs.vocabulary = "VoxCtrl, Tailscale, Hermes"
+        prefs.shortcuts = listOf(
+            ai.voxctrl.keys.core.Shortcut("my address", "12 Main Street, Springfield"),
+            ai.voxctrl.keys.core.Shortcut("sign off", "Kind regards,\nSam"),
+        )
         prefs.voiceIsolation = true
         prefs.agentEnabled = true
         prefs.agentHosted = false
@@ -149,6 +153,7 @@ class SettingsScreenshots {
             for (page in listOf(
                 SettingsActivity.Page.PLACE,
                 SettingsActivity.Page.DICTATION,
+                SettingsActivity.Page.SHORTCUTS,
                 SettingsActivity.Page.VOICE,
                 SettingsActivity.Page.AGENT,
                 SettingsActivity.Page.REPLY_VOICE,

@@ -21,6 +21,7 @@ The app opens on **home**:
 | Connection | **Account** | [Account](#account): sign in to a VoxCtrl account for hosted speech and agent |
 | Connection | **Where dictation runs** | [Where dictation runs](#where-dictation-runs): this phone, your own server, or Vox Services |
 | Dictation and typing | **Dictation** | [Dictation](#dictation): live text, hands-free, language, names and jargon |
+| Dictation and typing | **Voice shortcuts** | Names, and the text that "insert" and the name types ([Voice commands](./voice-commands.md#voice-shortcuts)). None to begin with, kept on this phone (0.51.0) |
 | Dictation and typing | **Your voice** | [Voice isolation](#voice-isolation): only your voice is transcribed, and the sample it learns from |
 | Dictation and typing | **Keyboard** | Microphone position, typing keyboard hand, key click |
 | Agent | **Vox AI Agent** | [Vox AI Agent](#vox-ai-agent), and rows to the pages under it |
@@ -111,7 +112,7 @@ See [Server Protocol](./protocol.md#voice-isolation) for what it sends.
 | **Show words as I speak** | on | Live text. Off: the words appear only when you stop, with one request per dictation instead of several a second |
 | **Keep listening after "send"** (beta) | off | Hands-free tap recordings: pause, say "send", pause, and what you said so far is typed while the mic stays on. Needs a model on the phone, which hears the word on the phone; greyed out until one is downloaded. See [Voice commands](./voice-commands.md#hands-free-send) |
 | **Language** | empty | A language code (`en`, `de`, …) sent with each request. Empty uses the server's own setting. Only whisper.cpp models honour it |
-| **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Vox Control" and "Hey" with the agent's name ("Hey Vox" for an agent with no name) are sent ahead of them without being listed here. Only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it |
+| **Names and jargon** | empty | Words to bias recognition toward, sent as the request's `prompt`. Separate them with commas. While commands for the agent are on, "Vox Control" and "Hey" with the agent's name ("Hey Vox" for an agent with no name) are sent ahead of them without being listed here. On a server, only whisper.cpp models use the prompt; Parakeet and Moonshine ignore it. What the phone itself transcribes is corrected with the list afterwards (0.51.0, [On-device](./on-device.md#the-models)) |
 | **Sync with my account** | off | Keeps names and jargon the same on all your devices ([Synced words](./synced-words.md), 0.48.0). Shown when the agent offers it. Signing out turns it off |
 | **Microphone position on wide screens** | Centre | Where the microphone pill sits when the keyboard is 600 dp or wider: Left, Centre or Right. See [The Keyboard Bar](./ui.md#layout-rules) |
 | **Key click** | Firm | The vibration when you touch a key, a suggestion or a bar button. Firm is Android's heavy click; Standard is its ordinary click, close to the system's key tap. The phone's touch-vibration setting still applies to both. See [The Typing Keyboard](./typing.md#touch-feedback) |

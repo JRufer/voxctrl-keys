@@ -75,6 +75,7 @@ class SettingsActivity : Activity() {
     private lateinit var unpairButton: Button
     private lateinit var serverStatus: TextView
     private lateinit var networkNote: TextView
+    private lateinit var shortcuts: ShortcutsSection
     private lateinit var voiceIsolation: VoiceIsolationSection
     private lateinit var replyVoice: ReplyVoiceSection
     private lateinit var phoneVoice: PhoneVoiceSection
@@ -100,6 +101,7 @@ class SettingsActivity : Activity() {
         ACCOUNT(R.id.page_account, R.string.page_account, R.drawable.ic_account, R.id.group_connection),
         PLACE(R.id.page_place, R.string.page_place, R.drawable.ic_on_device, R.id.group_connection),
         DICTATION(R.id.page_dictation, R.string.page_dictation, R.drawable.ic_dictation, R.id.group_typing),
+        SHORTCUTS(R.id.page_shortcuts, R.string.page_shortcuts, R.drawable.ic_enter, R.id.group_typing),
         VOICE(R.id.page_voice, R.string.page_voice, R.drawable.ic_voice, R.id.group_typing),
         KEYBOARD(R.id.page_keyboard, R.string.page_keyboard, R.drawable.ic_keyboard, R.id.group_typing),
         AGENT(R.id.page_agent, R.string.page_agent, R.drawable.ic_agent, R.id.group_agent),
@@ -245,6 +247,7 @@ class SettingsActivity : Activity() {
             prefs.clickStrength = Haptics.Strength.values()[it]
         }
 
+        shortcuts = ShortcutsSection(this, prefs)
         voiceIsolation = VoiceIsolationSection(this, prefs, network)
         replyVoice = ReplyVoiceSection(this, prefs, network)
         phoneVoice = PhoneVoiceSection(this, prefs, network)
@@ -309,6 +312,7 @@ class SettingsActivity : Activity() {
 
     /** Back: to the page this one was opened from, or home. */
     private fun back() {
+        if (current == Page.SHORTCUTS && shortcuts.close()) return
         if (current == Page.NOTES && notes.closeNote()) return
         if (current == Page.TODOS && todos.close()) return
         if (current == Page.HISTORY && history.close()) return
@@ -430,6 +434,9 @@ class SettingsActivity : Activity() {
             prefs.vocabulary.split(',').count { it.isNotBlank() }.takeIf { it > 0 }
                 ?.let { getString(R.string.sum_vocabulary, it) },
         ).joinToString(" · ")
+        Page.SHORTCUTS -> prefs.shortcuts.size.let {
+            if (it == 0) getString(R.string.sum_shortcuts) else resources.getQuantityString(R.plurals.sum_shortcuts_count, it, it)
+        }
         Page.VOICE -> getString(if (prefs.voiceIsolation) R.string.sum_voice_on else R.string.sum_voice_off)
         Page.KEYBOARD -> listOf(
             getString(R.string.sum_click, resources.getStringArray(R.array.key_clicks)[prefs.clickStrength.ordinal]),
@@ -650,7 +657,8 @@ class SettingsActivity : Activity() {
                 prefs.syncProblem.takeIf { sync && it.isNotEmpty() }?.let { getString(R.string.sync_words_problem, it) },
             )
         }
-        val sent = if (prefs.agentUsable) RecognitionPrompt.sentOf(now) else null
+        // The phone's own transcripts are checked against the whole list.
+        val sent = if (prefs.agentUsable && ModelStore.forDictation(this, prefs) == null) RecognitionPrompt.sentOf(now) else null
         findViewById<TextView>(R.id.words_left_out).apply {
             visibility = if (sent == null) View.GONE else View.VISIBLE
             text = sent?.let { getString(R.string.words_left_out, it) }

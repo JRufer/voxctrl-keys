@@ -91,6 +91,8 @@ voxctrl-keys/
         │   ├── HistorySection.kt       # Past conversations: read, continue, delete, how long they are kept
         │   ├── SkillSchedules.kt       # Which skills this phone runs by itself, and the alarm for the next
         │   ├── SyncedWords.kt          # Names and jargon, the same on all the user's devices
+        │   ├── PhoneNames.kt           # Names and jargon applied to what the phone's model heard (core's NameFixer)
+        │   ├── ShortcutsSection.kt     # Settings → Voice shortcuts: the list and its form
         │   ├── RunSkillsService.kt     # Runs a scheduled skill with the phone locked, and notifies
         │   ├── UpdateSection.kt        # Settings → Updates
         │   ├── LocalEngine.kt          # On-device transcription: the loaded model, one run at a time (JNI)

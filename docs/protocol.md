@@ -413,13 +413,17 @@ From 0.7.1 every spoken turn also sends `"field_access": ["type", "rewrite"]`
 `[[type]]` is text to type, and one that is `[[rewrite]]` or `[[rewrite last]]`
 asks the keyboard to send the field's text as a `rewrite` turn. When the field
 has text, a spoken or `type` turn also sends `"field": {"text", "cursor"}`
-(the cursor in characters), so the agent can write what goes at the cursor. Speech waits
+(the cursor in characters), so the agent can write what goes at the cursor.
+From 0.52.0 it also has `"selection"` when text is selected, which a server from
+1.0.73 shows the agent; `[[rewrite]]` then means only that text, sent as the
+`target` of a `rewrite` turn. Speech waits
 until the reply's start rules a marker out (`FieldMarker`). An older server
 ignores the field.
 
 The server adds an instruction for the agent: reply with only the text to
 type, or only the replacement for `target`. The events are the same; `done`'s
-`text` is what goes into the field (a rewrite only after a spoken yes). The
+`text` is what goes into the field (a rewrite only after a spoken yes, unless
+it is of the selected text). The
 field's text is sent only for a rewrite, never from a password field, and is
 not kept by the keyboard. "Type that" sends nothing: it types the last reply.
 
@@ -1110,7 +1114,7 @@ Deliberate, and the reason for each:
 | Upload | Streams a recording with chunked transfer while the user speaks | The same for a dictation to the server (0.33.0); a complete file with `Content-Length` for a hands-free part, a live clip, Retry and the fallback | Hands-free parts are cut after they are said; live clips repeat the recording so far |
 | Address when pairing | The code's `h` wins over a typed address | When the saved address and the code's `h` differ, the user picks | The code's `h` is usually the server's LAN address; a phone reaches it over a tailnet |
 | Fallback engine | A local model can take over when the server is down | None; the recording is held for Retry | No model on the phone |
-| Vocabulary | Sent as `prompt` after the wake phrases, always; corrections applied to the result | Sent as `prompt` only, with the wake phrases in front only while the agent is in use | Post-processing lives in the desktop app; without an agent the keyboard has no voice commands for the wake phrases to start |
+| Vocabulary | Sent as `prompt` after the wake phrases, always; corrections applied to the result | Sent as `prompt` only, with the wake phrases in front only while the agent is in use. Corrections are applied only to what the phone itself transcribes ([On-device](./on-device.md#the-models)) | The server's models may use the prompt, the phone's can't; without an agent the keyboard has no voice commands for the wake phrases to start |
 | Cleanup, AI processing | Used when enabled | Not used | Out of scope for a dictation bar |
 | Speech | Its own TTS engine, or the server's with a chosen engine and voice | The server's, in the reply voice set on the server, for agent replies only | No speech model on the phone |
 | Uploaded voices | Kept on the computer and uploaded to the server | Recorded or picked, sent to the server, not kept on the phone | The keyboard never writes audio to storage |

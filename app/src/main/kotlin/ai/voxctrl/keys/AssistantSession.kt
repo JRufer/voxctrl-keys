@@ -227,7 +227,9 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
             val text: String? = try {
                 if (onPhone != null) {
                     val file = ModelStore.file(context, onPhone)
-                    LocalEngine.transcribeWith(onPhone, file, prefs.localThreads, Wav.toFloats(pcm), language)
+                    PhoneNames.fix(
+                        context, LocalEngine.transcribeWith(onPhone, file, prefs.localThreads, Wav.toFloats(pcm), language), prompt,
+                    )
                 } else {
                     client.transcribe(Wav.encode(pcm), prompt, language)
                 }

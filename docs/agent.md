@@ -239,16 +239,45 @@ or **Close** keeps your text. If the text it
 would replace has changed meanwhile, nothing is replaced and the panel says
 so.
 
-The field's text goes to your server, and on to the agent, with what you say
+The field's text, and what is selected in it, goes to your server, and on to the agent, with what you say
 to the agent while the field has text in it, and for a rewrite; never from a
 password field, and it is not kept on the phone. "Type a shorter version" and rewrites need a
 VoxCtrl server 1.0.3 or newer; "type that" works with any. The phone-assistant
 sheet has no text field, so there these are ordinary messages.
 
+#### Editing the text you selected
+
+Since 0.52.0. Select text in the field, **hold the mic** and say what to do with
+it. "Hey Carl, …" with a tap works too.
+
+| Say | What happens |
+|---|---|
+| "Make this shorter", "fix the grammar", "translate this to Spanish", "turn this into bullet points" | The new version is shown as it arrives, not spoken, and replaces the selected text |
+| "Scratch that" (a tap, not a hold) | Your old text comes back, while nothing has changed since |
+| "What does this mean?" | The agent sees the selected text and answers as usual |
+
+- **It isn't read out for a yes first**, unlike a rewrite of the whole field:
+  you pointed at exactly the text to change, and "scratch that" undoes it.
+- Plain requests are recognised on the phone (`is_selection_edit` in
+  `voxctrl-commands`). In other words the agent decides: it answers
+  `[[rewrite]]`, and the keyboard sends the selected text with your request.
+  That second step is one more turn.
+- **If the text changed** while the agent worked, or it can't be told which of
+  several copies was meant, nothing is replaced and the panel says so. Hold the
+  mic and say "type that" to put the new version at the cursor.
+- Only the text is replaced: formatting inside the selection is lost.
+- Some apps don't tell keyboards what is selected. There it works as if nothing
+  was.
+
+While text is selected, the field shows no live text, which would replace the
+selection before you had finished speaking. An ordinary dictation replaces it
+at the end.
+
 "Type that", "type …" and which requests are rewrites are decided by VoxCtrl's
 `voxctrl-commands` crate, the desktop app's own code, which the keyboard runs
 ([Voice commands](./voice-commands.md)); acting on a rewrite is the keyboard's
-own, since the desktop app cannot read another app's text field.
+own. The desktop app cannot read another app's text field, but it can edit
+selected text (VoxCtrl 1.0.73).
 
 ### When the wake phrase comes back as other words
 

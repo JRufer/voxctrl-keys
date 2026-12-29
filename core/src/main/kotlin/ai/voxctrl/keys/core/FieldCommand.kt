@@ -45,6 +45,13 @@ sealed class FieldCommand {
         }
 
         /**
+         * True when [text], with text selected in the field, plainly asks to
+         * change that text ("make this shorter"). Anything less plain goes to
+         * the agent, which is shown the selection and can ask to change it.
+         */
+        fun editsSelection(text: String, agentName: String): Boolean = VoxCommands.selectionEdit(text, agentName)
+
+        /**
          * "Hey Carl, type that" and "Hey Carl, write …": only the exact
          * type-it-as-it-is phrases and exact dictation, right after the wake phrase.
          */

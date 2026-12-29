@@ -180,6 +180,8 @@ class HandsFree private constructor(
 
         /** Gates 3 to 6; without the library, always [PartEnd.Carry]. */
         fun endPart(carried: String, transcript: String, phrases: List<String> = listOf(DEFAULT_PHRASE)): PartEnd {
+            // "that send" reads as a dangling word to the shared rules; after "scratch" it is not one.
+            if (carried.isBlank() && phrases.any { ScratchThat.saidThen(it, transcript) }) return PartEnd.Send("Scratch that.")
             val json = VoxCommands.endPart(carried, transcript, phrases)
             return when (json?.get("type")) {
                 "send" -> PartEnd.Send(json["text"] as? String ?: "")

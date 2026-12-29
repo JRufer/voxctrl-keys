@@ -55,13 +55,17 @@ sealed class AgentUi {
 
     /**
      * [text] was put into the field. Dictation types again; for [seconds] a
-     * hold on the mic goes back to the agent to change it.
+     * hold on the mic goes back to the agent to change it. With [edited] it
+     * went in place of the selected text.
      */
-    data class Typed(val agent: String, val text: String, val seconds: Int) : AgentUi()
+    data class Typed(val agent: String, val text: String, val seconds: Int, val edited: Boolean = false) : AgentUi()
 
     /** The agent's rewrite has been read out and waits for a yes before it replaces the field's text. */
     data class ConfirmRewrite(val agent: String, val text: String) : AgentUi()
 }
+
+/** Text the user has selected in the field, and where it began (null when the app doesn't say). */
+data class SelectedText(val text: String, val start: Int?)
 
 /** The text field the keyboard is typing into. The assistant sheet has none. */
 interface FieldAccess {
@@ -76,6 +80,12 @@ interface FieldAccess {
 
     /** Puts [text] in place of the last [target] in the field, or of all of it when [target] is null. */
     fun replace(target: String?, text: String): Boolean
+
+    /** The text selected in the field; null when none is, or it cannot be read. */
+    fun selection(): SelectedText? = null
+
+    /** Puts [text] in place of [selected], if that is still in the field. False, with nothing changed, when it is not. */
+    fun replaceSelected(selected: SelectedText, text: String): Boolean = false
 
     /** The app and kind of field, never its text; null for a password field or when unknown. */
     fun info(): FieldInfo? = null
@@ -278,6 +288,12 @@ class AgentConversation(
     private fun forAgent(text: String, newConversation: Boolean) {
         val field = textField ?: return send(text, newConversation)
         val contents = field.read()
+        val selected = field.selection()
+        // "Make this shorter" with text selected: that text, whatever else is in the field.
+        if (selected != null && FieldCommand.editsSelection(text, name)) {
+            if (serverDelivers("rewrite")) edit(text, selected, newConversation)
+            return
+        }
         when (val command = FieldCommand.parse(text, name, lastTyped != null, canRewrite = contents != null)) {
             is FieldCommand.TypeLast -> typeLast()
             is FieldCommand.Type -> if (serverDelivers("type")) send(command.request, newConversation, TurnDelivery.Type)
@@ -318,6 +334,31 @@ class AgentConversation(
         rewriting = target
     }
 
+    /**
+     * Has the agent change the [selected] text, and puts the result in its
+     * place without asking first: the user pointed at exactly that text, and
+     * "scratch that" puts it back.
+     */
+    private fun edit(request: String, selected: SelectedText, newConversation: Boolean = false) {
+        val field = textField?.read()?.takeIf { selected.text in it } ?: selected.text
+        send(request, newConversation, TurnDelivery.Rewrite(selected.text, field), editing = selected)
+    }
+
+    private fun putInPlace(selected: SelectedText, raw: String) {
+        val edited = FieldText.typeable(raw)
+        if (edited.isEmpty()) {
+            problem(app.getString(R.string.agent_sent_nothing_to_type, name))
+            return
+        }
+        // Kept either way, so "type that" still has it.
+        lastReply = edited
+        if (textField?.replaceSelected(selected, FieldText.inPlaceOf(selected.text, raw)) == true) {
+            typed(edited, edited = true)
+        } else {
+            problem(app.getString(R.string.agent_selection_changed))
+        }
+    }
+
     /** "Type that": the last reply goes into the field without asking the agent again. */
     private fun typeLast() {
         player.stop()
@@ -348,13 +389,13 @@ class AgentConversation(
     }
 
     /** [text] is now in the field: show it for the reply-window time, and type again meanwhile. */
-    private fun typed(text: String) {
+    private fun typed(text: String, edited: Boolean = false) {
         lastTyped = text
         lastReply = text
         replyOpen = false
         val mine = turn
         val seconds = prefs.replyWindowSecs.coerceAtLeast(MIN_TYPED_SECS)
-        show(AgentUi.Typed(name, text, seconds))
+        show(AgentUi.Typed(name, text, seconds, edited))
         onTyped()
         main.postDelayed({ if (mine == turn && ui is AgentUi.Typed) show(AgentUi.Hidden) }, seconds * 1000L)
     }
@@ -392,27 +433,36 @@ class AgentConversation(
     /**
      * Sends [text] to the agent and follows the turn to its end. [delivery]
      * asks for text to type, or a rewrite of the field, instead of a reply to speak.
+     * [editing] is the selected text the rewrite goes in place of, unspoken.
      */
-    fun send(text: String, newConversation: Boolean, delivery: TurnDelivery = TurnDelivery.Speak) {
+    fun send(
+        text: String,
+        newConversation: Boolean,
+        delivery: TurnDelivery = TurnDelivery.Speak,
+        editing: SelectedText? = null,
+    ) {
         player.stop()
         cancelClosing()
         cancelDenial()
         val mine = ++turn
         if (handlingHeld) heldTurn = mine
-        val writing = delivery is TurnDelivery.Type
+        val writing = delivery is TurnDelivery.Type || editing != null
         // A spoken turn tells the agent what this keyboard can do with the
         // field, so "write Sam a reply", in any words, can come back as text
         // to type. Its reply is not spoken until its start shows which it is.
         val spoken = delivery is TurnDelivery.Speak
+        val selected = if (spoken) textField?.selection() else null
         val access = if (!spoken || textField == null) emptySet() else buildSet {
             add("type")
-            if ("rewrite" in prefs.agentDeliver && textField.read() != null) add("rewrite")
+            if ("rewrite" in prefs.agentDeliver && (selected != null || textField.read() != null)) add("rewrite")
         }
         var decided = access.isEmpty()
         // What is already in the field goes along, so "finish this for me" can
         // continue it. An empty or unreadable field sends nothing.
         val context = textField?.takeIf { delivery !is TurnDelivery.Rewrite }?.let { field ->
-            field.read()?.takeIf { it.isNotBlank() }?.let { FieldContext(it, field.cursor() ?: it.codePointCount(0, it.length)) }
+            val contents = field.read().orEmpty()
+            if (contents.isBlank() && selected == null) return@let null
+            FieldContext(contents, field.cursor() ?: contents.codePointCount(0, contents.length), selected?.text)
         }
         var markedReply = false
         speechProblem = ""
@@ -551,6 +601,7 @@ class AgentConversation(
                 if (outcome is AgentEvent.Done && outcome.status == "completed") ReminderAlarms.sync(app)
                 approval = null
                 when {
+                    outcome is AgentEvent.Done && outcome.status == "completed" && editing != null -> putInPlace(editing, outcome.text)
                     outcome is AgentEvent.Done && outcome.status == "completed" && writing -> putInField(outcome.text)
                     outcome is AgentEvent.Done && outcome.status == "completed" && access.isNotEmpty() &&
                         FieldMarker.marked(outcome.text) !is FieldMarker.Marked.Plain ->
@@ -558,7 +609,9 @@ class AgentConversation(
                             is FieldMarker.Marked.Type -> putInField(marked.text)
                             is FieldMarker.Marked.Rewrite -> {
                                 val contents = textField?.read()
-                                if (contents == null) {
+                                if (selected != null) {
+                                    if (serverDelivers("rewrite")) edit(text, selected)
+                                } else if (contents == null) {
                                     problem(app.getString(R.string.agent_no_field))
                                 } else if (serverDelivers("rewrite")) {
                                     rewrite(FieldCommand.Rewrite(text, whole = !marked.last), contents)

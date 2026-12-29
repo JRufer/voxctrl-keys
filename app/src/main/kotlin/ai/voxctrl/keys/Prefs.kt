@@ -129,10 +129,15 @@ class Prefs(context: Context) {
         get() = prefs.getString(LANGUAGE, "") ?: ""
         set(value) = prefs.edit().putString(LANGUAGE, value.trim()).apply()
 
-    /** Names and jargon sent as the recognition prompt with each request. */
+    /** Names and jargon: the recognition prompt of each request to a server, and put right on what the phone itself heard ([PhoneNames]). */
     var vocabulary: String
         get() = prefs.getString(VOCABULARY, "") ?: ""
         set(value) = prefs.edit().putString(VOCABULARY, value.trim()).apply()
+
+    /** Voice shortcuts: "insert" and the name types the text. Kept on this phone only. */
+    var shortcuts: List<ai.voxctrl.keys.core.Shortcut>
+        get() = ai.voxctrl.keys.core.Shortcuts.parse(prefs.getString(SHORTCUTS, null))
+        set(value) = prefs.edit().putString(SHORTCUTS, ai.voxctrl.keys.core.Shortcuts.toJson(value)).apply()
 
     /** Dictation → Sync with my account: [vocabulary] is the same on all the user's devices ([SyncedWords]). */
     var syncVocabulary: Boolean
@@ -833,6 +838,7 @@ class Prefs(context: Context) {
         private const val HANDS_FREE_ECHO_CANCEL = "hands_free_echo_cancel"
         private const val LANGUAGE = "language"
         private const val VOCABULARY = "vocabulary"
+        private const val SHORTCUTS = "shortcuts"
         private const val PILL_POSITION = "pill_position"
         private const val HAND = "keyboard_hand"
         private const val CLICK_STRENGTH = "key_click_strength"

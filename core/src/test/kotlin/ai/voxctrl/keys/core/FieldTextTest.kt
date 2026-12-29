@@ -24,6 +24,25 @@ class FieldTextTest {
     }
 
     @Test
+    fun anEditKeepsTheSpaceSelectedAroundTheText() {
+        assertEquals(" Short. ", FieldText.inPlaceOf(" a long sentence. ", "\"Short.\"\n"))
+        assertEquals("1\n2\n", FieldText.inPlaceOf("one\ntwo\n", "1\n2"))
+        assertEquals("other", FieldText.inPlaceOf("word", "other"))
+    }
+
+    @Test
+    fun theSelectedTextIsFoundOnlyWhenItIsSureWhichItWas() {
+        val field = "one two one"
+        assertEquals(8 to 11, FieldText.rangeOfSelected(field, "one", 8))
+        assertEquals(4 to 7, FieldText.rangeOfSelected(field, "two", 0))
+        assertEquals(4 to 7, FieldText.rangeOfSelected(field, "two", null))
+        assertNull(FieldText.rangeOfSelected(field, "one", 5))
+        assertNull(FieldText.rangeOfSelected(field, "three", 0))
+        assertNull(FieldText.rangeOfSelected(field, "one", 99))
+        assertNull(FieldText.rangeOfSelected(field, "", 0))
+    }
+
+    @Test
     fun aRewriteWorksOnWhatWasTypedWhileItIsStillThere() {
         val field = "Dear Sam, the backup ran at 2 a.m."
         assertEquals("the backup ran at 2 a.m.", FieldText.rewriteTarget(field, "the backup ran at 2 a.m.", whole = false))
