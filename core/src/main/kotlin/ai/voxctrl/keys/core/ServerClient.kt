@@ -71,7 +71,13 @@ enum class Failure {
     WRONG_SCHEME,
 }
 
-class ServerException(val failure: Failure, message: String, cause: Throwable? = null) : Exception(message, cause)
+class ServerException(
+    val failure: Failure,
+    message: String,
+    cause: Throwable? = null,
+    /** The HTTP status of a [Failure.SERVER_ERROR], when the server answered. */
+    val status: Int? = null,
+) : Exception(message, cause)
 
 /** What a reachable server says about itself. */
 data class ServerInfo(
@@ -1800,7 +1806,7 @@ class ServerClient(
             // A hosted agent answers 429 both when it is busy and when the plan's
             // allowance is used up; its message says which (voxagent, D-13).
             429 -> ServerException(Failure.BUSY, message ?: "The agent is busy. Try again in a moment.")
-            else -> ServerException(Failure.SERVER_ERROR, message ?: "The server answered with an error (HTTP ${response.status}).")
+            else -> ServerException(Failure.SERVER_ERROR, message ?: "The server answered with an error (HTTP ${response.status}).", status = response.status)
         }
     }
 

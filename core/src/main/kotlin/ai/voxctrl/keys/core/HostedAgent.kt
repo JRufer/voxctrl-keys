@@ -24,6 +24,8 @@ class HostedAgent(
     private val localTargets: List<LocalTarget> = emptyList(),
     /** Whether the service said it takes local actions; targets are declared only then. */
     private val localActions: Boolean = false,
+    /** How many targets the service said it takes on a turn ([HostedCapabilities.localTargetsMax]). */
+    private val maxTargets: Int = HostedCapabilities.OLD_MAX_TARGETS,
     private val pollIntervalMs: Long = POLL_INTERVAL_MS,
     private val pollLimit: Int = POLL_LIMIT,
     /**
@@ -122,12 +124,22 @@ class HostedAgent(
         onEvent: (AgentEvent) -> Boolean,
     ): AgentEvent.Done {
         val instructions = HostedPrompt.named(name, plain).let { base -> field?.let { "$base\n\n${it.line()}" } ?: base }
-        val targets = if (localActions) (localTargets + moreTargets()).distinctBy { it.name }.take(MAX_TARGETS) else emptyList()
+        val targets = if (localActions) (localTargets + moreTargets()).distinctBy { it.name }.take(maxTargets) else emptyList()
         val offered = phoneSignals()
         val actions = phoneActions()
-        val body = RunsApi.runBody(composed, sessionId, instructions, targets, phoneContext = offered, phoneActions = actions)
+        fun start(targets: List<LocalTarget>): String {
+            val body = RunsApi.runBody(composed, sessionId, instructions, targets, phoneContext = offered, phoneActions = actions)
+            return client.runCreate(body, RunsApi.newIdempotencyKey())
+        }
         val runId = try {
-            client.runCreate(body, RunsApi.newIdempotencyKey())
+            try {
+                start(targets)
+            } catch (e: ServerException) {
+                // It takes fewer than it last said (it went back to an older version).
+                // Nothing was started, so ask again with what every version takes.
+                if (targets.size <= HostedCapabilities.OLD_MAX_TARGETS || e.status !in setOf(400, 413)) throw e
+                start(targets.take(HostedCapabilities.OLD_MAX_TARGETS))
+            }
         } catch (e: ServerException) {
             if (e.failure == Failure.UNAUTHORIZED) throw keyRefused(e)
             throw e
@@ -287,8 +299,6 @@ class HostedAgent(
         private const val STREAM_ATTEMPTS = 3
         private const val POLL_INTERVAL_MS = 1_000L
         private const val POLL_LIMIT = 120
-        /** The agent takes at most 32 targets per run. */
-        private const val MAX_TARGETS = 32
     }
 }
 
@@ -369,6 +379,8 @@ data class HostedCapabilities(
     /** It offers end-to-end encrypted sessions (`/v2`). */
     val sealedTransport: Boolean,
     val localActions: Boolean,
+    /** How many local targets it takes on a turn (`features.local_targets_max`). */
+    val localTargetsMax: Int = OLD_MAX_TARGETS,
     /** Phone signals it can ask for (`features.phone_context`, such as `location`). */
     val phoneContext: Set<String> = emptySet(),
     /** Phone actions it can ask for (`features.phone_actions`, such as `call`). */
@@ -393,6 +405,12 @@ data class HostedCapabilities(
     val devMode: Boolean get() = privacyMode == "dev"
 
     companion object {
+        /** What a service that doesn't say takes; it refuses a turn with more. */
+        const val OLD_MAX_TARGETS = 32
+
+        /** Most targets ever sent on a turn. */
+        const val MAX_TARGETS = 512
+
         fun parse(body: String): HostedCapabilities? {
             val fields = Json.parseObject(body) ?: return null
             val features = fields["features"] as? Map<*, *> ?: emptyMap<String, Any?>()
@@ -403,6 +421,7 @@ data class HostedCapabilities(
                 privacyMode = fields["privacy_mode"] as? String,
                 sealedTransport = on("sealed_transport"),
                 localActions = on("local_actions"),
+                localTargetsMax = (features["local_targets_max"] as? Double)?.toInt()?.coerceIn(0, MAX_TARGETS) ?: OLD_MAX_TARGETS,
                 recordingNotes = on("recording_notes"),
                 taskCreate = on("task_create"),
                 taskRepeat = on("task_repeat"),

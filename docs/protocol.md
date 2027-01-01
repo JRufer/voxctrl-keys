@@ -1084,8 +1084,11 @@ targets in `local_targets` after the phone's own, as `PC: <label>` (the
 target's `description` from the PC, which is its label there; from 0.27.1)
 with the description "On the user's PC, not this phone: …". A label that is
 empty, repeated or too long for the agent's 64 characters gives `PC: <name>`
-(the PC's id) instead, and a name still over 64 characters is left out; 32
-targets at most. A `local_action.request` for a `PC: …` target is approved
+(the PC's id) instead, and a name still over 64 characters is left out. At
+most as many as the agent takes on a turn go: `features.local_targets_max` in its
+capabilities (512 at most, from 0.52.3), or 32 when it doesn't say, since such an
+agent refuses the turn for more. Refused all the same (400 or 413), the turn is sent
+once more with the first 32. A `local_action.request` for a `PC: …` target is approved
 like any other; on a yes, `POST /me/remote/commands` sends the PC's id for it
 (`RemotePc.idFor`, from the targets last fetched) and the text, and its `{ok, output}` (or the refusal
 message) becomes the `tool_result`. The call has its own 50 s timeout and

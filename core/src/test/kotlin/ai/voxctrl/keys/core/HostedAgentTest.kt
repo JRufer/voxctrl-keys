@@ -70,6 +70,7 @@ class HostedAgentTest {
         events: (HttpExchange, Int) -> Unit = { ex, _ -> ex.reply(200, sse(*STANDARD), "text/event-stream") },
         status: String = """{"object":"voxctrl.run","run_id":"r_abc-1","status":"completed","output":"From status."}""",
         moreTargets: () -> List<LocalTarget> = { emptyList() },
+        maxTargets: Int = HostedCapabilities.OLD_MAX_TARGETS,
         phoneSignals: () -> List<String> = { emptyList() },
         readPhone: (String, PhoneQuery) -> PhoneAnswer = { kind, _ -> PhoneAnswer.off(kind) },
         field: FieldInfo? = null,
@@ -219,6 +220,7 @@ class HostedAgentTest {
             "Vox agent",
             LocalTarget.PHONE,
             localActions = true,
+            maxTargets = maxTargets,
             pollIntervalMs = 10,
             pollLimit = 5,
             moreTargets = moreTargets,
@@ -289,6 +291,42 @@ class HostedAgentTest {
             body["local_targets"],
         )
         assertEquals(1, asked)
+    }
+
+    /** How many targets each request of a turn carried, with 300 on the PC and a service that takes [takes]. */
+    private fun targetsSent(maxTargets: Int, takes: Int): List<Int> {
+        val agent = start(
+            create = { ex ->
+                val sent = (Json.parseObject(seen.last().body)!!["local_targets"] as List<*>).size
+                if (sent > takes) {
+                    ex.reply(400, """{"error":{"message":"At most $takes `local_targets` per run."}}""")
+                } else {
+                    ex.reply(202, """{"run_id":"r_abc-1","status":"started"}""")
+                }
+            },
+            moreTargets = { List(300) { LocalTarget("PC: command $it", "") } },
+            maxTargets = maxTargets,
+        )
+        assertEquals("completed", agent.turn("hi", false, TurnDelivery.Speak, emptySet(), null) { true }.status)
+        return seen.filter { it.path == "/v1/runs" }.map { (Json.parseObject(it.body)!!["local_targets"] as List<*>).size }
+            .also { stop(); seen.clear() }
+    }
+
+    @Test
+    fun `a long list goes whole only to a service that takes it`() {
+        assertEquals(listOf(301), targetsSent(maxTargets = 512, takes = 512))
+        // From before local_targets_max: it refuses more than 32.
+        assertEquals(listOf(32), targetsSent(maxTargets = HostedCapabilities.OLD_MAX_TARGETS, takes = 32))
+        // Went back to an older version since it said so: asked again with what it takes.
+        assertEquals(listOf(301, 32), targetsSent(maxTargets = 512, takes = 32))
+    }
+
+    @Test
+    fun `a service says how many targets it takes`() {
+        fun max(more: String) = HostedCapabilities.parse(CAPS_DEV.replace("\"local_actions\":true,", "\"local_actions\":true,$more"))!!.localTargetsMax
+        assertEquals(32, max(""))
+        assertEquals(512, max("\"local_targets_max\":512,"))
+        assertEquals(512, max("\"local_targets_max\":9000,"))
     }
 
     @Test
