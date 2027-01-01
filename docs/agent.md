@@ -524,7 +524,8 @@ you had said it at the PC (0.27.0, VoxCtrl 1.0.34).
   and the agent answers everything else here. Each turn, the agent is offered
   the PC's commands next to the phone's own (copy to the clipboard), by the
   names they have on the PC ("PC: Journal"; from 0.27.1, not the PC's
-  internal ids), and decides when one fits.
+  internal ids), and decides when one fits. All of them from 0.52.3, up to
+  512, when the service takes that many; an older service gets the first 31.
 - **You approve here.** The usual approval shows "PC: Journal: buy milk", the
   exact text; only a yes sends it, through the account, to the PC, which
   checks the command is still allowed, runs it, shows a "From your phone" card

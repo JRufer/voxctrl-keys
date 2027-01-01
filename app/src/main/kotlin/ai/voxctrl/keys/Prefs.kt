@@ -247,6 +247,11 @@ class Prefs(context: Context) {
         get() = prefs.getBoolean(HOSTED_LOCAL_ACTIONS, false)
         set(value) = prefs.edit().putBoolean(HOSTED_LOCAL_ACTIONS, value).apply()
 
+    /** How many local targets the hosted agent last said it takes on a turn (`features.local_targets_max`). */
+    var hostedTargetsMax: Int
+        get() = prefs.getInt(HOSTED_TARGETS_MAX, ai.voxctrl.keys.core.HostedCapabilities.OLD_MAX_TARGETS)
+        set(value) = prefs.edit().putInt(HOSTED_TARGETS_MAX, value).apply()
+
     /** Phone signals the hosted agent last said it can ask for (`features.phone_context`). */
     var hostedPhoneKinds: Set<String>
         get() = prefs.getStringSet(HOSTED_PHONE_KINDS, null)?.toSet() ?: emptySet()
@@ -460,6 +465,7 @@ class Prefs(context: Context) {
                 hostedName,
                 LocalTarget.PHONE,
                 hostedLocalActions,
+                maxTargets = hostedTargetsMax,
                 moreTargets = { RemoteCommands.offered(this) },
                 phoneSignals = { PhoneReader.offered(app, this) },
                 readPhone = { kind, query -> PhoneReader.read(app, kind, query) },
@@ -501,6 +507,7 @@ class Prefs(context: Context) {
         agentDeliver = status.deliver
         status.hosted?.let {
             hostedLocalActions = it.localActions
+            hostedTargetsMax = it.localTargetsMax
             hostedPhoneKinds = it.phoneContext
             hostedPhoneActions = it.phoneActions
             hostedRecordingNotes = it.recordingNotes
@@ -870,6 +877,7 @@ class Prefs(context: Context) {
         private const val HOSTED_NAME = "hosted_name"
         const val AGENT_ALSO_HEARD = "agent_also_heard"
         private const val HOSTED_LOCAL_ACTIONS = "hosted_local_actions"
+        private const val HOSTED_TARGETS_MAX = "hosted_targets_max"
         private const val HOSTED_PHONE_KINDS = "hosted_phone_kinds"
         private const val PHONE_LOCATION = "phone_location"
         private const val PHONE_DEVICE = "phone_device"
